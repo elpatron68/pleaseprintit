@@ -6,6 +6,9 @@ Alle wichtigen Änderungen an PleasePrintit. Versionen folgen [Semantic Versioni
 
 ## [Unreleased]
 
+### Neu
+- **Creality K2 über Moonraker:** Unter Einstellungen → Drucker trägst du die Adresse des Druckers ein (am K2 Port 4408). Die Warteschlange zeigt, ob er erreichbar ist und was gerade läuft. Bei einem angenommenen Auftrag schickst du das in Creality Print geslicte G-code an den Drucker und startest es. Der Auftragsstatus bleibt dabei auf „geplant“.
+
 ## [1.12.1] – 2026-12-06
 
 Fasst alle Veröffentlichungen dieses Tages zusammen (1.12.0 bis 1.12.1).

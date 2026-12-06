@@ -76,3 +76,11 @@
     {{- ' checked' if checked == value }}><span{% if low_stock %} class="chip-low-stock"{% endif %}>{% if hex %}<span class="swatch" style="background:{{ hex }}"></span>{% else %}<span class="swatch random"></span>{% endif %}{{ color_name(name) }}
     {%- if low_stock %}<small class="chip-stock-label">{{ _('Niedriger Bestand') }}</small>{% endif %}</span></label>{% endfor %}
 </div></div>{% endfor %}{% endmacro %}
+
+{# Zustand des angebundenen Druckers; configured=false blendet die Zeile aus #}
+{% macro printer_state(machine) %}{% if machine and machine.configured %}<p class="queue-place">{{ icon('ruler') }}
+  {%- if not machine.ok %} {{ _('Drucker nicht erreichbar.') }}
+  {%- elif machine.state == 'printing' %}{% if machine.percent is not none %} {{ _('Drucker druckt {name}, {percent} %.', name=machine.filename or '–', percent=machine.percent) }}{% else %} {{ _('Drucker druckt {name}.', name=machine.filename or '–') }}{% endif %}
+  {%- elif machine.state == 'paused' %} {{ _('Drucker pausiert: {name}.', name=machine.filename or '–') }}
+  {%- elif machine.state == 'error' %} {{ _('Drucker meldet einen Fehler.') }}
+  {%- else %} {{ _('Drucker bereit.') }}{% endif %}</p>{% endif %}{% endmacro %}

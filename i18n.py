@@ -410,6 +410,42 @@ T = {
         ("Weight = model volume × density × material share. A print isn’t solid: walls + infill usually come to 30–60 % of a solid body. Compare with your slicer now and then and adjust.",
          "Poids = volume du modèle × densité × part de matériau. Une impression n’est pas pleine : parois + remplissage font en général 30 à 60 % d’un volume plein. Compare de temps en temps avec ton slicer et ajuste."),
     "Materialanteil": ("Material share", "Part de matériau"),
+    "Creality K2 (Moonraker)": ("Creality K2 (Moonraker)", "Creality K2 (Moonraker)"),
+    "Adresse des Druckers im LAN, z. B. http://192.168.1.50:4408. Port 4408 ist die Oberfläche des K2 und leitet an Moonraker weiter. Geslictes G-code schickst du vom Auftrag aus an den Drucker. Der API-Schlüssel ist optional, wird verschlüsselt gespeichert und nie wieder angezeigt.":
+        ("Printer address on your LAN, e.g. http://192.168.1.50:4408. Port 4408 is the K2’s web UI and forwards to Moonraker. You send sliced G-code to the printer from the request. The API key is optional, stored encrypted, and never shown again.",
+         "Adresse de l’imprimante sur le réseau local, p. ex. http://192.168.1.50:4408. Le port 4408 est l’interface du K2 et transmet à Moonraker. Tu envoies le G-code tranché à l’imprimante depuis la demande. La clé API est facultative, chiffrée, et n’est plus jamais affichée."),
+    "Adresse des Druckers": ("Printer address", "Adresse de l’imprimante"),
+    "API-Schlüssel (optional)": ("API key (optional)", "Clé API (facultative)"),
+    "Verbindung prüfen": ("Check connection", "Vérifier la connexion"),
+    "Erreichbar, Moonraker {version}.": ("Reachable, Moonraker {version}.", "Joignable, Moonraker {version}."),
+    "Das sieht nicht wie eine Drucker-Adresse aus, z. B. http://192.168.1.50:4408.":
+        ("That doesn’t look like a printer address, e.g. http://192.168.1.50:4408.",
+         "Ça ne ressemble pas à une adresse d’imprimante, p. ex. http://192.168.1.50:4408."),
+    "Der Drucker ist nicht erreichbar.": ("The printer is not reachable.", "L’imprimante n’est pas joignable."),
+    "Moonraker antwortet nicht verständlich.": ("Moonraker’s answer was not understandable.", "La réponse de Moonraker n’est pas compréhensible."),
+    "Der Drucker druckt schon ({name}).": ("The printer is already printing ({name}).", "L’imprimante imprime déjà ({name})."),
+    "Der Drucker hat die Anfrage abgelehnt: {msg}.": ("The printer rejected the request: {msg}.", "L’imprimante a refusé la demande : {msg}."),
+    "unbekannt": ("unknown", "inconnu"),
+    "Moonraker antwortet, Klipper ist nicht bereit: {state}.":
+        ("Moonraker answers, Klipper is not ready: {state}.", "Moonraker répond, Klipper n’est pas prêt : {state}."),
+    "Nur .gcode-Dateien bis 100 MB.": ("Only .gcode files up to 100 MB.", "Uniquement des fichiers .gcode jusqu’à 100 Mo."),
+    "Erst annehmen, dann an den Drucker senden.":
+        ("Accept the request before sending it to the printer.", "Accepte la demande avant de l’envoyer à l’imprimante."),
+    "Trag zuerst die Adresse des Druckers unter Einstellungen ein.":
+        ("Enter the printer address in Settings first.", "Indique d’abord l’adresse de l’imprimante dans les réglages."),
+    "Der Drucker hat den Start abgelehnt: {msg}.": ("The printer refused to start: {msg}.", "L’imprimante a refusé de démarrer : {msg}."),
+    "An den Drucker senden": ("Send to the printer", "Envoyer à l’imprimante"),
+    "Druck gestartet.": ("Print started.", "Impression démarrée."),
+    "G-code aus Creality Print (.gcode, bis 100 MB). Der Auftrag bleibt auf „geplant“, bis du ihn als gedruckt markierst.":
+        ("G-code from Creality Print (.gcode, up to 100 MB). The request stays “planned” until you mark it printed.",
+         "G-code de Creality Print (.gcode, 100 Mo maximum). La demande reste « planifiée » jusqu’à ce que tu la marques imprimée."),
+    "G-code-Datei": ("G-code file", "Fichier G-code"),
+    "Drucker nicht erreichbar.": ("Printer not reachable.", "Imprimante injoignable."),
+    "Drucker druckt {name}, {percent} %.": ("Printer is printing {name}, {percent} %.", "L’imprimante imprime {name}, {percent} %."),
+    "Drucker druckt {name}.": ("Printer is printing {name}.", "L’imprimante imprime {name}."),
+    "Drucker pausiert: {name}.": ("Printer paused: {name}.", "Imprimante en pause : {name}."),
+    "Drucker meldet einen Fehler.": ("The printer reports an error.", "L’imprimante signale une erreur."),
+    "Drucker bereit.": ("Printer ready.", "Imprimante prête."),
     "Filamente und Farben": ("Filaments and colours", "Filaments et couleurs"),
     "Freunde wählen daraus beim Einreichen. Jedes Filament hat automatisch „Random“: Dann entscheidest du die Farbe.":
         ("Friends choose from these when submitting. Every filament automatically has “Random”: then you decide the colour.",

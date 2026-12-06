@@ -25,6 +25,7 @@ jobs:
       - run: python test_preview.py
       - run: python test_i18n.py
       - run: python test_moonraker.py
+      - run: python test_creality.py
 
   docker:
     runs-on: ubuntu-latest

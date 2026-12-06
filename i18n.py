@@ -436,9 +436,32 @@ T = {
     "Der Drucker hat den Start abgelehnt: {msg}.": ("The printer refused to start: {msg}.", "L’imprimante a refusé de démarrer : {msg}."),
     "An den Drucker senden": ("Send to the printer", "Envoyer à l’imprimante"),
     "Druck gestartet.": ("Print started.", "Impression démarrée."),
-    "G-code aus Creality Print (.gcode, bis 100 MB). Der Auftrag bleibt auf „geplant“, bis du ihn als gedruckt markierst.":
-        ("G-code from Creality Print (.gcode, up to 100 MB). The request stays “planned” until you mark it printed.",
-         "G-code de Creality Print (.gcode, 100 Mo maximum). La demande reste « planifiée » jusqu’à ce que tu la marques imprimée."),
+    "G-code aus Creality Print (.gcode, bis 100 MB). Das CFS-Fach gilt nur für diesen Druck. Der Auftrag bleibt auf „geplant“, bis du ihn als gedruckt markierst.":
+        ("G-code from Creality Print (.gcode, up to 100 MB). The CFS slot applies to this print only. The request stays “planned” until you mark it printed.",
+         "G-code de Creality Print (.gcode, 100 Mo maximum). Le logement du CFS ne vaut que pour cette impression. La demande reste « planifiée » jusqu’à ce que tu la marques imprimée."),
+    "Fach": ("Slot", "Logement"),
+    "Werkzeug {n}": ("Tool {n}", "Outil {n}"),
+    "im G-code: {type}": ("in the G-code: {type}", "dans le G-code : {type}"),
+    "Spulenhalter": ("Spool holder", "Porte-bobine"),
+    "Fach im CFS. Die Zuordnung gilt nur für diesen Druck.":
+        ("CFS slot. The mapping applies to this print only.",
+         "Logement du CFS. L’association ne vaut que pour cette impression."),
+    "Die CFS-Fächer sind gerade nicht abrufbar. Ohne Fach startet der Druck nicht.":
+        ("The CFS slots can’t be read right now. Without a slot the print does not start.",
+         "Les logements du CFS ne sont pas lisibles pour le moment. Sans logement, l’impression ne démarre pas."),
+    "Wähl für jede Farbe ein CFS-Fach.":
+        ("Choose a CFS slot for every colour.", "Choisis un logement du CFS pour chaque couleur."),
+    "Entweder alle Farben aus dem CFS oder alle vom Spulenhalter.":
+        ("Either every colour from the CFS, or all of them from the spool holder.",
+         "Soit toutes les couleurs depuis le CFS, soit toutes depuis le porte-bobine."),
+    "Dieses CFS-Fach gibt es gerade nicht: {slot}.":
+        ("This CFS slot is not available right now: {slot}.",
+         "Ce logement du CFS n’est pas disponible pour le moment : {slot}."),
+    "Die CFS-Fächer sind nicht abrufbar.":
+        ("The CFS slots can’t be read.", "Les logements du CFS ne sont pas lisibles."),
+    "Die Datei liegt auf dem Drucker, der Start mit dem Fach ist fehlgeschlagen: {msg}.":
+        ("The file is on the printer, but starting with the slot failed: {msg}.",
+         "Le fichier est sur l’imprimante, mais le démarrage avec le logement a échoué : {msg}."),
     "G-code-Datei": ("G-code file", "Fichier G-code"),
     "Drucker nicht erreichbar.": ("Printer not reachable.", "Imprimante injoignable."),
     "Drucker druckt {name}, {percent} %.": ("Printer is printing {name}, {percent} %.", "L’imprimante imprime {name}, {percent} %."),

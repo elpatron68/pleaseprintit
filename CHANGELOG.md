@@ -8,6 +8,7 @@ Alle wichtigen Änderungen an PleasePrintit. Versionen folgen [Semantic Versioni
 
 ### Neu
 - **Creality K2 über Moonraker:** Unter Einstellungen → Drucker trägst du die Adresse des Druckers ein (am K2 Port 4408). Die Warteschlange zeigt, ob er erreichbar ist und was gerade läuft. Bei einem angenommenen Auftrag schickst du das in Creality Print geslicte G-code an den Drucker und startest es. Der Auftragsstatus bleibt dabei auf „geplant“.
+- **CFS-Fach beim Start:** Beim Senden wählst du das Fach (1A–1D) oder den Spulenhalter. Enthält das G-code mehrere Farben, kommt je Farbe ein Fach. Die Zuordnung gilt nur für diesen Druck.
 
 ## [1.12.1] – 2026-12-06
 

@@ -681,3 +681,6 @@ textarea{min-height:8rem;resize:vertical;line-height:1.5;font-size:.92rem}
 [data-design=pop] #viewer{border:2px solid var(--edge);box-shadow:var(--shadow)}
 [data-design=terminal] #viewer,[data-design=zeitung] #viewer{border-color:var(--line-strong)}
 #homescreen [hidden]{display:none}
+.cfs-line{display:flex;align-items:center;gap:var(--s3);margin-top:var(--s3)}
+.cfs-line select{flex:1;min-width:0}
+#cfs-proto{display:none}

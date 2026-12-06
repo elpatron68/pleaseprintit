@@ -31,6 +31,7 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import check_password_hash, generate_password_hash
 
 import backup
+import creality
 import i18n
 import mail
 import moonraker
@@ -1152,6 +1153,7 @@ def entry(link_id):
                     slicers=slicer_links(con, e, parts) if g.admin else [],
                     parts=parts, part=part, comments=comments)
     page["machine"] = moonraker.cached_status(printer_url, printer_key) if printer_url else {"configured": False}
+    page["cfs"] = creality.cached_slots(urlparse(printer_url).hostname or "") if printer_url else None
     return render_template("detail.html", **page)
 
 
@@ -1521,14 +1523,36 @@ def start_print(link_id):
     finally:
         if os.path.exists(path):
             os.remove(path)
+    tools = creality.filaments(data)
+    chosen = {tool["extruder"]: (request.form.get(f"slot-{tool['extruder']}") or "").strip() for tool in tools}
+    if any(not slot for slot in chosen.values()):
+        abort(400, _("Wähl für jede Farbe ein CFS-Fach."))
+    external = [slot == "ext" for slot in chosen.values()]
+    if any(external) and not all(external):
+        abort(400, _("Entweder alle Farben aus dem CFS oder alle vom Spulenhalter."))
+    host = urlparse(base).hostname or ""
+    known = {}
+    if not all(external):
+        try:
+            known = {slot["slot"]: slot for slot in creality.slots(host)}
+        except moonraker.PrinterError:
+            abort(400, _("Die CFS-Fächer sind nicht abrufbar."))
+        for slot in chosen.values():
+            if slot not in known:
+                abort(400, _("Dieses CFS-Fach gibt es gerade nicht: {slot}.", slot=slot))
     try:
-        moonraker.start(base, key, name, data)
+        moonraker.upload(base, key, name, data)
     except moonraker.PrinterError as err:
         if err.code == "busy":
             abort(400, _("Der Drucker druckt schon ({name}).", name=err.detail or "–"))
         if err.code == "offline":
             abort(400, _("Der Drucker ist nicht erreichbar."))
         abort(400, _("Der Drucker hat den Start abgelehnt: {msg}.", msg=err.detail or _("unbekannt")))
+    try:
+        creality.begin(host, moonraker.gcode_root(base, key) + "/" + name, tools, chosen, known)
+    except moonraker.PrinterError as err:
+        abort(400, _("Die Datei liegt auf dem Drucker, der Start mit dem Fach ist fehlgeschlagen: {msg}.",
+                     msg=err.detail or _("unbekannt")))
     return redirect(url_for("entry", link_id=link_id, druck="gestartet"))
 
 

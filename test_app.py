@@ -1411,17 +1411,56 @@ assert "An den Drucker senden" not in admin.get(f"/entry/{k2_id}").data.decode()
 admin.post(f"/entry/{k2_id}/status", data={"status": "geplant"})
 assert admin.post(f"/entry/{k2_id}/print", data=gcode_upload("teil.stl", b"solid"),
                   content_type="multipart/form-data").status_code == 400
-with patch.object(A.moonraker, "start", side_effect=A.moonraker.PrinterError("busy", "alt.gcode")):
-    refused = admin.post(f"/entry/{k2_id}/print", data=gcode_upload(), content_type="multipart/form-data")
+SLOTS = [{"slot": "1A", "type": "PLA", "name": "Gelb", "color": "#FFCC00", "color_raw": "#0ffcc00",
+          "box": 1, "material": 0, "percent": 40},
+         {"slot": "1D", "type": "PLA", "name": "Orange", "color": "#FF8800", "color_raw": "#0ff8800",
+          "box": 1, "material": 3, "percent": 80}]
+CFS = {"ok": True, "slots": SLOTS}
+
+
+def gcode_form(name="teil.gcode", data=b"G1 X0\n", **fields):
+    return {"gcode": (io.BytesIO(data), name), **fields}
+
+
+with patch.object(A.moonraker, "upload", side_effect=A.moonraker.PrinterError("busy", "alt.gcode")), \
+        patch.object(A.creality, "slots", return_value=SLOTS):
+    refused = admin.post(f"/entry/{k2_id}/print", data=gcode_form(**{"slot-1": "1D"}),
+                         content_type="multipart/form-data")
     assert refused.status_code == 400 and "alt.gcode" in refused.data.decode()
-with patch.object(A.moonraker, "start") as started, patch.object(A.moonraker, "cached_status", return_value={
-        "configured": True, "ok": True, "state": "standby", "filename": "", "progress": 0, "percent": 0, "error": ""}):
-    sent = admin.post(f"/entry/{k2_id}/print", data=gcode_upload(), content_type="multipart/form-data")
+with patch.object(A.creality, "slots", return_value=SLOTS):
+    missing = admin.post(f"/entry/{k2_id}/print", data=gcode_form(), content_type="multipart/form-data")
+    assert missing.status_code == 400 and "CFS-Fach" in missing.data.decode()
+    unknown = admin.post(f"/entry/{k2_id}/print", data=gcode_form(**{"slot-1": "9Z"}),
+                         content_type="multipart/form-data")
+    assert unknown.status_code == 400 and "9Z" in unknown.data.decode()
+two = b"; filament_colour = #111111;#222222\n; filament_type = PLA;PETG\nT0\nT1\n"
+with patch.object(A.creality, "slots", return_value=SLOTS):
+    half = admin.post(f"/entry/{k2_id}/print", data=gcode_form(data=two, **{"slot-1": "1D"}),
+                      content_type="multipart/form-data")
+    assert half.status_code == 400 and "jede Farbe" in half.data.decode()
+with patch.object(A.moonraker, "upload") as uploaded, patch.object(A.moonraker, "gcode_root",
+        return_value="/mnt/UDISK/printer_data/gcodes"), \
+        patch.object(A.creality, "slots", return_value=SLOTS) as listed, \
+        patch.object(A.creality, "begin") as began, patch.object(A.moonraker, "cached_status", return_value={
+            "configured": True, "ok": True, "state": "standby", "filename": "", "progress": 0, "percent": 0, "error": ""}), \
+        patch.object(A.creality, "cached_slots", return_value=CFS):
+    sent = admin.post(f"/entry/{k2_id}/print", data=gcode_form(**{"slot-1": "1D"}),
+                      content_type="multipart/form-data")
     assert sent.status_code == 302 and sent.headers["Location"].endswith(f"/entry/{k2_id}?druck=gestartet")
-    assert started.call_args[0][2] == f"auftrag-{k2_id}-teil.gcode"
-    assert started.call_args[0][1] == "geheim" and started.call_args[0][3] == b"G1 X0\n"
+    assert uploaded.call_args[0][2] == f"auftrag-{k2_id}-teil.gcode"
+    assert uploaded.call_args[0][1] == "geheim" and uploaded.call_args[0][3] == b"G1 X0\n"
+    assert began.call_args[0][1] == f"/mnt/UDISK/printer_data/gcodes/auftrag-{k2_id}-teil.gcode"
+    assert began.call_args[0][3] == {1: "1D"} and began.call_args[0][4]["1D"]["material"] == 3
+    both = admin.post(f"/entry/{k2_id}/print", data=gcode_form(data=two, **{"slot-1": "1A", "slot-2": "1D"}),
+                      content_type="multipart/form-data")
+    assert both.status_code == 302 and began.call_args[0][3] == {1: "1A", 2: "1D"}
+    holder = admin.post(f"/entry/{k2_id}/print", data=gcode_form(**{"slot-1": "ext"}),
+                        content_type="multipart/form-data")
+    assert holder.status_code == 302 and began.call_args[0][3] == {1: "ext"} and began.call_args[0][4] == {}
+    assert listed.call_count == 2
     done = admin.get(f"/entry/{k2_id}?druck=gestartet").data.decode()
 assert "Druck gestartet." in done and "An den Drucker senden" in done and "geplant" in done
+assert "1D" in done and "Spulenhalter" in done and "Orange" in done
 assert "Drucker bereit." in done
 assert "An den Drucker senden" not in anna.get(f"/entry/{k2_id}").data.decode()
 with patch.object(A.moonraker, "cached_status", return_value={

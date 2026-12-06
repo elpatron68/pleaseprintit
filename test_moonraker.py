@@ -17,7 +17,9 @@ assert M.gcode_name(3, "") is None
 
 ctype, body = M.upload_body("auftrag-3-teil.gcode", b"G1 X0\n")
 assert ctype.startswith("multipart/form-data; boundary=")
-assert b"name=\"root\"" in body and b"gcodes" in body and b"name=\"print\"" in body and b"true" in body
+assert b"name=\"root\"" in body and b"gcodes" in body and b"name=\"print\"" in body and b"\r\ntrue\r\n" in body
+_, parked = M.upload_body("auftrag-3-teil.gcode", b"G1 X0\n", start=False)
+assert b"\r\nfalse\r\n" in parked and b"\r\ntrue\r\n" not in parked
 assert b'filename="auftrag-3-teil.gcode"' in body and body.endswith(b"--\r\n")
 with_key = M._request("http://192.168.1.50:4408", "geheim", "/server/files/upload", data=body,
                       headers={"Content-Type": ctype}, method="POST")
@@ -67,6 +69,31 @@ calls.clear()
 M._read = ready_read
 M.start("http://192.168.1.50:4408", "k", "auftrag-1-a.gcode", b"G1 X0\n")
 assert any("upload" in url for url in calls)
+bodies = []
+
+
+def park_read(req, timeout):
+    if "print_stats" in req.full_url:
+        return {"result": {"status": {"print_stats": {"state": "standby"}, "display_status": {"progress": 0}}}}
+    bodies.append(req.data)
+    return {"result": "ok"}
+
+
+M._read = park_read
+M.upload("http://192.168.1.50:4408", "k", "auftrag-1-a.gcode", b"G1 X0\n")
+assert bodies and b"\r\nfalse\r\n" in bodies[-1] and b"\r\ntrue\r\n" not in bodies[-1]
+
+
+def roots_read(req, timeout):
+    assert req.full_url.endswith("/server/files/roots")
+    return {"result": [{"name": "gcodes", "path": "/usr/data/printer_data/gcodes"},
+                       {"name": "config", "path": "/usr/data/printer_data/config"}]}
+
+
+M._read = roots_read
+assert M.gcode_root("http://192.168.1.50:4408", "") == "/usr/data/printer_data/gcodes"
+M._read = lambda *_a, **_k: (_ for _ in ()).throw(M.PrinterError("offline"))
+assert M.gcode_root("http://192.168.1.50:4408", "") == "/mnt/UDISK/printer_data/gcodes"
 
 
 def offline(*_a, **_k):

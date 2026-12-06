@@ -18,7 +18,8 @@ PleasePrintit is a small, self-hosted **3D print request queue** for a private c
 | `i18n.py` | Translation table (German key → English, French), language list, privacy-policy templates |
 | `mail.py` | SMTP e-mail via stdlib only; disabled when `SMTP_HOST` is empty |
 | `ntfy.py` | Push notifications to the workshop via ntfy (JSON publish, stdlib only); topic URL is a setting, token a secret (`NTFY_TOKEN`) |
-| `moonraker.py` | Creality K2 via Moonraker: printer status and starting a sliced G-code file. Address is a setting, API key a secret (`MOONRAKER_API_KEY`) |
+| `moonraker.py` | Creality K2 via Moonraker: printer status and uploading a sliced G-code file. Address is a setting, API key a secret (`MOONRAKER_API_KEY`) |
+| `creality.py` | CFS slot choice for that upload: Creality’s WebSocket on port 9999 (`colorMatch`, then `multiColorPrint`) |
 | `backup.py` | Daily `.tar.gz` backups (`--once`, `--check FILE`) |
 | `templates/` | Jinja2 templates (`base.html` layout, `_*.html` partials, `mail_*` e-mails) |
 | `static/` | Plain JS/CSS, PWA manifest, vendored three.js in `static/three/` (no build step, no npm) |
@@ -30,7 +31,7 @@ PleasePrintit is a small, self-hosted **3D print request queue** for a private c
 
 ```sh
 pip install -r requirements.txt
-python test_app.py && python test_models.py && python test_preview.py && python test_i18n.py && python test_moonraker.py   # each prints OK
+python test_app.py && python test_models.py && python test_preview.py && python test_i18n.py && python test_moonraker.py && python test_creality.py   # each prints OK
 docker compose up -d --build                                            # run locally on :8080
 ```
 

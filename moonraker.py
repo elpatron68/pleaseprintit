@@ -1,7 +1,7 @@
-"""Creality K2 über Moonraker: Status lesen und ein fertiges G-code starten. Nur Standardbibliothek.
+"""Creality K2 über Moonraker: Status lesen und ein fertiges G-code ablegen. Nur Standardbibliothek.
 Die Adresse setzt nur die Werkstatt (Einstellungen → Drucker), oft eine IP im Heimnetz.
 Bewusst ohne SSRF-Sperre wie in preview.py, aber ohne Weiterleitungen: Es geht nur an genau diese Adresse.
-Moonraker slicet nicht. Das G-code kommt aus Creality Print und enthält die Farbzuordnung schon."""
+Moonraker slicet nicht und wählt kein CFS-Fach. Das übernimmt creality.py nach dem Hochladen."""
 import json
 import logging
 import re
@@ -113,14 +113,15 @@ def _request(base, api_key, path, data=None, headers=None, method=None):
     return urllib.request.Request(base + path, data=data, headers=hdrs, method=method)
 
 
-def upload_body(filename, data):
-    """Multipart-Körper für /server/files/upload. print=true startet nach dem Hochladen."""
+def upload_body(filename, data, start=True):
+    """Multipart-Körper für /server/files/upload. start=False legt nur ab, das CFS-Fach kommt danach."""
     boundary = "----PleasePrintit" + secrets.token_hex(8)
     b = boundary.encode()
     safe = quote(filename, safe="")
+    flag = b"true" if start else b"false"
     chunks = [
         b"--" + b + b"\r\n" + b'Content-Disposition: form-data; name="root"\r\n\r\ngcodes\r\n',
-        b"--" + b + b"\r\n" + b'Content-Disposition: form-data; name="print"\r\n\r\ntrue\r\n',
+        b"--" + b + b"\r\n" + b'Content-Disposition: form-data; name="print"\r\n\r\n' + flag + b"\r\n",
         b"--" + b + b"\r\n"
         + f'Content-Disposition: form-data; name="file"; filename="{safe}"\r\n'.encode()
         + b"Content-Type: application/octet-stream\r\n\r\n",
@@ -189,13 +190,42 @@ def check(base, api_key):
     return info
 
 
-def start(base, api_key, filename, data):
-    """G-code hochladen und starten. Läuft schon ein Druck, wird nichts hochgeladen."""
+def _idle(base, api_key):
+    """Wirft PrinterError('busy'), solange gedruckt oder pausiert wird."""
     status = parse_status(_read(
         _request(base, api_key, "/printer/objects/query?print_stats&display_status"), STATUS_TIMEOUT))
     if status["state"] in BUSY:
         raise PrinterError("busy", status["filename"])
-    ctype, body = upload_body(filename, data)
+
+
+def gcode_root(base, api_key):
+    """Verzeichnis der G-codes auf dem Drucker. Am K2 liegt es unter /mnt/UDISK."""
+    fallback = "/mnt/UDISK/printer_data/gcodes"
+    try:
+        body = _read(_request(base, api_key, "/server/files/roots"), STATUS_TIMEOUT)
+    except PrinterError:
+        return fallback
+    result = body.get("result", body) if isinstance(body, dict) else None
+    for root in result if isinstance(result, list) else []:
+        path = root.get("path") if isinstance(root, dict) else None
+        if root.get("name") == "gcodes" and isinstance(path, str) and path.startswith("/") and ".." not in path:
+            return path.rstrip("/")
+    return fallback
+
+
+def upload(base, api_key, filename, data):
+    """G-code nur ablegen. Der Start läuft über Crealitys WebSocket, damit das CFS-Fach gilt."""
+    _idle(base, api_key)
+    ctype, body = upload_body(filename, data, start=False)
+    _read(_request(base, api_key, "/server/files/upload", data=body,
+                   headers={"Content-Type": ctype}, method="POST"), UPLOAD_TIMEOUT)
+    forget()
+
+
+def start(base, api_key, filename, data):
+    """G-code hochladen und sofort starten, ohne CFS-Zuordnung."""
+    _idle(base, api_key)
+    ctype, body = upload_body(filename, data, start=True)
     _read(_request(base, api_key, "/server/files/upload", data=body,
                    headers={"Content-Type": ctype}, method="POST"), UPLOAD_TIMEOUT)
     forget()

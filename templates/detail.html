@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import icon, badge, nr, filament_chip, picture, grams, sad, flowbar, picker, STATUS_ICON with context %}
+{% from "_macros.html" import icon, badge, nr, filament_chip, picture, grams, sad, flowbar, picker, printer_state, STATUS_ICON with context %}
 {% block title %}#{{ e.id }} {{ e.title }} · {% endblock %}
 {% block body %}
 {% if g.admin and e.archived %}<a class="back" href="{{ url_for('index', archiv=1) }}">{{ icon('back') }}{{ _('Archiv') }}</a>
@@ -160,6 +160,18 @@
       <img src="{{ url_for('image', name=e.photo) }}" alt="{{ _('Foto vom fertigen Druck') }}" loading="lazy">
       <figcaption class="hint">{{ icon('image') }} {{ _('Foto vom fertigen Druck') }}</figcaption></figure>{% endif %}
 
+    {% if g.admin and e.status == 'geplant' %}
+    <section class="card" id="drucker" style="margin-top:var(--s4)">
+      <h3>{{ icon('upload') }} {{ _('An den Drucker senden') }}</h3>
+      {% if request.args.get('druck') == 'gestartet' %}<p class="ok-msg" role="status">{{ icon('check') }}{{ _('Druck gestartet.') }}</p>{% endif %}
+      {{ printer_state(machine) }}
+      <p class="hint" style="margin-bottom:var(--s3)">{{ _('G-code aus Creality Print (.gcode, bis 100 MB). Der Auftrag bleibt auf „geplant“, bis du ihn als gedruckt markierst.') }}</p>
+      <form method="post" action="{{ url_for('start_print', link_id=e.id) }}" enctype="multipart/form-data">
+        <label>{{ _('G-code-Datei') }} <input type="file" name="gcode" accept=".gcode,application/octet-stream" required></label>
+        <button class="btn btn-primary" style="margin-top:var(--s3)">{{ _('An den Drucker senden') }}</button>
+      </form>
+    </section>
+    {% endif %}
     {% if g.admin %}
     <form class="card status" method="post" action="{{ url_for('set_status', link_id=e.id) }}" style="margin-top:var(--s4)">
       {% set reject = url_for('set_status', link_id=e.id, status='abgelehnt') %}

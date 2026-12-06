@@ -33,6 +33,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 import backup
 import i18n
 import mail
+import moonraker
 import ntfy
 from models import MAX_MODEL, embedded_thumbnail, fits, model_kind, volume_cm3
 from preview import MAX_IMAGE, image_ext, preview, shrink
@@ -562,6 +563,7 @@ EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 ADMIN_ONLY = {"save_previews", "save_currency", "save_look", "set_status", "attach_model", "price_parts", "delete_part", "users", "create_invite", "toggle_user", "settings", "save_bed",
               "add_filament", "delete_filament", "add_color", "delete_color", "save_filament_price",
               "save_legal", "create_reset", "archive", "stats_page", "save_tip", "save_slicers", "save_notify", "save_ntfy", "test_ntfy",
+              "save_printer", "test_printer", "start_print",
               "save_bambuddy", "save_bambuddy_sync", "import_bambuddy", "save_spoolman", "save_spoolman_sync", "import_spoolman", "download_backup", "restore_backup", "save_note", "save_photo", "set_price", "set_paid", "toggle_prepay", "add_credit", "save_pay"}
 # Ablehnungsgründe: kurz für die Werkstatt (wird gespeichert) → ausformuliert für den Freund (Seite + Mail)
 REASONS = {
@@ -715,7 +717,7 @@ def load_user():
 # eingelöst oder abgebucht werden. SLOW wartet auf fremde Server und sperrt selbst nur beim Speichern.
 # ponytail: ein Schloss für alles, gilt nur in EINEM Prozess (nie --workers > 1); feiner sperren, falls es je staut.
 WRITE = threading.RLock()
-SLOW = {"create_order", "test_mail", "test_ntfy", "import_bambuddy", "import_spoolman"}
+SLOW = {"create_order", "test_mail", "test_ntfy", "import_bambuddy", "import_spoolman", "test_printer", "start_print"}
 
 
 @app.teardown_request
@@ -945,8 +947,11 @@ def index():
         scope = (f"COALESCE(archived, '') {'!=' if arch else '='} ''", ()) if g.admin else ("user_id = ?", (g.user["id"],))
         counts = dict(con.execute(f"SELECT status, COUNT(*) FROM links WHERE {scope[0]} GROUP BY status",
                                   scope[1]).fetchall())
+        printer_url = text_setting(con, "printer_url") if g.admin and not arch else ""
+        printer_key = secret_state(con, "MOONRAKER_API_KEY")[0] if printer_url else ""
+    machine = moonraker.cached_status(printer_url, printer_key) if printer_url else {"configured": False}
     return render_template("list.html", entries=entries, people=people, f=f, costs=costs, counts=counts, arch=arch,
-                           pays=pays)
+                           pays=pays, machine=machine)
 
 
 @app.post("/archive")
@@ -1135,16 +1140,19 @@ def entry(link_id):
             e, parts = get_entry(con, link_id), parts_of(con, link_id)
         part = pick_part(parts)
         owner = con.execute("SELECT name FROM users WHERE id = ?", (e["user_id"],)).fetchone()
-        return render_template("detail.html", e=e, place=queue_place(con, e),
-                               can_repeat=owns(e) and e["status"] in PRINTED and repeat_color_available(con, e),
-                               owner=owner["name"] if owner else _("ich"), bed=bed(con),
-                               cost=estimate(con, e), flow=flow(con, e), options=filament_options(con), pay=pay_info(con, e),
-                               can_resubmit=can_resubmit(e), tip=text_setting(con, "tip_url"),
-                               slicers=slicer_links(con, e, parts) if g.admin else [],
-                               parts=parts, part=part,
-                               comments=con.execute("SELECT c.*, u.name FROM comments c LEFT JOIN users u "
-                                                    "ON u.id = c.user_id WHERE c.link_id = ? ORDER BY c.id",
-                                                    (link_id,)).fetchall())
+        printer_url = text_setting(con, "printer_url") if g.admin and e["status"] == "geplant" else ""
+        printer_key = secret_state(con, "MOONRAKER_API_KEY")[0] if printer_url else ""
+        comments = con.execute("SELECT c.*, u.name FROM comments c LEFT JOIN users u "
+                               "ON u.id = c.user_id WHERE c.link_id = ? ORDER BY c.id", (link_id,)).fetchall()
+        page = dict(e=e, place=queue_place(con, e),
+                    can_repeat=owns(e) and e["status"] in PRINTED and repeat_color_available(con, e),
+                    owner=owner["name"] if owner else _("ich"), bed=bed(con),
+                    cost=estimate(con, e), flow=flow(con, e), options=filament_options(con), pay=pay_info(con, e),
+                    can_resubmit=can_resubmit(e), tip=text_setting(con, "tip_url"),
+                    slicers=slicer_links(con, e, parts) if g.admin else [],
+                    parts=parts, part=part, comments=comments)
+    page["machine"] = moonraker.cached_status(printer_url, printer_key) if printer_url else {"configured": False}
+    return render_template("detail.html", **page)
 
 
 NO_FILAMENT = "Filament nicht vorrätig"
@@ -1437,6 +1445,91 @@ def test_ntfy():
         "message": _("Klappt! Hier meldet sich PleasePrintit bei neuen Druckwünschen und Rückfragen."),
         "click": public("index")})
     return settings_page("meldungen", ntfy_ok=not fail, ntfy_err=fail), 502 if fail else 200
+
+
+def store_printer():
+    """Adresse und optionalen API-Schlüssel speichern. Leerer Schlüssel bleibt, „Entfernen“ löscht ihn."""
+    url = request.form.get("printer_url", "").strip()[:300]
+    if url and not moonraker.base_url(url):
+        abort(400, _("Das sieht nicht wie eine Drucker-Adresse aus, z. B. http://192.168.1.50:4408."))
+    with db() as con:
+        put_setting(con, "printer_url", moonraker.base_url(url) if url else "")
+        if request.form.get("clear_printer_key"):
+            put_secret(con, "MOONRAKER_API_KEY", "")
+        elif key := request.form.get("printer_key", "").strip()[:300]:
+            put_secret(con, "MOONRAKER_API_KEY", key)
+        stored = text_setting(con, "printer_url"), secret_state(con, "MOONRAKER_API_KEY")[0]
+    moonraker.forget()
+    return stored
+
+
+def printer_fail(err):
+    if err.code == "offline":
+        return _("Der Drucker ist nicht erreichbar.")
+    if err.code == "bad":
+        return _("Moonraker antwortet nicht verständlich.")
+    if err.code == "busy":
+        return _("Der Drucker druckt schon ({name}).", name=err.detail or "–")
+    return _("Der Drucker hat die Anfrage abgelehnt: {msg}.", msg=err.detail or _("unbekannt"))
+
+
+@app.post("/settings/printer")
+def save_printer():
+    store_printer()
+    return redirect(url_for("settings", tab="drucker") + "#drucker-k2")
+
+
+@app.post("/settings/printer/test")
+def test_printer():
+    """Adresse speichern und sofort prüfen, ob Moonraker antwortet."""
+    url, key = store_printer()
+    base = moonraker.base_url(url)
+    if not base:
+        abort(400, _("Das sieht nicht wie eine Drucker-Adresse aus, z. B. http://192.168.1.50:4408."))
+    try:
+        info = moonraker.check(base, key)
+    except moonraker.PrinterError as err:
+        return settings_page("drucker", printer_err=printer_fail(err)), 502
+    if info["klippy"] not in ("", "ready"):
+        return settings_page("drucker", printer_err=_(
+            "Moonraker antwortet, Klipper ist nicht bereit: {state}.", state=info["klippy"])), 502
+    return settings_page("drucker", printer_ok=True, printer_version=info["version"] or "–")
+
+
+@app.post("/entry/<int:link_id>/print")
+def start_print(link_id):
+    """Geslictes G-code an den K2 schicken. Der Auftragsstatus bleibt unverändert."""
+    f = request.files.get("gcode")
+    name = moonraker.gcode_name(link_id, f.filename if f else "")
+    if not f or not name:
+        abort(400, _("Nur .gcode-Dateien bis 100 MB."))
+    with db() as con:
+        if get_entry(con, link_id)["status"] != "geplant":
+            abort(400, _("Erst annehmen, dann an den Drucker senden."))
+        url, key = text_setting(con, "printer_url"), secret_state(con, "MOONRAKER_API_KEY")[0]
+    base = moonraker.base_url(url)
+    if not base:
+        abort(400, _("Trag zuerst die Adresse des Druckers unter Einstellungen ein."))
+    path = os.path.join(os.path.dirname(DB), "spool-" + secrets.token_hex(8) + ".gcode")
+    try:
+        f.save(path)
+        size = os.path.getsize(path)
+        if not size or size > MAX_MODEL:
+            abort(400, _("Nur .gcode-Dateien bis 100 MB."))
+        with open(path, "rb") as fh:
+            data = fh.read()
+    finally:
+        if os.path.exists(path):
+            os.remove(path)
+    try:
+        moonraker.start(base, key, name, data)
+    except moonraker.PrinterError as err:
+        if err.code == "busy":
+            abort(400, _("Der Drucker druckt schon ({name}).", name=err.detail or "–"))
+        if err.code == "offline":
+            abort(400, _("Der Drucker ist nicht erreichbar."))
+        abort(400, _("Der Drucker hat den Start abgelehnt: {msg}.", msg=err.detail or _("unbekannt")))
+    return redirect(url_for("entry", link_id=link_id, druck="gestartet"))
 
 
 @app.post("/entry/<int:link_id>/model")
@@ -1919,6 +2012,8 @@ def settings_page(tab, **extra):
                                datenschutz=text_setting(con, "datenschutz"),
                                ntfy_url=text_setting(con, "ntfy_url"), ntfy_mute=text_setting(con, "ntfy_mute"),
                                ntfy_token=secret_state(con, "NTFY_TOKEN")[1],
+                               printer_url=text_setting(con, "printer_url"),
+                               printer_key=secret_state(con, "MOONRAKER_API_KEY")[1],
                                bambuddy_url=text_setting(con, "bambuddy_url"),
                                spoolman_url=text_setting(con, "spoolman_url"),
                                empty_colors={f"c:{r[0]}" for r in con.execute("SELECT id FROM colors WHERE empty")},

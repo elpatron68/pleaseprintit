@@ -1389,4 +1389,50 @@ def backed_up_during_fetch(*_):
 A.fetch_spools = backed_up_during_fetch
 assert admin.post("/settings/bambuddy/import").status_code == 409
 assert not sql("SELECT id FROM colors WHERE name = 'Vor Wiederherstellung'")
+
+# Moonraker: Adresse nur für die Werkstatt, Start nur bei Status geplant, Freunde sehen das Formular nicht
+assert anna.post("/settings/printer", data={"printer_url": "http://192.168.1.50:4408"}).status_code == 403
+assert anna.post("/settings/printer/test").status_code == 403
+assert admin.post("/settings/printer", data={"printer_url": "http://user:pw@192.168.1.50"}).status_code == 400
+assert admin.post("/settings/printer", data={"printer_url": " http://192.168.1.50:4408/ ", "printer_key": "geheim"}).status_code == 302
+page = admin.get("/settings?tab=drucker").data.decode()
+assert "192.168.1.50:4408" in page and "gesetzt" in page and "Verbindung prüfen" in page
+k2_id = anna_id
+admin.post(f"/entry/{k2_id}/status", data={"status": "neu"})
+
+
+def gcode_upload(name="teil.gcode", data=b"G1 X0\n"):
+    return {"gcode": (io.BytesIO(data), name)}
+
+
+assert anna.post(f"/entry/{k2_id}/print", data=gcode_upload(), content_type="multipart/form-data").status_code == 403
+assert admin.post(f"/entry/{k2_id}/print", data=gcode_upload(), content_type="multipart/form-data").status_code == 400
+assert "An den Drucker senden" not in admin.get(f"/entry/{k2_id}").data.decode()
+admin.post(f"/entry/{k2_id}/status", data={"status": "geplant"})
+assert admin.post(f"/entry/{k2_id}/print", data=gcode_upload("teil.stl", b"solid"),
+                  content_type="multipart/form-data").status_code == 400
+with patch.object(A.moonraker, "start", side_effect=A.moonraker.PrinterError("busy", "alt.gcode")):
+    refused = admin.post(f"/entry/{k2_id}/print", data=gcode_upload(), content_type="multipart/form-data")
+    assert refused.status_code == 400 and "alt.gcode" in refused.data.decode()
+with patch.object(A.moonraker, "start") as started, patch.object(A.moonraker, "cached_status", return_value={
+        "configured": True, "ok": True, "state": "standby", "filename": "", "progress": 0, "percent": 0, "error": ""}):
+    sent = admin.post(f"/entry/{k2_id}/print", data=gcode_upload(), content_type="multipart/form-data")
+    assert sent.status_code == 302 and sent.headers["Location"].endswith(f"/entry/{k2_id}?druck=gestartet")
+    assert started.call_args[0][2] == f"auftrag-{k2_id}-teil.gcode"
+    assert started.call_args[0][1] == "geheim" and started.call_args[0][3] == b"G1 X0\n"
+    done = admin.get(f"/entry/{k2_id}?druck=gestartet").data.decode()
+assert "Druck gestartet." in done and "An den Drucker senden" in done and "geplant" in done
+assert "Drucker bereit." in done
+assert "An den Drucker senden" not in anna.get(f"/entry/{k2_id}").data.decode()
+with patch.object(A.moonraker, "cached_status", return_value={
+        "configured": True, "ok": True, "state": "printing", "filename": "alt.gcode",
+        "progress": 0.5, "percent": 50, "error": ""}):
+    assert "alt.gcode" in admin.get("/").data.decode()
+    assert "alt.gcode" not in anna.get("/").data.decode()
+with patch.object(A.moonraker, "check", return_value={"version": "v0.9.0", "klippy": "ready"}):
+    checked = admin.post("/settings/printer/test", data={"printer_url": "http://192.168.1.50:4408"})
+    assert checked.status_code == 200 and "v0.9.0" in checked.data.decode()
+with patch.object(A.moonraker, "check", side_effect=A.moonraker.PrinterError("offline")):
+    down = admin.post("/settings/printer/test", data={"printer_url": "http://192.168.1.50:4408"})
+    assert down.status_code == 502 and "nicht erreichbar" in down.data.decode()
 print("OK")

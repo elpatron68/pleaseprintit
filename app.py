@@ -955,6 +955,7 @@ def index():
         printer_url = text_setting(con, "printer_url") if g.admin and not arch else ""
         printer_key = secret_state(con, "MOONRAKER_API_KEY")[0] if printer_url else ""
     machine = moonraker.cached_status(printer_url, printer_key) if printer_url else {"configured": False}
+    schedule_makerworld_fill()
     return render_template("list.html", entries=entries, people=people, f=f, costs=costs, counts=counts, arch=arch,
                            pays=pays, machine=machine)
 
@@ -1054,7 +1055,7 @@ def save_link_order(url, title, extra, upload=None):
     p = preview(url, creds)
     if p["error"]:
         app.logger.warning("Vorschau für %s: %s", url, p["error"])
-    # eigenes Bild des Einsenders hat Vorrang (Seiten wie MakerWorld sperren den Abruf)
+    # eigenes Bild des Einsenders hat Vorrang (wenn der Abruf keins liefert)
     data = upload.read(MAX_IMAGE + 1) if upload else b""
     if data and image_ext(data) and len(data) <= MAX_IMAGE:
         p["image"] = (data, image_ext(data))
@@ -1142,6 +1143,68 @@ def fetch_preview(url):
     if p["error"]:
         app.logger.warning("Vorschau für %s: %s", url, p["error"])
     return p
+
+
+FILL_MAKERWORLD = threading.Lock()
+
+
+def fill_makerworld_images(rows=None):
+    """Fehlende MakerWorld-Bilder nachholen. Der Titel, den der Freund eingegeben hat, bleibt.
+    rows: Liste (id, url); ohne Argument aus der Datenbank. Wirft nicht."""
+    try:
+        with app.app_context():
+            g.admin = True   # save_image liest den Auftrag über get_entry, das sonst nur im Request gilt
+            if rows is None:
+                with db() as con:
+                    rows = [(r["id"], r["url"]) for r in con.execute(
+                        "SELECT id, url FROM links WHERE COALESCE(image, '') = '' AND url LIKE '%makerworld.com%/models/%'")]
+            for link_id, url in rows:
+                try:
+                    _store_makerworld_image(link_id, url)
+                except OSError:
+                    app.logger.exception("Vorschau für Auftrag %s", link_id)
+    except Exception:
+        app.logger.exception("MakerWorld-Vorschau nachholen")
+
+
+def _store_makerworld_image(link_id, url):
+    p = preview(url, {})
+    if p["error"]:
+        app.logger.warning("Vorschau für %s: %s", url, p["error"])
+    if not p["image"]:
+        return
+    with WRITE:
+        with db() as con:
+            cur = con.execute("SELECT image, site FROM links WHERE id = ?", (link_id,)).fetchone()
+            if not cur or cur["image"]:
+                return   # zwischenzeitlich selbst hochgeladen
+            save_image(con, link_id, *p["image"])
+            if p["site"] and not cur["site"]:
+                con.execute("UPDATE links SET site = ? WHERE id = ?", (p["site"], link_id))
+
+
+def schedule_makerworld_fill():
+    """Startet das Nachholen, ohne die Seite warten zu lassen. Nur ein Lauf gleichzeitig."""
+    if not FILL_MAKERWORLD.acquire(blocking=False):
+        return
+    try:
+        with db() as con:
+            rows = [(r["id"], r["url"]) for r in con.execute(
+                "SELECT id, url FROM links WHERE COALESCE(image, '') = '' AND url LIKE '%makerworld.com%/models/%'")]
+    except Exception:
+        FILL_MAKERWORLD.release()
+        raise
+    if not rows:
+        FILL_MAKERWORLD.release()
+        return
+
+    def run():
+        try:
+            fill_makerworld_images(rows)
+        finally:
+            FILL_MAKERWORLD.release()
+
+    threading.Thread(target=run, daemon=True).start()
 
 
 def retouch_price(con, link_id):
@@ -1364,6 +1427,7 @@ def entry(link_id):
     seen = moonraker.cached_status(watch_url, watch_key) if watch_url else {}
     page["live"] = bool(seen.get("ok") and seen.get("state") in ("printing", "paused")
                         and camera.leaf(seen.get("filename")) == wanted)
+    schedule_makerworld_fill()
     return render_template("detail.html", **page)
 
 

@@ -127,7 +127,7 @@ Yes, but only once and only through an invite link. Nobody gets in without an in
 The app is free (MIT licence). It doesn't process any money. Pay in advance, credit and price negotiation only calculate; payment happens outside the app (cash, PayPal).
 
 **Which files and links work?**
-Files: STL, 3MF, STEP, several per request (up to 20, up to 100 MB per upload in total). Links: any link. The app fetches title and image automatically from Printables; for Thingiverse and Cults3D with your own free access; for MakerWorld the friend enters title and image themselves (the site blocks automated access).
+Files: STL, 3MF, STEP, several per request (up to 20, up to 100 MB per upload in total). Links: any link. The app fetches title and image automatically from Printables and MakerWorld; for Thingiverse and Cults3D with your own free access. If a site blocks fetching, the friend enters title and image themselves.
 
 **Do I need a domain and HTTPS?**
 Only if your friends should reach the app from outside your home network. On your own Wi-Fi, `http://<machine>:8080` is enough.
@@ -193,7 +193,7 @@ An invite link is valid for **7 days** and can be used **only once**. Create a n
 The app allows up to 100 MB. If a reverse proxy sits in front, it must allow uploads of that size too. For Nginx and Nginx Proxy Manager: `client_max_body_size 110m;`.
 
 ### 6.9 No title or preview image for a link
-- **MakerWorld** blocks automated access. The friend enters title and image themselves (expandable in the form).
+- **Printables and MakerWorld** supply title and image on their own. If fetching fails, the friend enters title and image themselves (expandable in the form).
 - **Thingiverse and Cults3D** need your own free access: **Settings → Preview & slicer → Link preview**, instructions in the [README](../README.en.md#optional-preview-for-thingiverse-and-cults3d).
 - If you changed the `SECRET_KEY` after entering them, the stored credentials can no longer be read. Just enter them again.
 

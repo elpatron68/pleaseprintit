@@ -58,6 +58,34 @@ assert r == {"title": "Benchy", "site": "Cults3D", "image_url": "https://images.
 assert seen[0][0] == "https://cults3d.com/graphql" and '"s": "3dbenchy-the-jolly"' in seen[0][1], seen
 assert seen[0][2] == {"Authorization": "Basic bmljazpzY2hsdWVzc2Vs"}, seen[0][2]
 assert P.cults3d("https://cults3d.com/en", CU) is None and P.cults3d("https://example.com/3d-model/a/b", CU) is None
+# MakerWorld: Modell-ID aus der URL (Sprache, Slug, Query), Titel und Bild aus der Schnittstelle; die Webseite selbst nicht
+def boom(*a, **k):
+    raise AssertionError(f"kein Abruf: {a[:1]}")
+P.fetch = boom
+assert P.makerworld("https://example.com/models/1") is None
+assert P.makerworld("https://makerworld.com/en/collections/5") is None
+seen.clear()
+def fake_m(url, limit, body=None, extra=None):
+    seen.append(url)
+    if "design-service" in url:
+        return url, "application/json", b'{"title":" Parkticket ","titleTranslated":"","coverUrl":"https://makerworld.bblmw.com/a.jpg"}'
+    return url, "image/jpeg", b"\xff\xd8\xff\xe0" + b"\0" * 20
+P.fetch = fake_m
+share = "https://makerworld.com/models/2562044?appSharePlatform=copy"
+r = P.makerworld(share)
+assert r == {"title": "Parkticket", "site": "MakerWorld", "image_url": "https://makerworld.bblmw.com/a.jpg"}, r
+assert seen == [P.MAKERWORLD_API + "2562044"], seen
+assert P.makerworld("https://www.makerworld.com/de/models/2562044-park-ticket")["title"] == "Parkticket"
+assert P.makerworld("https://makerworld.com/en/models/9#profileId-3")["image_url"].endswith("/a.jpg")
+assert P.makerworld("https://makerworld.com.cn/zh/models/9")["title"] == "Parkticket"
+out = P.preview("https://makerworld.com/de/models/42-clip")
+assert out["title"] == "Parkticket" and out["site"] == "MakerWorld" and out["error"] is None, out
+assert out["image"][1] == "jpg" and out["image"][0].startswith(b"\xff\xd8\xff")
+assert all("makerworld.com/" not in u for u in seen), seen
+def fake_empty(url, limit, body=None, extra=None):
+    return url, "application/json", b'{"title":"Ohne Bild","coverUrl":"http://example.com/a.jpg"}'
+P.fetch = fake_empty
+assert P.makerworld("https://makerworld.com/models/1")["image_url"] is None
 P.fetch = real
 # Verkleinern: großes PNG → WebP mit höchstens 800 px; kaputte Daten → None (Original bleibt)
 import io

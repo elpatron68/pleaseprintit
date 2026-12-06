@@ -119,7 +119,7 @@ flowchart LR
 <details open>
 <summary><b>📥 Submitting requests</b></summary>
 
-- 🔗 **Requests by link or file:** a link to Printables, MakerWorld or Thingiverse, or your own STL, 3MF or STEP files, several per request (you choose which count towards the price). Title and preview image are fetched automatically: for Printables with no extra setup, for Thingiverse and Cults3D with your own free access (see the [guide](#optional-preview-for-thingiverse-and-cults3d)). **MakerWorld currently blocks automatic fetching**: there you enter the title and an image yourself (collapsible in the form). Fetching will follow as soon as it becomes possible.
+- 🔗 **Requests by link or file:** a link to Printables, MakerWorld or Thingiverse, or your own STL, 3MF or STEP files, several per request (you choose which count towards the price). Title and preview image are fetched automatically: for Printables and MakerWorld with no extra setup, for Thingiverse and Cults3D with your own free access (see the [guide](#optional-preview-for-thingiverse-and-cults3d)). If a site blocks fetching, you enter the title and an image yourself (collapsible in the form).
 - 🧊 **3D preview in the browser:** rotate the model, see its dimensions, and check whether it fits your build plate. STEP files from CAD programs are read and measured right in the browser, too.
 - 🎨 **Filaments and colors:** you maintain what you have in stock. Friends pick from it or choose “Random”. Add a price per kg to get a material cost estimate.
 
@@ -184,7 +184,7 @@ There are now three free, self-hosted tools for print requests. They come in dif
 |---|---|---|---|
 | **🎯 Built for** | **friends**, one printer | small office, one printer | hobby up to print farm |
 | **📥 Submit and prepare** | | | |
-| Request by link | Any link; title and image automatic for Printables, Thingiverse, Cults3D (with token) | 🟡 Printables only (opt-in) | five sites incl. MakerWorld |
+| Request by link | Any link; title and image automatic for Printables and MakerWorld, for Thingiverse and Cults3D with a token | 🟡 Printables only (opt-in) | five sites incl. MakerWorld |
 | 3D preview | ✅ with build-plate check | ✅ | ✅ |
 | Open in slicer | ✅ Orca, Bambu Studio, Creality Print, no extra software | 🟡 only with a helper app you have to install (PrusaSlicer, Orca, Bambu Studio, Elegoo, Cura) | ➖ |
 | **💬 Working together** | | | |

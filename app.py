@@ -31,6 +31,7 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import check_password_hash, generate_password_hash
 
 import backup
+import camera
 import creality
 import i18n
 import mail
@@ -126,10 +127,12 @@ def db():
                      ("size", "INTEGER NOT NULL DEFAULT 0"), ("filament", "TEXT"), ("color", "TEXT"),
                      ("color_hex", "TEXT"), ("dims", "TEXT"), ("reason", "TEXT"), ("volume", "REAL"),
                      ("qty", "INTEGER NOT NULL DEFAULT 1"), ("successor", "INTEGER"), ("archived", "TEXT"),
-                     ("note", "TEXT"), ("photo", "TEXT"), ("price", "REAL"), ("paid", "INTEGER NOT NULL DEFAULT 0"), ("deal", "TEXT"), ("tracking", "TEXT")):
+                     ("note", "TEXT"), ("photo", "TEXT"), ("price", "REAL"), ("paid", "INTEGER NOT NULL DEFAULT 0"), ("deal", "TEXT"), ("tracking", "TEXT"),
+                     ("print_file", "TEXT")):
         # note: interne Notiz; photo: Bild vom fertigen Druck; price: festgehaltener Preis in €, NULL = wird berechnet
         # paid: 1 = bezahlt (Haken der Werkstatt oder vom Guthaben abgebucht)
         # tracking: Sendungsnummer oder Verfolgungs-Link, wird mit der Mail „Unterwegs“ verschickt
+        # print_file: Dateiname des zuletzt an den Drucker gesendeten G-codes
         # deal: Preis aushandeln – 'offer' = Angebot der Werkstatt, 'counter' = Gegenvorschlag des Freundes, 'agreed' = angenommen
         if col not in cols:
             con.execute(f"ALTER TABLE links ADD COLUMN {col} {typ}")
@@ -1328,6 +1331,7 @@ def friendly_error(err):
 
 @app.get("/entry/<int:link_id>")
 def entry(link_id):
+    watch_url, watch_key, wanted = "", "", ""
     with db() as con:
         e = get_entry(con, link_id)
         parts = parts_of(con, link_id)
@@ -1342,6 +1346,9 @@ def entry(link_id):
         owner = con.execute("SELECT name FROM users WHERE id = ?", (e["user_id"],)).fetchone()
         printer_url = text_setting(con, "printer_url") if g.admin and e["status"] == "geplant" else ""
         printer_key = secret_state(con, "MOONRAKER_API_KEY")[0] if printer_url else ""
+        wanted = e["print_file"] or ""
+        watch_url = text_setting(con, "printer_url") if text_setting(con, "camera_url") and wanted else ""
+        watch_key = secret_state(con, "MOONRAKER_API_KEY")[0] if watch_url else ""
         comments = con.execute("SELECT c.*, u.name FROM comments c LEFT JOIN users u "
                                "ON u.id = c.user_id WHERE c.link_id = ? ORDER BY c.id", (link_id,)).fetchall()
         page = dict(e=e, place=queue_place(con, e),
@@ -1354,6 +1361,9 @@ def entry(link_id):
                     parts=parts, part=part, comments=comments)
     page["machine"] = moonraker.cached_status(printer_url, printer_key) if printer_url else {"configured": False}
     page["cfs"] = creality.cached_slots(urlparse(printer_url).hostname or "") if printer_url else None
+    seen = moonraker.cached_status(watch_url, watch_key) if watch_url else {}
+    page["live"] = bool(seen.get("ok") and seen.get("state") in ("printing", "paused")
+                        and camera.leaf(seen.get("filename")) == wanted)
     return render_template("detail.html", **page)
 
 
@@ -1657,8 +1667,13 @@ def store_printer():
     url = request.form.get("printer_url", "").strip()[:300]
     if url and not moonraker.base_url(url):
         abort(400, _("Das sieht nicht wie eine Drucker-Adresse aus, z. B. http://192.168.1.50:4408."))
+    cam = request.form.get("camera_url", "").strip()[:300] if "camera_url" in request.form else None
+    if cam and not camera.frame_url(cam):
+        abort(400, _("Das sieht nicht wie eine Kamera-Adresse aus, z. B. http://192.168.1.5:1984/api/frame.jpeg?src=k2."))
     with db() as con:
         put_setting(con, "printer_url", moonraker.base_url(url) if url else "")
+        if cam is not None:
+            put_setting(con, "camera_url", camera.frame_url(cam) if cam else "")
         if request.form.get("clear_printer_key"):
             put_secret(con, "MOONRAKER_API_KEY", "")
         elif key := request.form.get("printer_key", "").strip()[:300]:
@@ -1756,7 +1771,76 @@ def start_print(link_id):
     except moonraker.PrinterError as err:
         abort(400, _("Die Datei liegt auf dem Drucker, der Start mit dem Fach ist fehlgeschlagen: {msg}.",
                      msg=err.detail or _("unbekannt")))
+    with db() as con:
+        con.execute("UPDATE links SET print_file = ? WHERE id = ?", (name, link_id))
     return redirect(url_for("entry", link_id=link_id, druck="gestartet"))
+
+
+def capture_due():
+    """Standbild speichern, wenn der Drucker den gesendeten Job als fertig meldet. Der Status bleibt."""
+    with db() as con:
+        url = text_setting(con, "camera_url")
+        printer = text_setting(con, "printer_url")
+        key = secret_state(con, "MOONRAKER_API_KEY")[0] if printer else ""
+    if not url or not printer:
+        return
+    seen = moonraker.cached_status(printer, key)
+    name = camera.leaf(seen.get("filename"))
+    if not seen.get("ok") or seen.get("state") != "complete" or not name:
+        return
+    data = camera.fetch(url)
+    if not data:
+        return
+    ext = image_ext(data)
+    if not ext:
+        return
+    with WRITE:
+        with db() as con:
+            row = con.execute("SELECT id FROM links WHERE print_file = ? AND (photo IS NULL OR photo = '')",
+                              (name,)).fetchone()
+            if not row:
+                return
+            photo = f"{row['id']}-foto-{secrets.token_hex(4)}.{ext}"
+            path = os.path.join(IMAGES, photo)
+            with open(path, "wb") as out:
+                out.write(data)
+            changed = con.execute(
+                "UPDATE links SET photo = ? WHERE id = ? AND (photo IS NULL OR photo = '')",
+                (photo, row["id"])).rowcount
+            if changed != 1:
+                os.remove(path)
+
+
+def run_camera():
+    """Im Web-Worker: fertige Drucke fotografieren. Tests rufen capture_due direkt auf."""
+    while True:
+        try:
+            capture_due()
+        except Exception:
+            app.logger.exception("Kamera-Standbild fehlgeschlagen")
+        time.sleep(15)
+
+
+@app.get("/entry/<int:link_id>/camera")
+def order_camera(link_id):
+    """Aktuelles Kamerabild, nur solange der Drucker die Datei dieses Auftrags druckt oder pausiert."""
+    with db() as con:
+        e = get_entry(con, link_id)
+        url = text_setting(con, "camera_url")
+        printer = text_setting(con, "printer_url")
+        key = secret_state(con, "MOONRAKER_API_KEY")[0] if printer else ""
+        wanted = e["print_file"] or ""
+    seen = moonraker.cached_status(printer, key) if printer else {}
+    if (not url or not wanted or not seen.get("ok") or seen.get("state") not in ("printing", "paused")
+            or camera.leaf(seen.get("filename")) != wanted):
+        abort(404)
+    data = camera.fetch(url)
+    if not data:
+        abort(404)
+    ext = image_ext(data) or "jpg"
+    resp = app.response_class(data, mimetype="image/jpeg" if ext == "jpg" else f"image/{ext}")
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
 
 
 @app.post("/entry/<int:link_id>/model")
@@ -2240,6 +2324,7 @@ def settings_page(tab, **extra):
                                ntfy_url=text_setting(con, "ntfy_url"), ntfy_mute=text_setting(con, "ntfy_mute"),
                                ntfy_token=secret_state(con, "NTFY_TOKEN")[1],
                                printer_url=text_setting(con, "printer_url"),
+                               camera_url=text_setting(con, "camera_url"),
                                printer_key=secret_state(con, "MOONRAKER_API_KEY")[1],
                                bambuddy_url=text_setting(con, "bambuddy_url"),
                                spoolman_url=text_setting(con, "spoolman_url"),

@@ -431,6 +431,14 @@ T = {
         ("Printer address on your LAN, e.g. http://192.168.1.50:4408. Port 4408 is the K2’s web UI and forwards to Moonraker. You send sliced G-code to the printer from the request. The API key is optional, stored encrypted, and never shown again.",
          "Adresse de l’imprimante sur le réseau local, p. ex. http://192.168.1.50:4408. Le port 4408 est l’interface du K2 et transmet à Moonraker. Tu envoies le G-code tranché à l’imprimante depuis la demande. La clé API est facultative, chiffrée, et n’est plus jamais affichée."),
     "Adresse des Druckers": ("Printer address", "Adresse de l’imprimante"),
+    "Adresse der Kamera": ("Camera address", "Adresse de la caméra"),
+    "JPEG von go2rtc, aus dem Container erreichbar. Leer = keine Bilder. go2rtc richtest du selbst ein.":
+        ("JPEG from go2rtc, reachable from the container. Empty = no pictures. You set up go2rtc yourself.",
+         "JPEG de go2rtc, joignable depuis le conteneur. Vide = pas d’images. Tu installes go2rtc toi-même."),
+    "Das sieht nicht wie eine Kamera-Adresse aus, z. B. http://192.168.1.5:1984/api/frame.jpeg?src=k2.":
+        ("That doesn’t look like a camera address, e.g. http://192.168.1.5:1984/api/frame.jpeg?src=k2.",
+         "Ça ne ressemble pas à une adresse de caméra, p. ex. http://192.168.1.5:1984/api/frame.jpeg?src=k2."),
+    "Livebild vom Drucker": ("Live view from the printer", "Image en direct de l’imprimante"),
     "API-Schlüssel (optional)": ("API key (optional)", "Clé API (facultative)"),
     "Verbindung prüfen": ("Check connection", "Vérifier la connexion"),
     "Erreichbar, Moonraker {version}.": ("Reachable, Moonraker {version}.", "Joignable, Moonraker {version}."),

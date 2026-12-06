@@ -44,6 +44,9 @@
   <form method="post" action="{{ url_for('save_printer') }}" autocomplete="off">
     <div class="field"><label for="printer-url">{{ _('Adresse des Druckers') }}</label>
       <input id="printer-url" type="url" name="printer_url" maxlength="300" value="{{ printer_url }}" placeholder="http://192.168.1.50:4408"></div>
+    <div class="field"><label for="camera-url">{{ _('Adresse der Kamera') }}</label>
+      <input id="camera-url" type="url" name="camera_url" maxlength="300" value="{{ camera_url }}" placeholder="http://192.168.1.5:1984/api/frame.jpeg?src=k2">
+      <small>{{ _('JPEG von go2rtc, aus dem Container erreichbar. Leer = keine Bilder. go2rtc richtest du selbst ein.') }}</small></div>
     <div class="field"><label for="printer-key">{{ _('API-Schlüssel (optional)') }}
       {% if printer_key == 'env' %}<small>{{ _('(in der .env gesetzt, dort ändern)') }}</small>
       {% elif printer_key == 'db' %}<small>{{ _('✓ gesetzt') }}</small>

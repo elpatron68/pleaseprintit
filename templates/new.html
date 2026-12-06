@@ -7,7 +7,7 @@
 <div class="pagehead rise"><div><p class="eyebrow">{{ _('Auftrag ändern') if edit else _('Neuer Auftrag') }}</p><h1>{{ _('Was soll anders werden?') if edit else _('Was soll gedruckt werden?') }}</h1></div></div>
 
 {% if prepay %}<p class="hint rise" style="margin-bottom:var(--s4)">{{ icon('coin') }}
-  {% if prepay == 'credit' %}{{ _('Du zahlst vorab: Der Preis wird von deinem Guthaben abgebucht. Dein Guthaben: {balance}.', balance=money(balance)) }}
+  {% if prepay == 'credit' %}{{ _('Du zahlst vorab: Der Preis wird von deinem Guthaben abgebucht, sobald die Werkstatt den Auftrag annimmt. Dein Guthaben: {balance}.', balance=money(balance)) }}
   {% else %}{{ _('Du zahlst vorab: Nach dem Einreichen siehst du den Preis. Gedruckt wird, sobald die Werkstatt die Zahlung bestätigt hat.') }}{% endif %}</p>{% endif %}
 {% set posted = request.form if request.method == 'POST' else none %}
 <form id="order" class="steps" method="post" enctype="multipart/form-data"

@@ -314,8 +314,39 @@ T = {
     "Volumen": ("Volume", "Volume"),
     "Gewicht": ("Weight", "Poids"),
     "(gesamt)": ("(total)", "(total)"),
-    "Materialkosten (Schätzung)": ("Material cost (estimate)", "Coût du matériau (estimation)"),
-    "grob aus dem Modellvolumen": ("rough, from the model volume", "approximatif, d’après le volume"),
+    "Kosten (Schätzung)": ("Cost (estimate)", "Coût (estimation)"),
+    "Nur Material": ("Materials only", "Matériaux uniquement"),
+    "Gesamtkosten": ("Full", "Coût complet"),
+    "Anzeige im Auftrag": ("Order display", "Affichage dans la demande"),
+    "Preisberechnung": ("Price calculation", "Calcul du prix"),
+    "Einfach": ("Simple", "Simple"),
+    "Erweitert": ("Advanced", "Avancé"),
+    "Einfach rechnet den pauschalen Werkstattaufschlag auf die Materialkosten. Erweitert berechnet die einzelnen Kosten für die Schätzung.":
+        ("Simple adds the workshop surcharge to materials. Advanced estimates each cost separately.",
+         "Le mode simple ajoute la majoration de l’atelier aux matériaux. Le mode avancé estime chaque coût séparément."),
+    "Filamentaufschlag": ("Filament surcharge", "Majoration du filament"),
+    "Strom": ("Electricity", "Électricité"),
+    "Arbeit": ("Labor", "Main-d’œuvre"),
+    "Anteil der Filament- und Arbeitskosten": ("Share of filament and labor costs", "Part des coûts de filament et de main-d’œuvre"),
+    "Zeit": ("Time", "Durée"),
+    "Mittlere Druckerleistung": ("Average printer power", "Puissance moyenne de l’imprimante"),
+    "Strompreis": ("Electricity rate", "Tarif de l’électricité"),
+    "Arbeitsanteil an der Druckzeit": ("Labor share of print time", "Part de travail dans le temps d’impression"),
+    "Stundensatz": ("Labor rate", "Tarif horaire"),
+    "Maschine und Wartung": ("Machine & upkeep", "Machine et entretien"),
+    "Mittlere Druckrate": ("Average print rate", "Cadence d’impression moyenne"),
+    "Rechne aus einem typischen Slicer-Auftrag Filament in Gramm geteilt durch Druckstunden. Die Druckzeit kann pro Auftrag überschrieben werden.":
+        ("For a typical sliced job, divide filament grams by print hours. You can override the time on any order.",
+         "Pour un travail type, divise les grammes de filament par les heures d’impression. Tu peux modifier la durée de chaque demande."),
+    "Druckzeit (Schätzung)": ("Print time (estimate)", "Temps d’impression (estimation)"),
+    "Für die Gesamtkosten fehlt noch die Druckzeit.": ("The full estimate needs a print time.", "Le coût complet nécessite un temps d’impression."),
+    "Druckzeit überschreiben (h:mm)": ("Override print time (h:mm)", "Modifier le temps d’impression (h:mm)"),
+    "Zeit für den gesamten Auftrag. Leer verwendet die mittlere Druckrate.":
+        ("Use the total time for the order. Leave blank to use the average print rate.",
+         "Indique la durée totale de la demande. Laisse vide pour utiliser la cadence moyenne."),
+    "Bitte die Druckzeit als Stunden und Minuten eingeben, z. B. 2:30.":
+        ("Enter the print time as hours and minutes, for example 2:30.",
+         "Indique le temps d’impression en heures et minutes, par exemple 2:30."),
     "Für einen Preis trag in den Einstellungen den Preis pro kg ein.":
         ("For a price, enter the price per kg in the settings.",
          "Pour obtenir un prix, saisis le prix au kg dans les réglages."),
@@ -357,6 +388,7 @@ T = {
     "(JPG, PNG, GIF oder WebP, bis 5 MB)": ("(JPG, PNG, GIF or WebP, up to 5 MB)", "(JPG, PNG, GIF ou WebP, jusqu’à 5 Mo)"),
     "Bild ersetzen": ("Replace image", "Remplacer l’image"),
     "Titel ändern": ("Change title", "Modifier le titre"),
+    "Die Seite ist veraltet. Bitte neu laden und noch einmal versuchen.": ("This page is out of date. Please reload and try again.", "Cette page est périmée. Veuillez la recharger et réessayer."),
     "Bitte einen Titel eingeben.": ("Please enter a title.", "Veuillez saisir un titre."),
     "(JPG, PNG, GIF oder WebP, bis 5 MB; oder mit Strg+V einfügen)": ("(JPG, PNG, GIF or WebP, up to 5 MB; or paste with Ctrl+V)", "(JPG, PNG, GIF ou WebP, jusqu’à 5 Mo ; ou coller avec Ctrl+V)"),
     "(optional, JPG, PNG, GIF oder WebP bis 5 MB; oder mit Strg+V einfügen)": ("(optional, JPG, PNG, GIF or WebP up to 5 MB; or paste with Ctrl+V)", "(facultatif, JPG, PNG, GIF ou WebP jusqu’à 5 Mo ; ou coller avec Ctrl+V)"),
@@ -903,15 +935,17 @@ T = {
     "Bitte zahl den Betrag an die Werkstatt, bevor gedruckt wird. Sie setzt den Haken, sobald er angekommen ist.":
         ("Please pay the amount to the workshop before printing. It ticks the box once the money has arrived.",
          "Merci de payer le montant à l'atelier avant l'impression. Il coche la case dès que l'argent est arrivé."),
-    "Der Preis wird von deinem Guthaben abgebucht ({balance} da). Reicht es nicht, lass es bei der Werkstatt aufladen.":
-        ("The price is deducted from your credit ({balance} available). If it is not enough, have it topped up at the workshop.",
-         "Le prix est déduit de ton crédit ({balance} disponible). S'il ne suffit pas, fais-le recharger à l'atelier."),
-    "Wird automatisch abgebucht, sobald das Guthaben reicht ({balance} da).":
-        ("Charged automatically as soon as the credit is enough ({balance} available).",
-         "Débité automatiquement dès que le crédit suffit ({balance} disponible)."),
-    "Du zahlst vorab: Der Preis wird von deinem Guthaben abgebucht. Dein Guthaben: {balance}.":
-        ("You pay in advance: the price is deducted from your credit. Your credit: {balance}.",
-         "Tu paies d'avance : le prix est déduit de ton crédit. Ton crédit : {balance}."),
+    "Der Preis wird von deinem Guthaben abgebucht, sobald die Werkstatt den Auftrag annimmt ({balance} da). Reicht es nicht, lass es bei der Werkstatt aufladen.":
+        ("The price is deducted from your credit once the workshop accepts the order ({balance} available). If it is not enough, have it topped up at the workshop.",
+         "Le prix est déduit de ton crédit dès que l'atelier accepte la demande ({balance} disponible). S'il ne suffit pas, fais-le recharger à l'atelier."),
+    "Wird abgebucht, sobald du den Auftrag annimmst (Status „geplant“) und das Guthaben reicht ({balance} da).":
+        ("Charged as soon as you accept the order (status “planned”) and the credit is enough ({balance} available).",
+         "Débité dès que tu acceptes la demande (statut « planifié ») et que le crédit suffit ({balance} disponible)."),
+    "Du zahlst vorab: Der Preis wird von deinem Guthaben abgebucht, sobald die Werkstatt den Auftrag annimmt. Dein Guthaben: {balance}.":
+        ("You pay in advance: the price is deducted from your credit once the workshop accepts the order. Your credit: {balance}.",
+         "Tu paies d'avance : le prix est déduit de ton crédit dès que l'atelier accepte la demande. Ton crédit : {balance}."),
+    "Schätzung als Preis übernehmen ({price})":
+        ("Use estimate as price ({price})", "Reprendre l'estimation comme prix ({price})"),
     "Du zahlst vorab: Nach dem Einreichen siehst du den Preis. Gedruckt wird, sobald die Werkstatt die Zahlung bestätigt hat.":
         ("You pay in advance: after submitting you will see the price. Printing starts once the workshop has confirmed the payment.",
          "Tu paies d'avance : après l'envoi tu vois le prix. L'impression commence dès que l'atelier a confirmé le paiement."),

@@ -23,11 +23,22 @@
   {% if cost %}<div class="divider"></div>
     <dt>{{ icon('cube') }}{{ _('Volumen') }}</dt><dd class="mono">{{ num(e.volume, 1) }} cm³</dd>
     <dt>{{ icon('scale') }}{{ _('Gewicht') }}{% if e.qty > 1 %} <small>{{ _('(gesamt)') }}</small>{% endif %}</dt><dd class="mono">{{ grams(cost) }}</dd>{% endif %}
+  {% if advanced and print_time %}<dt>{{ icon('clock') }}{{ _('Druckzeit (Schätzung)') }}</dt><dd class="mono">{{ print_time }} h</dd>{% endif %}
 </dl>
-{% if cost and cost[1] is not none %}
-<div class="cost"><div><small>{{ _('Materialkosten (Schätzung)') }}</small><span class="big">{{ money(cost[1]) }}</span></div>
-  <small style="text-align:right">{{ _('grob aus dem Modellvolumen') }}</small></div>
+{% if shown_cost is not none %}
+<div class="cost"><div><small>{{ _('Kosten (Schätzung)') }}</small><span class="big">{{ money(shown_cost) }}</span></div>
+  {% if estimate_mode == 'materials' %}<small style="text-align:right">{{ _('Nur Material') }}</small>{% endif %}</div>
+{% elif waiting_for_time %}
+<div class="cost"><div><small>{{ _('Kosten (Schätzung)') }}</small><p class="hint">{{ _('Für die Gesamtkosten fehlt noch die Druckzeit.') }}</p></div></div>
 {% elif cost and g.admin %}<p class="hint">{{ _('Für einen Preis trag in den Einstellungen den Preis pro kg ein.') }} <a href="{{ url_for('settings') }}">{{ _('Einstellungen') }}</a></p>{% endif %}
+{% if advanced and g.admin %}
+<form class="row estimate-duration" method="post" action="{{ url_for('save_print_time', link_id=e.id) }}">
+  <label>{{ _('Druckzeit überschreiben (h:mm)') }} <input name="print_time" type="text" maxlength="7"
+    pattern="[0-9]{1,4}:[0-5][0-9]" placeholder="2:30" value="{{ print_time_override }}"></label>
+  <button class="btn btn-sm">{{ _('Speichern') }}</button>
+</form>
+<p class="hint">{{ _('Zeit für den gesamten Auftrag. Leer verwendet die mittlere Druckrate.') }}</p>
+{% endif %}
 {% endmacro %}
 
 {% macro payment() %}{% if pay %}
@@ -40,13 +51,16 @@
       <span class="badge {{ 's-gedruckt' if pay.paid or not pay.needs else 's-neu' }}">{{ _('bezahlt') if pay.paid else (_('kostenlos') if not pay.needs else _('offen')) }}</span></p>
   {% endif %}
   {% if pay.needs and not g.admin %}<p class="hint">
-    {% if pay.mode == 'credit' %}{{ _('Der Preis wird von deinem Guthaben abgebucht ({balance} da). Reicht es nicht, lass es bei der Werkstatt aufladen.', balance=money(pay.balance)) if pay.price is not none else '' }}
+    {% if pay.mode == 'credit' %}{{ _('Der Preis wird von deinem Guthaben abgebucht, sobald die Werkstatt den Auftrag annimmt ({balance} da). Reicht es nicht, lass es bei der Werkstatt aufladen.', balance=money(pay.balance)) if pay.price is not none else '' }}
     {% else %}{{ _('Bitte zahl den Betrag an die Werkstatt, bevor gedruckt wird. Sie setzt den Haken, sobald er angekommen ist.') }}{% endif %}</p>{% endif %}
   {% if g.admin %}
     {% if pay.mode == 'order' %}<form method="post" action="{{ url_for('set_paid', link_id=e.id) }}" style="margin-top:var(--s3)">
       {% if pay.paid %}<button class="btn btn-sm" name="paid" value="0">{{ _('Haken zurücknehmen') }}</button>
       {% else %}<button class="btn btn-primary btn-sm" name="paid" value="1">{{ icon('check') }}{{ _('Als bezahlt markieren') }}</button>{% endif %}</form>
-    {% elif pay.mode == 'credit' and pay.needs %}<p class="hint">{{ _('Wird automatisch abgebucht, sobald das Guthaben reicht ({balance} da).', balance=money(pay.balance)) }}</p>{% endif %}
+    {% elif pay.mode == 'credit' and pay.needs %}<p class="hint">{{ _('Wird abgebucht, sobald du den Auftrag annimmst (Status „geplant“) und das Guthaben reicht ({balance} da).', balance=money(pay.balance)) }}</p>{% endif %}
+    {% if not pay.paid and shown_cost is not none and shown_cost|float != pay.price %}<form class="row" method="post" action="{{ url_for('set_price', link_id=e.id) }}" style="margin-top:var(--s3)">
+      <input type="hidden" name="price" value="{{ '%.2f'|format(shown_cost) }}">
+      <button class="btn btn-sm">{{ _('Schätzung als Preis übernehmen ({price})', price=money(shown_cost)) }}</button></form>{% endif %}
     {% if not pay.paid %}<form class="row" method="post" action="{{ url_for('set_price', link_id=e.id) }}" style="margin-top:var(--s3)">
       <label>{{ _('Preis festlegen') }} <span class="unit"><input type="number" name="price" min="0" max="10000" step="0.01" inputmode="decimal" value="{{ e.price if e.price is not none else '' }}" placeholder="{{ _('automatisch') }}"> {{ cur() }}</span></label>
       <button class="btn btn-sm">{{ _('Speichern') }}</button></form>

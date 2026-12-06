@@ -16,18 +16,26 @@ All notable changes to PleasePrintit. Versions follow [Semantic Versioning](http
 - **MakerWorld preview images:** The model page itself cannot be fetched. Title and image now come from the model API, with no access token. For requests already submitted without an image, the app fetches it the next time the queue is opened; titles a friend entered stay as they are.
 - **The CFS slot stays as you chose it:** While a large G-code file was still being read, the page reset the slot to the colour in the G-code. A chosen 1D became 1A again, and the printer used slot A. A slot you pick yourself now stays.
 
-## [1.12.1] – 2026-12-06
+## [1.13.0] – 2026-12-06
 
-Combines all releases of this day (1.12.0 to 1.12.1).
+Combines all releases of this day (1.12.0 to 1.13.0).
 
 ### Added
+- **Order cost estimates:** Settings → Workshop lets you display material costs alone or include the workshop surcharge. Full estimates can use a simple surcharge or itemized filament, electricity, labor, and upkeep with an estimated print time, which can be overridden per order. The display applies to the list, the order page and status emails.
+- **Use estimate as price:** On an order, the workshop can turn the displayed estimate into the fixed price with one click (only when “Pay in advance” is on).
 - **Spoolman: schedule for the import:** Under Settings → Filaments you can set an interval in minutes (0 = off), like for Bambuddy. The schedule only applies after one manual import; a new address starts over.
 - **Bambuddy filament sync:** Under Settings → Filaments, sync on demand or set an interval in minutes (0 disables the schedule). Each material uses the highest or median spool price per kg, with highest as the default. Sync preserves manually entered prices.
 - **Bambuddy currency conversion:** Imported prices are automatically converted using Frankfurter reference rates when the two apps use different currencies.
 - **Bambuddy stock:** Sync removes exhausted, archived or missing imported colours from the available choices, restores them when stock returns, and marks low stock in Settings and the order form using Bambuddy’s thresholds. Deleted colours and materials stay excluded until added back manually. Sync still updates colours if Bambuddy settings cannot be read.
 
+### Changed
+- **Credit is charged when you accept the order:** In credit mode the app deducts the price when the workshop sets the order to “Planned”, not when it is submitted. The workshop can set a price or make an offer first.
+
+### Security
+- **CSRF protection:** Every form of a signed-in user now carries a session token, including the preview upload. Other sites can no longer submit anything on your behalf. Reload open pages once after updating.
+
 ### Contribution
-- The Bambuddy sync comes from bucketphobia (#23), thanks!
+- The Bambuddy sync (#23) and the cost estimates (#24) come from bucketphobia, thanks!
 
 ## [1.11.3] – 2026-12-05
 
@@ -207,8 +215,8 @@ First self-hosting release.
 - Tests, compose validation and a Docker test run via GitHub Actions, Dependabot for dependencies.
 - MIT license, `SECURITY.md`, issue templates and `AGENTS.md`.
 
-[Unreleased]: https://github.com/neodk2004/pleaseprintit/compare/v1.12.1...HEAD
-[1.12.1]: https://github.com/neodk2004/pleaseprintit/compare/v1.11.3...v1.12.1
+[Unreleased]: https://github.com/neodk2004/pleaseprintit/compare/v1.13.0...HEAD
+[1.13.0]: https://github.com/neodk2004/pleaseprintit/compare/v1.11.3...v1.13.0
 [1.11.3]: https://github.com/neodk2004/pleaseprintit/compare/v1.9.0...v1.11.3
 [1.9.0]: https://github.com/neodk2004/pleaseprintit/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/neodk2004/pleaseprintit/compare/v1.7.2...v1.8.0

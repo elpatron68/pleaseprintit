@@ -18,7 +18,8 @@ import urllib.request
 import zlib
 from collections import Counter
 from datetime import date, datetime
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from math import isfinite
 from statistics import median
 from urllib.parse import quote, urlparse
 
@@ -127,12 +128,13 @@ def db():
                      ("size", "INTEGER NOT NULL DEFAULT 0"), ("filament", "TEXT"), ("color", "TEXT"),
                      ("color_hex", "TEXT"), ("dims", "TEXT"), ("reason", "TEXT"), ("volume", "REAL"),
                      ("qty", "INTEGER NOT NULL DEFAULT 1"), ("successor", "INTEGER"), ("archived", "TEXT"),
-                     ("note", "TEXT"), ("photo", "TEXT"), ("price", "REAL"), ("paid", "INTEGER NOT NULL DEFAULT 0"), ("deal", "TEXT"), ("tracking", "TEXT"),
-                     ("print_file", "TEXT")):
+                     ("note", "TEXT"), ("photo", "TEXT"), ("price", "REAL"), ("paid", "INTEGER NOT NULL DEFAULT 0"),
+                     ("deal", "TEXT"), ("tracking", "TEXT"), ("print_file", "TEXT"), ("print_minutes", "INTEGER")):
         # note: interne Notiz; photo: Bild vom fertigen Druck; price: festgehaltener Preis in €, NULL = wird berechnet
         # paid: 1 = bezahlt (Haken der Werkstatt oder vom Guthaben abgebucht)
         # tracking: Sendungsnummer oder Verfolgungs-Link, wird mit der Mail „Unterwegs“ verschickt
         # print_file: Dateiname des zuletzt an den Drucker gesendeten G-codes
+        # print_minutes: überschriebene Druckzeit in Minuten für die Kostenschätzung
         # deal: Preis aushandeln – 'offer' = Angebot der Werkstatt, 'counter' = Gegenvorschlag des Freundes, 'agreed' = angenommen
         if col not in cols:
             con.execute(f"ALTER TABLE links ADD COLUMN {col} {typ}")
@@ -346,6 +348,82 @@ def pay_mode(con):
     return m if m in ("order", "credit") else ""
 
 
+def cost_with_markup(con, material_cost):
+    return round(material_cost * (1 + setting(con, "pay_markup", MARKUP) / 100), 2)
+
+
+def cost_estimate_mode(con):
+    return "full" if text_setting(con, "cost_estimate") == "full" else "materials"
+
+
+ADVANCED_PRICING = {
+    "filament_surcharge": (20, 500),
+    "power_watts": (0, 100_000),
+    "energy_rate": (0, 1000),
+    "labor_percent": (0, 100),
+    "labor_rate": (0, 100_000),
+    "upkeep_percent": (30, 500),
+    "print_rate": (0, 100_000),
+}
+
+
+def price_calculation_mode(con):
+    return "advanced" if text_setting(con, "price_calculation") == "advanced" else "simple"
+
+
+def advanced_price_settings(con):
+    return {key: setting(con, key, default) for key, (default, _maximum) in ADVANCED_PRICING.items()}
+
+
+def print_time_text(minutes):
+    return f"{minutes // 60}:{minutes % 60:02d}" if minutes is not None else ""
+
+
+def advanced_cost_estimate(material_cost, print_minutes, rates):
+    rate = {key: Decimal(str(value)) for key, value in rates.items()}
+    electricity_per_hour = rate["power_watts"] * rate["energy_rate"] / 1000
+    labor_per_hour = rate["labor_percent"] * rate["labor_rate"] / 100
+    if print_minutes is None and (electricity_per_hour or labor_per_hour):
+        return None
+
+    hours = Decimal(print_minutes or 0) / 60
+    filament = Decimal(str(material_cost)) * (1 + rate["filament_surcharge"] / 100)
+    labor = hours * labor_per_hour
+    upkeep = (filament + labor) * rate["upkeep_percent"] / 100
+    return sum(value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+               for value in (filament, hours * electricity_per_hour, labor, upkeep))
+
+
+def order_estimate_settings(con):
+    mode = cost_estimate_mode(con)
+    rates = advanced_price_settings(con) if mode == "full" and price_calculation_mode(con) == "advanced" else None
+    return mode, rates
+
+
+def order_cost_estimate(con, e, cost, mode, rates):
+    """Displayed estimate, print duration, and whether missing duration prevents a full estimate."""
+    shown_cost = cost[1] if cost else None
+    print_minutes = e["print_minutes"]
+    waiting_for_time = False
+    if rates is not None:
+        if print_minutes is None and cost and rates["print_rate"]:
+            minutes = cost[0] * 60 / rates["print_rate"]
+            if not isfinite(minutes):
+                return None, None, False
+            print_minutes = max(1, round(minutes))
+        if shown_cost is not None:
+            try:
+                shown_cost = advanced_cost_estimate(shown_cost, print_minutes, rates)
+            except InvalidOperation:  # A stored model volume can exceed the rounding range.
+                return None, print_minutes, False
+            waiting_for_time = shown_cost is None
+    elif mode == "full" and shown_cost is not None:
+        shown_cost = cost_with_markup(con, shown_cost)
+    if shown_cost is not None and not isfinite(shown_cost):
+        shown_cost = None
+    return shown_cost, print_minutes, waiting_for_time
+
+
 def price_of(con, e):
     """Preis in € (Filament + Aufschlag) oder None, wenn nicht berechenbar. Ein festgehaltener Preis gewinnt.
     ponytail: nur nach Gewicht, nicht nach Druckzeit – lange, leichte Teile sind zu billig."""
@@ -354,7 +432,7 @@ def price_of(con, e):
     if con.execute("SELECT 1 FROM parts WHERE link_id = ? AND priced AND file LIKE '%.step'", (e["id"],)).fetchone():   # STEP-Volumen misst der Browser des Freundes (manipulierbar): Preis legt die Werkstatt fest
         return None
     c = estimate(con, e)
-    return round(c[1] * (1 + setting(con, "pay_markup", MARKUP) / 100), 2) if c and c[1] is not None else None
+    return cost_with_markup(con, c[1]) if c and c[1] is not None else None
 
 
 def balance(con, uid):
@@ -377,9 +455,9 @@ def needs_pay(con, e):
 
 
 def settle(con, link_id):
-    """Guthaben-Modus: den Preis vom Konto abbuchen, sobald das Guthaben reicht."""
+    """Guthaben-Modus: den Preis vom Konto abbuchen, sobald die Werkstatt den Auftrag annimmt (Status „geplant“) und das Guthaben reicht."""
     e = con.execute("SELECT * FROM links WHERE id = ?", (link_id,)).fetchone()
-    if pay_mode(con) != "credit" or e["status"] not in ("neu", "geplant") or e["deal"] in DEAL_OPEN or not needs_pay(con, e):
+    if pay_mode(con) != "credit" or e["status"] != "geplant" or e["deal"] in DEAL_OPEN or not needs_pay(con, e):
         return
     p = price_of(con, e)
     if p is not None and balance(con, e["user_id"]) >= p:
@@ -389,7 +467,7 @@ def settle(con, link_id):
 
 def settle_all(con, uid):
     """Nach Aufladen oder Einschalten: offene Aufträge der Reihe nach bezahlen, solange das Guthaben reicht."""
-    for (lid,) in con.execute("SELECT id FROM links WHERE user_id = ? AND status IN ('neu', 'geplant') "
+    for (lid,) in con.execute("SELECT id FROM links WHERE user_id = ? AND status = 'geplant' "
                               "AND paid = 0 ORDER BY id", (uid,)).fetchall():
         settle(con, lid)
 
@@ -565,7 +643,7 @@ MAX_VOLUME = 1_000_000   # cm³ = 1 m³; mehr kann kein Hobbydrucker
 PUBLIC = {"index", "login", "static", "invite", "legal", "robots", "forgot", "reset", "set_lang", "slicer_file"}
 PAGES = {"entry", "new", "edit_order", "profile", "users", "settings", "stats_page"}   # ohne Anmeldung → Login, danach zurück
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
-ADMIN_ONLY = {"save_previews", "save_currency", "save_look", "set_status", "attach_model", "price_parts", "delete_part", "users", "create_invite", "toggle_user", "settings", "save_bed",
+ADMIN_ONLY = {"save_previews", "save_currency", "save_cost_estimate", "save_print_time", "save_look", "set_status", "attach_model", "price_parts", "delete_part", "users", "create_invite", "toggle_user", "settings", "save_bed",
               "add_filament", "delete_filament", "add_color", "delete_color", "save_filament_price",
               "save_legal", "create_reset", "archive", "stats_page", "save_tip", "save_slicers", "save_notify", "save_ntfy", "test_ntfy",
               "save_printer", "test_printer", "start_print",
@@ -713,6 +791,10 @@ def load_user():
         abort(403)
     if request.endpoint in ADMIN_ONLY and not g.admin:
         abort(403)
+    if request.method == "POST" and (g.admin or g.user) and not app.config.get("CSRF_OFF"):
+        sent = request.form.get("_csrf") or request.headers.get("X-CSRF", "")
+        if not hmac.compare_digest(sent, session.get("csrf", "")):
+            abort(400, _("Die Seite ist veraltet. Bitte neu laden und noch einmal versuchen."))
     if request.method == "POST" and request.endpoint not in SLOW:
         WRITE.acquire()
         g.locked = True
@@ -729,6 +811,19 @@ SLOW = {"create_order", "save_order", "test_mail", "test_ntfy", "import_bambuddy
 def unlock(_exc):
     if g.pop("locked", False):
         WRITE.release()
+
+
+FORM_POST = re.compile(r"<form\b[^>]*\bmethod=[\"']?post[\"']?[^>]*>", re.I)
+
+
+@app.after_request
+def add_csrf(r):
+    """Schutz vor fremden Seiten, die in deinem Namen Formulare abschicken: jedes POST-Formular bekommt den Token der Sitzung."""
+    if (g.get("admin") or g.get("user")) and r.mimetype == "text/html" and not r.direct_passthrough:
+        tok = session.setdefault("csrf", secrets.token_urlsafe(24))
+        html = FORM_POST.sub(lambda m: f'{m[0]}<input type="hidden" name="_csrf" value="{tok}">', r.get_data(as_text=True))
+        r.set_data(html.replace("</head>", f'<meta name="csrf" content="{tok}"></head>', 1))
+    return r
 
 
 @app.after_request
@@ -947,7 +1042,12 @@ def index():
             auto_archive(con)
         entries = con.execute(sql, args).fetchall()
         people = con.execute("SELECT id, name FROM users ORDER BY name").fetchall() if g.admin else []
-        costs = {e["id"]: estimate(con, e) for e in entries}
+        mode, rates = order_estimate_settings(con)
+        costs = {}
+        for e in entries:
+            cost = estimate(con, e)
+            if cost:
+                costs[e["id"]] = (cost[0], order_cost_estimate(con, e, cost, mode, rates)[0])
         pays = {e["id"]: pay_info(con, e) for e in entries}
         scope = (f"COALESCE(archived, '') {'!=' if arch else '='} ''", ()) if g.admin else ("user_id = ?", (g.user["id"],))
         counts = dict(con.execute(f"SELECT status, COUNT(*) FROM links WHERE {scope[0]} GROUP BY status",
@@ -1414,11 +1514,17 @@ def entry(link_id):
         watch_key = secret_state(con, "MOONRAKER_API_KEY")[0] if watch_url else ""
         comments = con.execute("SELECT c.*, u.name FROM comments c LEFT JOIN users u "
                                "ON u.id = c.user_id WHERE c.link_id = ? ORDER BY c.id", (link_id,)).fetchall()
+        cost = estimate(con, e)
+        estimate_mode, rates = order_estimate_settings(con)
+        shown_cost, print_minutes, waiting_for_time = order_cost_estimate(con, e, cost, estimate_mode, rates)
         page = dict(e=e, place=queue_place(con, e),
                     can_repeat=owns(e) and e["status"] in PRINTED and repeat_color_available(con, e),
                     can_edit=owns(e) and e["status"] == "neu" and not e["archived"],
                     owner=owner["name"] if owner else _("ich"), bed=bed(con),
-                    cost=estimate(con, e), flow=flow(con, e), options=filament_options(con), pay=pay_info(con, e),
+                    cost=cost, shown_cost=shown_cost, estimate_mode=estimate_mode,
+                    advanced=rates is not None, waiting_for_time=waiting_for_time,
+                    print_time=print_time_text(print_minutes), print_time_override=print_time_text(e["print_minutes"]),
+                    flow=flow(con, e), options=filament_options(con), pay=pay_info(con, e),
                     can_resubmit=can_resubmit(e), tip=text_setting(con, "tip_url"),
                     slicers=slicer_links(con, e, parts) if g.admin else [],
                     parts=parts, part=part, comments=comments)
@@ -1442,6 +1548,24 @@ def owns(e):
 def can_resubmit(e):
     """Nur der Besitzer, nur bei 'Filament nicht vorrätig', nur einmal."""
     return owns(e) and e["status"] == "abgelehnt" and e["reason"] == NO_FILAMENT and not e["successor"]
+
+
+@app.post("/entry/<int:link_id>/print-time")
+def save_print_time(link_id):
+    value = request.form.get("print_time", "").strip()
+    minutes = None
+    if value:
+        match = re.fullmatch(r"([0-9]{1,4}):([0-5][0-9])", value)
+        if match is None:
+            abort(400, _("Bitte die Druckzeit als Stunden und Minuten eingeben, z. B. 2:30."))
+        hours, mins = map(int, match.groups())
+        minutes = hours * 60 + mins
+        if not minutes:
+            abort(400, _("Bitte die Druckzeit als Stunden und Minuten eingeben, z. B. 2:30."))
+    with db() as con:
+        get_entry(con, link_id)
+        con.execute("UPDATE links SET print_minutes = ? WHERE id = ?", (minutes, link_id))
+    return redirect(url_for("entry", link_id=link_id))
 
 
 @app.post("/entry/<int:link_id>/resubmit")
@@ -1572,8 +1696,11 @@ def public(endpoint, **kw):
 def status_mail(con, e, to, lang):
     title = " ".join(e["title"].split())   # keine Zeilenumbrüche im Betreff
     with in_lang(lang):
-        ctx = {"e": e, "flow": flow(con, e), "cost": estimate(con, e), "url": public("entry", link_id=e["id"]),
-               "profile_url": public("profile")}
+        cost = estimate(con, e)
+        mode, rates = order_estimate_settings(con)
+        shown_cost = order_cost_estimate(con, e, cost, mode, rates)[0]
+        ctx = {"e": e, "flow": flow(con, e), "cost": cost, "shown_cost": shown_cost,
+               "url": public("entry", link_id=e["id"]), "profile_url": public("profile")}
         msg = build_mail(to, f"#{e['id']:04d} {title}: {status_label(e['status'])}",
                          render_template("mail_status.txt", **ctx),
                          lambda cid: render_template("mail_status.html", cid=cid, **ctx))
@@ -2382,7 +2509,10 @@ def settings_page(tab, **extra):
                                max_open=int(setting(con, "max_open", MAX_OPEN)) or MAX_OPEN,
                                tip=text_setting(con, "tip_url"), notify_email=text_setting(con, "notify_email"),
                                notify_mute=text_setting(con, "notify_mute"), pay_mode=pay_mode(con),
-                               pay_markup=setting(con, "pay_markup", MARKUP),
+                               pay_markup=setting(con, "pay_markup", MARKUP), estimate_mode=cost_estimate_mode(con),
+                               price_calculation=price_calculation_mode(con),
+                               advanced_prices=advanced_price_settings(con) if tab == "werkstatt" else {},
+                               advanced_limits={key: spec[1] for key, spec in ADVANCED_PRICING.items()},
                                mail_on=mail.configured(), prev_state={k: secret_state(con, k)[1] for k in PREVIEW_KEYS}, slicers=SLICERS, chosen=chosen_slicers(con),
                                datenschutz=text_setting(con, "datenschutz"),
                                ntfy_url=text_setting(con, "ntfy_url"), ntfy_mute=text_setting(con, "ntfy_mute"),
@@ -2586,6 +2716,26 @@ def save_currency():
             put_setting(con, "bambuddy_last_attempt", 0)
         put_setting(con, "currency", c)
     return redirect(url_for("settings", tab="werkstatt"))
+
+
+@app.post("/settings/cost-estimate")
+def save_cost_estimate():
+    mode = request.form.get("cost_estimate")
+    calculation = request.form.get("price_calculation")
+    if mode not in ("materials", "full") or calculation not in (None, "simple", "advanced"):
+        abort(400)
+    with db() as con:
+        put_setting(con, "cost_estimate", mode)
+        if calculation is not None:
+            put_setting(con, "price_calculation", calculation)
+        for key, (default, maximum) in ADVANCED_PRICING.items():
+            if key not in request.form:
+                continue
+            value = form_num(key, 0, maximum, digits=4)
+            if value is not None and not Decimal(str(value)).is_finite():
+                abort(400, _("Bitte eine Zahl eingeben."))
+            put_setting(con, key, default if value is None else value)
+    return redirect(url_for("settings", tab="werkstatt") + "#cost-estimate")
 
 
 @app.post("/settings/look")

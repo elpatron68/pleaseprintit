@@ -8,7 +8,7 @@
 {{ _('Warum?') }} {{ reason_text(e.reason) }}
 {% endif %}
 {{ _('Ablauf') }}: {% for name, at, state in flow %}{{ name }}{{ ' ✓' if state == 'done' else (' ✕' if state == 'stop' else ' –') }}{{ ' → ' if not loop.last }}{% endfor %}
-{% if cost and cost[1] is not none %}{{ _('Materialkosten (Schätzung)') }}: {{ money(cost[1]) }}
+{% if shown_cost is not none %}{{ _('Kosten (Schätzung)') }}: {{ money(shown_cost) }}
 {% endif %}
 {{ _('Auftrag ansehen') }}: {{ url }}
 

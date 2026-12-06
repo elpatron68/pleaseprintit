@@ -106,6 +106,62 @@
   </form>
 </section>
 
+<section class="card rise" id="cost-estimate" style="--i:2">
+  <h3>{{ icon('coin') }} {{ _('Kostenschätzung') }}</h3>
+  <form class="estimate-form" method="post" action="{{ url_for('save_cost_estimate') }}">
+    <div class="field">
+      <label style="max-width:14rem">{{ _('Anzeige im Auftrag') }} <select name="cost_estimate">
+        <option value="materials"{% if estimate_mode == 'materials' %} selected{% endif %}>{{ _('Nur Material') }}</option>
+        <option value="full"{% if estimate_mode == 'full' %} selected{% endif %}>{{ _('Gesamtkosten') }}</option>
+      </select></label>
+    </div>
+    <div class="field">
+      <label style="max-width:14rem">{{ _('Preisberechnung') }} <select name="price_calculation">
+        <option value="simple"{% if price_calculation == 'simple' %} selected{% endif %}>{{ _('Einfach') }}</option>
+        <option value="advanced"{% if price_calculation == 'advanced' %} selected{% endif %}>{{ _('Erweitert') }}</option>
+      </select></label>
+      <p class="hint">{{ _('Einfach rechnet den pauschalen Werkstattaufschlag auf die Materialkosten. Erweitert berechnet die einzelnen Kosten für die Schätzung.') }}</p>
+    </div>
+    {% if price_calculation == 'advanced' %}
+    <div class="field advanced-pricing">
+      {% for group, title, fields in [
+        ('filament', _('Filament'), [
+          ('filament_surcharge', _('Filamentaufschlag'), '%'),
+        ]),
+        ('electricity', _('Strom'), [
+          ('power_watts', _('Mittlere Druckerleistung'), 'W'),
+          ('energy_rate', _('Strompreis'), cur() ~ '/kWh'),
+        ]),
+        ('labor', _('Arbeit'), [
+          ('labor_percent', _('Arbeitsanteil an der Druckzeit'), '%'),
+          ('labor_rate', _('Stundensatz'), cur() ~ '/h'),
+        ]),
+        ('upkeep', _('Maschine und Wartung'), [
+          ('upkeep_percent', _('Anteil der Filament- und Arbeitskosten'), '%'),
+        ]),
+        ('time', _('Zeit'), [
+          ('print_rate', _('Mittlere Druckrate'), 'g/h'),
+        ]),
+      ] %}
+      <div class="pricing-row" role="group" aria-labelledby="pricing-{{ group }}"{% if group == 'time' %} aria-describedby="pricing-time-hint"{% endif %}>
+        <h4 id="pricing-{{ group }}">{{ title }}</h4>
+        <div class="pricing-fields">
+          {% for key, label, unit in fields %}
+          <label>{{ label }} <span class="unit"><input type="number" min="0" max="{{ advanced_limits[key] }}" step="any"
+            inputmode="decimal" name="{{ key }}" value="{{ advanced_prices[key] | int if advanced_prices[key] == advanced_prices[key] | int else advanced_prices[key] }}"> {{ unit }}</span></label>
+          {% endfor %}
+          {% if group == 'time' %}
+          <p class="hint" id="pricing-time-hint">{{ _('Rechne aus einem typischen Slicer-Auftrag Filament in Gramm geteilt durch Druckstunden. Die Druckzeit kann pro Auftrag überschrieben werden.') }}</p>
+          {% endif %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+    <button class="btn btn-primary">{{ _('Speichern') }}</button>
+  </form>
+</section>
+
 <section class="card rise" id="vorab" style="--i:2">
   <h3>{{ icon('coin') }} {{ _('Vorab zahlen') }}</h3>
   <p class="hint" style="margin-bottom:var(--s4)">{{ _('Optional: Freunde zahlen die Filament-Kosten vor dem Druck. Die App rechnet nur und merkt sich den Stand – das Geld läuft außerhalb (bar, PayPal …). Eingeschaltet wird es danach pro Freund auf der Freunde-Seite.') }}</p>
@@ -266,8 +322,11 @@
   {% if sm_added is defined %}<p class="hint" role="status">{{ _('Aus Spoolman: {n} neue Farben, {p} Preise geändert, {e} Farben leer.', n=sm_added, p=sm_updated, e=sm_empty) }}
     {% if sm_currency %}{{ _('Keine Preise übernommen: Spoolman rechnet in {c}.', c=sm_currency) }}{% endif %}
     {% if sm_skipped %}{{ _('Übersprungen (unbekannte Sorte oder keine Farbe):') }} {{ sm_skipped|join(', ') }}{% endif %}</p>{% endif %}
-  {% if spoolman_url %}<form method="post" action="{{ url_for('import_spoolman') }}"><button class="btn">{{ icon('plus') }}{{ _('Aus Spoolman übernehmen') }}</button></form>
-  <div id="spoolman-sync">
+  {% if spoolman_url %}
+  <div class="filament" id="spoolman-sync">
+    <div class="filament-head"><b>Spoolman</b>
+      <form method="post" action="{{ url_for('import_spoolman') }}"><button class="btn">{{ icon('plus') }}{{ _('Aus Spoolman übernehmen') }}</button></form>
+    </div>
     {% if sm_synced %}
     <form class="row" method="post" action="{{ url_for('save_spoolman_sync') }}">
       <label>{{ _('Aus Spoolman übernehmen alle') }} <span class="unit"><input type="number" name="minutes"

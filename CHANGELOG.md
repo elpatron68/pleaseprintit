@@ -16,18 +16,26 @@ Alle wichtigen Änderungen an PleasePrintit. Versionen folgen [Semantic Versioni
 - **Vorschaubilder von MakerWorld:** Die Modellseite selbst lässt sich nicht abrufen. Titel und Bild kommen jetzt über die Modell-Schnittstelle, ohne Zugang. Bei schon eingereichten Aufträgen ohne Bild holt die App es beim nächsten Öffnen der Warteschlange nach; Titel, die ein Freund selbst eingetragen hat, bleiben.
 - **CFS-Fach bleibt, wie du es wählst:** Beim Einlesen einer großen G-code-Datei hat die Seite die Fachwahl nachträglich auf die Farbe im G-code gesetzt. Ein gewähltes 1D wurde so wieder zu 1A, und der Drucker hat Fach A genommen. Eine Wahl, die du selbst triffst, bleibt jetzt stehen.
 
-## [1.12.1] – 2026-12-06
+## [1.13.0] – 2026-12-06
 
-Fasst alle Veröffentlichungen dieses Tages zusammen (1.12.0 bis 1.12.1).
+Fasst alle Veröffentlichungen dieses Tages zusammen (1.12.0 bis 1.13.0).
 
 ### Neu
+- **Kostenschätzung im Auftrag:** Unter Einstellungen → Werkstatt wählst du zwischen reinen Materialkosten und Gesamtkosten mit Werkstattaufschlag. Gesamtkosten lassen sich einfach oder mit Filament, Strom, Arbeit und Wartung anhand der geschätzten Druckzeit berechnen; die Druckzeit lässt sich pro Auftrag überschreiben. Die Anzeige gilt in Liste, Auftrag und Status-Mails.
+- **Schätzung als Preis übernehmen:** Im Auftrag übernimmt die Werkstatt die angezeigte Schätzung mit einem Klick als festen Preis (nur bei eingeschaltetem „Vorab zahlen“).
 - **Spoolman: Zeitplan für den Abgleich:** Unter Einstellungen → Filamente lässt sich ein Intervall in Minuten einstellen (0 = aus), wie bei Bambuddy. Der Zeitplan gilt erst, nachdem einmal von Hand importiert wurde; bei einer neuen Adresse beginnt es von vorn.
 - **Bambuddy-Synchronisierung:** Unter Einstellungen → Filamente sofort synchronisieren oder ein Intervall in Minuten einstellen (0 = aus). Je Sorte wird der höchste Kilopreis der Spulen (Standard) oder der Median übernommen. Manuelle Preise bleiben erhalten.
 - **Umrechnung von Bambuddy-Preisen:** Bei unterschiedlichen Währungen rechnet die Synchronisierung importierte Preise automatisch mit Frankfurter-Referenzkursen um.
 - **Bambuddy-Bestand:** Der Abgleich blendet importierte Farben ohne Vorrat aus, zeigt sie bei Nachschub wieder an und markiert niedrigen Bestand in den Einstellungen und im Auftragsformular anhand der Bambuddy-Grenzwerte. Gelöschte Farben und Sorten bleiben bis zum manuellen Hinzufügen ausgeschlossen. Sind die Bambuddy-Einstellungen nicht verfügbar, werden die Farben weiterhin abgeglichen.
 
+### Geändert
+- **Guthaben wird erst bei Annahme abgebucht:** Bei Guthaben-Modus bucht die App den Preis ab, wenn die Werkstatt den Auftrag auf „Geplant“ setzt, nicht schon beim Einreichen. So kann die Werkstatt vorher einen Preis festlegen oder ein Angebot machen.
+
+### Sicherheit
+- **CSRF-Schutz:** Jedes Formular der angemeldeten Nutzer trägt jetzt einen Token der Sitzung, auch das Hochladen der Vorschau. Fremde Seiten können in deinem Namen nichts mehr abschicken. Offene Seiten vor dem Update einmal neu laden.
+
 ### Beitrag
-- Die Bambuddy-Synchronisierung stammt von bucketphobia (#23), danke!
+- Die Bambuddy-Synchronisierung stammt von bucketphobia (#23), die Kostenschätzung ebenfalls (#24), danke!
 
 ## [1.11.3] – 2026-12-05
 
@@ -207,8 +215,8 @@ Erste Version zum Selbsthosten.
 - Tests, Compose-Prüfung und Docker-Probestart per GitHub Actions, Dependabot für Abhängigkeiten.
 - MIT-Lizenz, `SECURITY.md`, Issue-Vorlagen und `AGENTS.md`.
 
-[Unreleased]: https://github.com/neodk2004/pleaseprintit/compare/v1.12.1...HEAD
-[1.12.1]: https://github.com/neodk2004/pleaseprintit/compare/v1.11.3...v1.12.1
+[Unreleased]: https://github.com/neodk2004/pleaseprintit/compare/v1.13.0...HEAD
+[1.13.0]: https://github.com/neodk2004/pleaseprintit/compare/v1.11.3...v1.13.0
 [1.11.3]: https://github.com/neodk2004/pleaseprintit/compare/v1.9.0...v1.11.3
 [1.9.0]: https://github.com/neodk2004/pleaseprintit/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/neodk2004/pleaseprintit/compare/v1.7.2...v1.8.0

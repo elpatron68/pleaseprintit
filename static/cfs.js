@@ -67,6 +67,7 @@
       if (!one && types[index]) name += " · " + map.getAttribute("data-type").replace("__T__", types[index]);
       title.textContent = name;
       var sel = proto.cloneNode(true);
+      sel.removeAttribute("id");   // #cfs-proto ist absichtlich unsichtbar, die Kopie soll das Fach zeigen
       sel.hidden = false;
       sel.required = true;
       sel.name = "slot-" + (index + 1);

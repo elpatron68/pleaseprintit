@@ -13,6 +13,7 @@ All notable changes to PleasePrintit. Versions follow [Semantic Versioning](http
 - **Picture from the K2 camera:** With go2rtc’s JPEG address set, the app saves a still as soon as the printer reports the sent job finished. The request stays “planned”. The person who ordered sees the picture on the request, and it is attached to the “Printed” mail. While that file is printing, the workshop and the person who ordered see a live view.
 
 ### Fixed
+- **CFS slot after choosing the file:** After the G-code was read, the slot picker disappeared. The copy of the template kept the hidden list’s id and was hidden with it.
 - **MakerWorld preview images:** The model page itself cannot be fetched. Title and image now come from the model API, with no access token. For requests already submitted without an image, the app fetches it the next time the queue is opened; titles a friend entered stay as they are.
 - **The CFS slot stays as you chose it:** While a large G-code file was still being read, the page reset the slot to the colour in the G-code. A chosen 1D became 1A again, and the printer used slot A. A slot you pick yourself now stays.
 

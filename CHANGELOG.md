@@ -13,6 +13,7 @@ Alle wichtigen Änderungen an PleasePrintit. Versionen folgen [Semantic Versioni
 - **Bild von der K2-Kamera:** Ist die JPEG-Adresse von go2rtc eingetragen, speichert die App ein Standbild, sobald der Drucker den gesendeten Job als fertig meldet. Der Auftrag bleibt „geplant“. Das Bild sieht der Auftraggeber im Auftrag, und es geht mit der Mail „Gedruckt“ mit. Solange genau diese Datei druckt, sehen Werkstatt und Auftraggeber ein Livebild.
 
 ### Behoben
+- **CFS-Fach nach der Dateiauswahl:** Nach dem Einlesen des G-codes war die Fachauswahl weg. Die Kopie der Vorlage behielt die Kennung der versteckten Liste und wurde mit ausgeblendet.
 - **Vorschaubilder von MakerWorld:** Die Modellseite selbst lässt sich nicht abrufen. Titel und Bild kommen jetzt über die Modell-Schnittstelle, ohne Zugang. Bei schon eingereichten Aufträgen ohne Bild holt die App es beim nächsten Öffnen der Warteschlange nach; Titel, die ein Freund selbst eingetragen hat, bleiben.
 - **CFS-Fach bleibt, wie du es wählst:** Beim Einlesen einer großen G-code-Datei hat die Seite die Fachwahl nachträglich auf die Farbe im G-code gesetzt. Ein gewähltes 1D wurde so wieder zu 1A, und der Drucker hat Fach A genommen. Eine Wahl, die du selbst triffst, bleibt jetzt stehen.
 

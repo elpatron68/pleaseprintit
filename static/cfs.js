@@ -28,12 +28,28 @@
     dot.classList.toggle("random", !tint);
   }
 
+  /* Eine eigene Wahl bleibt. Das Einlesen legt die Zeilen neu an, die Farbzeile
+     steht oft erst am Dateiende, und ein stilles Zurücksetzen würde z. B. 1D wieder zu 1A. */
+  var picked = {};
+  document.getElementById("cfs-rows").addEventListener("change", function (ev) {
+    var sel = ev.target;
+    if (!sel || sel.tagName !== "SELECT" || !sel.name) return;
+    picked[sel.name] = sel.value;
+    paint(sel);
+  });
+
   function pick(sel, want) {
     if (!want) return;
     Array.prototype.forEach.call(sel.options, function (opt) {
       if ((opt.getAttribute("data-color") || "").toUpperCase() === want) sel.value = opt.value;
     });
     paint(sel);
+  }
+
+  function wantOf(colours, index) {
+    var raw = colours[index] || map.getAttribute("data-want") || "";
+    var hex = raw.replace("#", "").slice(-6).toUpperCase();
+    return hex ? "#" + hex : "";
   }
 
   function rows(indexes, colours, types) {
@@ -54,11 +70,12 @@
       sel.hidden = false;
       sel.required = true;
       sel.name = "slot-" + (index + 1);
-      sel.addEventListener("change", function () { paint(sel); });
       label.append(dot, title, sel);
       box.appendChild(label);
-      pick(sel, (colours[index] || map.getAttribute("data-want") || "").replace("#", "").slice(-6).toUpperCase()
-        ? "#" + (colours[index] || map.getAttribute("data-want") || "").replace("#", "").slice(-6).toUpperCase() : "");
+      var keep = picked[sel.name];
+      if (keep) sel.value = keep;
+      if (keep && sel.value === keep) paint(sel);
+      else pick(sel, wantOf(colours, index));
     });
   }
 

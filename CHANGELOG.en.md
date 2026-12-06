@@ -10,6 +10,9 @@ All notable changes to PleasePrintit. Versions follow [Semantic Versioning](http
 - **Creality K2 via Moonraker:** Under Settings → Printer you enter the printer address (port 4408 on the K2). The queue shows whether it is reachable and what is printing. On an accepted request you send the G-code sliced in Creality Print to the printer and start it. The request status stays “planned”.
 - **CFS slot when starting:** When you send a file you choose the slot (1A–1D) or the spool holder. A G-code with several colours gets one slot per colour. The mapping applies to that print only.
 
+### Fixed
+- **The CFS slot stays as you chose it:** While a large G-code file was still being read, the page reset the slot to the colour in the G-code. A chosen 1D became 1A again, and the printer used slot A. A slot you pick yourself now stays.
+
 ## [1.12.1] – 2026-12-06
 
 Combines all releases of this day (1.12.0 to 1.12.1).

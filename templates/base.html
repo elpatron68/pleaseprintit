@@ -23,7 +23,7 @@
     <span class="role">{{ _('Werkstatt') if g.admin else g.user.name }}</span>
     {% set ep = request.endpoint %}
     {% set arch = g.admin and request.args.get('archiv') == '1' %}
-    <a href="{{ url_for('index') }}" aria-label="{{ _('Aufträge') }}"{% if ep in ('index', 'entry', 'new') and not arch %} aria-current="page"{% endif %}>{{ icon('layers') }}<span class="label">{{ _('Aufträge') }}</span></a>
+    <a href="{{ url_for('index') }}" aria-label="{{ _('Aufträge') }}"{% if ep in ('index', 'entry', 'new', 'edit_order') and not arch %} aria-current="page"{% endif %}>{{ icon('layers') }}<span class="label">{{ _('Aufträge') }}</span></a>
     {% if g.admin %}
     <a href="{{ url_for('index', archiv=1) }}" aria-label="{{ _('Archiv') }}"{% if arch %} aria-current="page"{% endif %}>{{ icon('archive') }}<span class="label">{{ _('Archiv') }}</span></a>
     <a href="{{ url_for('stats_page') }}" aria-label="{{ _('Statistik') }}"{% if ep == 'stats_page' %} aria-current="page"{% endif %}>{{ icon('chart') }}<span class="label">{{ _('Statistik') }}</span></a>

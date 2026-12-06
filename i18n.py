@@ -130,6 +130,22 @@ T = {
         ("It works! PleasePrintit will notify you here about new print requests and questions.",
          "Ça marche ! PleasePrintit te préviendra ici des nouvelles demandes d'impression et des questions."),
     "Neuer Druckwunsch von {name}": ("New print request from {name}", "Nouvelle demande d'impression de {name}"),
+    "Auftrag geändert von {name}": ("Request changed by {name}", "Demande modifiée par {name}"),
+    "Auftrag zurückgezogen von {name}": ("Request withdrawn by {name}", "Demande retirée par {name}"),
+    "Auftrag ändern": ("Edit request", "Modifier la demande"),
+    "Was soll anders werden?": ("What should change?", "Qu’est-ce qui doit changer ?"),
+    "Nur ausfüllen, wenn du den Link oder die Dateien ersetzen willst. Sonst bleibt das Modell.":
+        ("Fill this in only when you want to replace the link or the files. Otherwise the model stays.",
+         "Ne remplis ceci que pour remplacer le lien ou les fichiers. Sinon, le modèle reste."),
+    "Änderungen speichern": ("Save changes", "Enregistrer les modifications"),
+    "Auftrag löschen": ("Delete request", "Supprimer la demande"),
+    "Der Auftrag und die Dateien werden entfernt. Das lässt sich nicht rückgängig machen.":
+        ("The request and its files will be removed. This cannot be undone.",
+         "La demande et les fichiers seront supprimés. C’est irréversible."),
+    "Endgültig löschen": ("Delete for good", "Supprimer définitivement"),
+    "Den Auftrag kannst du nur ändern oder löschen, solange er neu ist.":
+        ("You can only edit or delete the request while it is still new.",
+         "Tu ne peux modifier ou supprimer la demande que tant qu’elle est nouvelle."),
     # --- Rückfragen und interne Notiz am Auftrag ---
     "Rückfragen": ("Questions", "Questions"),
     "Nachricht": ("Message", "Message"),

@@ -536,8 +536,9 @@ def kind(row):
     return row["file"].rsplit(".", 1)[1] if row["file"] else None
 
 
-def limit_error(con, new_bytes=0):
-    """Fehlertext, wenn ein Freund sein Kontingent überschreitet, sonst None."""
+def limit_error(con, new_bytes=0, slots=True):
+    """Fehlertext, wenn ein Freund sein Kontingent überschreitet, sonst None.
+    slots=False beim Ändern: der Auftrag zählt schon, nur zusätzlicher Speicherplatz zählt."""
     if g.admin:
         return None
     uid = g.user["id"]
@@ -545,7 +546,7 @@ def limit_error(con, new_bytes=0):
         "SELECT SUM(status IN ('neu', 'geplant')), COALESCE(SUM(size), 0) FROM links WHERE user_id = ?",
         (uid,)).fetchone()
     limit = int(setting(con, "max_open", MAX_OPEN)) or MAX_OPEN   # 0/leer = Standard
-    if (open_count or 0) >= limit:
+    if slots and (open_count or 0) >= limit:
         return _("Du hast schon {n} offene Aufträge. Warte, bis welche gedruckt sind.", n=limit)
     if used + new_bytes > MAX_STORAGE:
         return _("Dein Speicherplatz ({mb} MB) ist voll.", mb=MAX_STORAGE // 1024 // 1024)
@@ -559,7 +560,7 @@ MAX_VOLUME = 1_000_000   # cm³ = 1 m³; mehr kann kein Hobbydrucker
 # --- Anmeldung und Rechte -------------------------------------------------
 
 PUBLIC = {"index", "login", "static", "invite", "legal", "robots", "forgot", "reset", "set_lang", "slicer_file"}
-PAGES = {"entry", "new", "profile", "users", "settings", "stats_page"}   # ohne Anmeldung → Login, danach zurück
+PAGES = {"entry", "new", "edit_order", "profile", "users", "settings", "stats_page"}   # ohne Anmeldung → Login, danach zurück
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 ADMIN_ONLY = {"save_previews", "save_currency", "save_look", "set_status", "attach_model", "price_parts", "delete_part", "users", "create_invite", "toggle_user", "settings", "save_bed",
               "add_filament", "delete_filament", "add_color", "delete_color", "save_filament_price",
@@ -718,7 +719,7 @@ def load_user():
 # eingelöst oder abgebucht werden. SLOW wartet auf fremde Server und sperrt selbst nur beim Speichern.
 # ponytail: ein Schloss für alles, gilt nur in EINEM Prozess (nie --workers > 1); feiner sperren, falls es je staut.
 WRITE = threading.RLock()
-SLOW = {"create_order", "test_mail", "test_ntfy", "import_bambuddy", "import_spoolman", "test_printer", "start_print"}
+SLOW = {"create_order", "save_order", "test_mail", "test_ntfy", "import_bambuddy", "import_spoolman", "test_printer", "start_print"}
 
 
 @app.teardown_request
@@ -965,11 +966,34 @@ def archive():
     return redirect(safe_next())
 
 
-def new_page(error=None, code=200):
+def new_page(error=None, code=200, edit=None):
     with db() as con:
         prepay = pay_mode(con) if g.user and g.user["prepay"] else ""
         return render_template("new.html", error=error, options=filament_options(con), bed=bed(con), prepay=prepay,
-                               balance=balance(con, g.user["id"]) if prepay == "credit" else None), code
+                               balance=balance(con, g.user["id"]) if prepay == "credit" else None, edit=edit,
+                               choice=choice_value(con, edit) if edit else ""), code
+
+
+def choice_value(con, e):
+    """Vorauswahl im Formular: 'c:<farbe>' oder 'r:<filament>', passend zum gespeicherten Auftrag."""
+    if not e or not e["filament"]:
+        return ""
+    if not e["color"] or e["color"] == RANDOM:
+        r = con.execute("SELECT id FROM filaments WHERE name = ?", (e["filament"],)).fetchone()
+        return f"r:{r['id']}" if r else ""
+    r = con.execute("SELECT c.id FROM colors c JOIN filaments f ON f.id = c.filament_id "
+                    "WHERE f.name = ? AND c.name = ?", (e["filament"], e["color"])).fetchone()
+    return f"c:{r['id']}" if r else ""
+
+
+def own_open(con, link_id):
+    """Eigener Auftrag, solange er neu ist. Fremde bleiben 404, alles später ist 403."""
+    e = get_entry(con, link_id)
+    if not owns(e):
+        abort(403)
+    if e["status"] != "neu" or e["archived"]:
+        abort(403, _("Den Auftrag kannst du nur ändern oder löschen, solange er neu ist."))
+    return e
 
 
 @app.get("/new")
@@ -1101,6 +1125,181 @@ def save_file_order(files, sizes, title, extra):
     return redirect(url_for("entry", link_id=link_id))
 
 
+def read_upload_image(upload):
+    """Hochgeladenes Vorschaubild oder None, wenn keins oder ein ungültiges dabei ist."""
+    data = upload.read(MAX_IMAGE + 1) if upload and upload.filename else b""
+    ext = image_ext(data) if data and len(data) <= MAX_IMAGE else None
+    return (data, ext) if ext else None
+
+
+def fetch_preview(url):
+    with db() as con:
+        creds = preview_creds(con)
+    p = preview(url, creds)
+    if p["error"]:
+        app.logger.warning("Vorschau für %s: %s", url, p["error"])
+    return p
+
+
+def retouch_price(con, link_id):
+    """Nach einer inhaltlichen Änderung den festgehaltenen Preis lösen und Guthaben neu buchen."""
+    e = con.execute("SELECT * FROM links WHERE id = ?", (link_id,)).fetchone()
+    if e["deal"] in DEAL_OPEN:
+        return
+    if e["paid"]:
+        refund(con, link_id)
+    if e["price"] is not None or e["paid"]:
+        con.execute("UPDATE links SET price = NULL, paid = 0 WHERE id = ?", (link_id,))
+    settle(con, link_id)
+
+
+def discard_image(e):
+    """Pfad des Vorschaubilds, wenn es nach dem Speichern von der Platte soll."""
+    return [os.path.join(IMAGES, e["image"])] if e["image"] else []
+
+
+def discard_parts(parts):
+    return [os.path.join(MODELS, p["file"]) for p in parts if p["file"]]
+
+
+def remove_files(paths):
+    for path in paths:
+        if os.path.isfile(path):
+            os.remove(path)
+
+
+@app.get("/entry/<int:link_id>/edit")
+def edit_order(link_id):
+    with db() as con:
+        e = own_open(con, link_id)
+    return new_page(edit=e)
+
+
+@app.post("/entry/<int:link_id>/edit")
+def save_order(link_id):
+    """Eigener Auftrag, solange er neu ist: Titel, Stückzahl, Filament. Link oder Dateien nur, wenn etwas Neues kommt."""
+    files = [f for f in request.files.getlist("model") if f.filename]
+    url = request.form.get("url", "").strip()[:2000]
+    with db() as con:
+        e = own_open(con, link_id)
+    if len(files) > MAX_PARTS:
+        return new_page(_("Höchstens {n} Dateien pro Auftrag.", n=MAX_PARTS), 400, e)
+    if url and (urlparse(url).scheme not in ("http", "https") or not urlparse(url).hostname):
+        return new_page(_("Bitte einen Link mit http:// oder https:// eingeben."), 400, e)
+    models = store_models(files) if files else None
+    if files and not models:
+        return new_page(_("Nur echte STL-, 3MF- oder STEP-Dateien bis 100 MB."), 400, e)
+    axes = [request.form.getlist(k) for k in ("dims_x", "dims_y", "dims_z")]
+    sizes = [parse_dims({"dims_x": x, "dims_y": y, "dims_z": z}) for x, y, z in zip(*axes)]
+    shot = read_upload_image(request.files.get("image"))
+    preview_hit = fetch_preview(url) if url and url != (e["url"] or "") and not files else None
+    gone, err, kept = [], None, False
+    try:
+        with WRITE, db() as con:
+            e = own_open(con, link_id)
+            fresh = parse_choice(con, request.form.get("choice"))
+            if not fresh and con.execute("SELECT 1 FROM filaments").fetchone():
+                err = _("Bitte Filament und Farbe auswählen.")
+            else:
+                filament, color, color_hex = fresh or (None, None, None)
+                for dims in sizes if models else []:
+                    if dims and not fits(dims, bed(con)):
+                        err = _("Das Modell ({dims} mm) passt nicht in den Druckbereich ({bed} mm).",
+                                dims=dec(fmt_dims(dims)), bed=dec(fmt_dims(bed(con))))
+                if models and not err:
+                    extra = max(0, sum(m["size"] for m in models) - (e["size"] or 0))
+                    err = limit_error(con, extra, slots=False)
+            if err:
+                con.rollback()
+            else:
+                current = e["url"] or ""
+                url_changed = url != current
+                old_image = e["image"]
+                title = request.form.get("title", "").strip()[:200]
+                qty = parse_qty(request.form)
+                if not title:
+                    if models:
+                        title = os.path.splitext(models[0]["file_name"])[0]
+                    elif preview_hit and (preview_hit["title"] or url):
+                        title = preview_hit["title"] or domain(url)
+                    else:
+                        title = e["title"]
+                changed = (qty != (e["qty"] or 1) or filament != e["filament"] or color != e["color"]
+                           or bool(models) or (url_changed and bool(url)))
+                old_parts = parts_of(con, link_id)
+                if models and url_changed and url:
+                    err = _("Bitte entweder einen Link oder eine 3D-Datei angeben.")
+                    con.rollback()
+                elif models:
+                    con.execute("DELETE FROM parts WHERE link_id = ?", (link_id,))
+                    for i, m in enumerate(models):
+                        m["dims"] = sizes[i] if i < len(sizes) else None
+                        add_part(con, link_id, m)
+                    con.execute("UPDATE links SET url = '', site = NULL, title = ?, qty = ?, filament = ?, color = ?, "
+                                "color_hex = ? WHERE id = ?", (title, qty, filament, color, color_hex, link_id))
+                    sync_parts(con, link_id)
+                    gone = discard_parts(old_parts)
+                    con.execute("UPDATE links SET image = NULL WHERE id = ?", (link_id,))
+                    add_thumbnail(con, link_id, models[0])
+                elif url_changed and url:
+                    con.execute("DELETE FROM parts WHERE link_id = ?", (link_id,))
+                    dims = fmt_dims(sizes[0]) if sizes and sizes[0] else None
+                    con.execute("UPDATE links SET url = ?, site = ?, file = NULL, file_name = NULL, size = 0, volume = NULL, "
+                                "dims = ?, title = ?, qty = ?, filament = ?, color = ?, color_hex = ? WHERE id = ?",
+                                (url, preview_hit["site"] if preview_hit else None, dims, title, qty, filament, color,
+                                 color_hex, link_id))
+                    gone = discard_parts(old_parts)
+                    con.execute("UPDATE links SET image = NULL WHERE id = ?", (link_id,))
+                    pic = shot or (preview_hit["image"] if preview_hit else None)
+                    if pic:
+                        save_image(con, link_id, *pic)
+                elif url_changed:
+                    err = _("Bitte entweder einen Link oder eine 3D-Datei angeben.")
+                    con.rollback()
+                else:
+                    con.execute("UPDATE links SET title = ?, qty = ?, filament = ?, color = ?, color_hex = ? WHERE id = ?",
+                                (title, qty, filament, color, color_hex, link_id))
+                    if shot and current:
+                        save_image(con, link_id, *shot)
+                if not err:
+                    kept_image = con.execute("SELECT image FROM links WHERE id = ?", (link_id,)).fetchone()[0]
+                    if old_image and old_image != kept_image:
+                        gone.append(os.path.join(IMAGES, old_image))
+                    if changed:
+                        retouch_price(con, link_id)
+                    name = g.user["name"]
+                    notify_workshop(con, get_entry(con, link_id), lambda: _("Auftrag geändert von {name}", name=name))
+        if err:
+            return new_page(err, 400, e)
+        kept = True
+        remove_files(gone)
+        return redirect(url_for("entry", link_id=link_id))
+    finally:
+        if models and not kept:
+            drop_files(models)
+
+
+@app.post("/entry/<int:link_id>/delete")
+def delete_order(link_id):
+    """Eigener Auftrag, solange er neu ist: Dateien, Bilder, Kommentare und der Auftrag selbst. Guthaben kommt zurück."""
+    with db() as con:
+        e = own_open(con, link_id)
+        parts = parts_of(con, link_id)
+        gone = discard_parts(parts) + discard_image(e)
+        if e["photo"]:
+            gone.append(os.path.join(IMAGES, e["photo"]))
+        name = g.user["name"]
+        notify_workshop(con, e, lambda: _("Auftrag zurückgezogen von {name}", name=name), url=public("index"))
+        refund(con, link_id)
+        con.execute("UPDATE links SET successor = NULL WHERE successor = ?", (link_id,))
+        con.execute("DELETE FROM comments WHERE link_id = ?", (link_id,))
+        con.execute("DELETE FROM status_log WHERE link_id = ?", (link_id,))
+        con.execute("DELETE FROM parts WHERE link_id = ?", (link_id,))
+        con.execute("DELETE FROM links WHERE id = ?", (link_id,))
+    remove_files(gone)
+    return redirect(url_for("index"))
+
+
 @app.errorhandler(413)
 def too_large(_err):
     return new_page(_("Die Datei ist zu groß (max. 100 MB)."), 413)
@@ -1147,6 +1346,7 @@ def entry(link_id):
                                "ON u.id = c.user_id WHERE c.link_id = ? ORDER BY c.id", (link_id,)).fetchall()
         page = dict(e=e, place=queue_place(con, e),
                     can_repeat=owns(e) and e["status"] in PRINTED and repeat_color_available(con, e),
+                    can_edit=owns(e) and e["status"] == "neu" and not e["archived"],
                     owner=owner["name"] if owner else _("ich"), bed=bed(con),
                     cost=estimate(con, e), flow=flow(con, e), options=filament_options(con), pay=pay_info(con, e),
                     can_resubmit=can_resubmit(e), tip=text_setting(con, "tip_url"),
@@ -1324,31 +1524,33 @@ def friend_address(con, e):
                        "AND email IS NOT NULL", (e["user_id"],)).fetchone()
 
 
-def info_mail(e, to, lang, headline, comment=None, friend=False):
+def info_mail(e, to, lang, headline, comment=None, friend=False, url=None):
     """Kurze Mail zu einem Auftrag; headline() wird erst in der Sprache des Empfängers aufgerufen."""
     title = " ".join(e["title"].split())
     with in_lang(lang):
-        ctx = {"e": e, "headline": headline(), "comment": comment, "url": public("entry", link_id=e["id"]),
+        ctx = {"e": e, "headline": headline(), "comment": comment,
+               "url": url or public("entry", link_id=e["id"]),
                "profile_url": public("profile") if friend else None}
         return build_mail(to, f"#{e['id']:04d} {title}: {ctx['headline']}", render_template("mail_info.txt", **ctx),
                           lambda cid: render_template("mail_info.html", cid=cid, **ctx))
 
 
-def notify_workshop(con, e, headline=None, comment=None):
+def notify_workshop(con, e, headline=None, comment=None, url=None):
     """Mail und/oder ntfy-Nachricht an die Werkstatt, wenn ein Freund etwas einreicht oder schreibt
-    (Adresse und ntfy-Thema in Einstellungen → Werkstatt, beide getrennt pausierbar)."""
+    (Adresse und ntfy-Thema in Einstellungen → Werkstatt, beide getrennt pausierbar).
+    url ersetzt den Auftragslink, z. B. die Warteschlange, wenn der Auftrag gerade gelöscht wird."""
     name = g.user["name"]
     headline = headline or (lambda: _("Neuer Druckwunsch von {name}", name=name))
     lang = text_setting(con, "notify_lang")
     to = text_setting(con, "notify_email")
     if to and mail.configured() and not text_setting(con, "notify_mute"):
-        mail.send(info_mail(e, to, lang, headline, comment))
+        mail.send(info_mail(e, to, lang, headline, comment, url=url))
     topic = text_setting(con, "ntfy_url")
     if topic and not text_setting(con, "ntfy_mute"):
-        ntfy.send(topic, secret_state(con, "NTFY_TOKEN")[0], ntfy_message(e, lang, headline, comment))
+        ntfy.send(topic, secret_state(con, "NTFY_TOKEN")[0], ntfy_message(e, lang, headline, comment, url))
 
 
-def ntfy_message(e, lang, headline, comment=None):
+def ntfy_message(e, lang, headline, comment=None, url=None):
     """Push-Nachricht zu einem Auftrag: Überschrift als Titel, darunter Auftrag und Kommentar oder Filament und Stückzahl.
     Ein Tipp auf die Nachricht öffnet den Auftrag."""
     with in_lang(lang):
@@ -1359,7 +1561,8 @@ def ntfy_message(e, lang, headline, comment=None):
             if e["filament"]:
                 lines.append(f"{_('Filament')}: {e['filament']} · {color_name(e['color'])}")
             lines.append(f"{_('Stückzahl')}: {e['qty'] or 1}")
-        msg = {"title": headline(), "message": "\n".join(lines), "click": public("entry", link_id=e["id"]),
+        msg = {"title": headline(), "message": "\n".join(lines),
+               "click": url or public("entry", link_id=e["id"]),
                "tags": ["speech_balloon" if comment else "printer"]}
     if PUBLIC_URL:   # Symbol lädt die ntfy-App, also nur mit öffentlicher Adresse
         msg["icon"] = PUBLIC_URL + url_for("static", filename="icon-192.png")

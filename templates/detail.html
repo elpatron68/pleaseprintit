@@ -233,6 +233,16 @@
         </details>{% endif %}
         {% endfor %}
         {% if e.url %}<a class="btn btn-wide" href="{{ e.url }}" rel="noopener noreferrer" target="_blank">{{ icon('external') }}{{ _('Link öffnen') }}</a>{% endif %}
+        {% if can_edit %}
+        <a class="btn btn-wide" href="{{ url_for('edit_order', link_id=e.id) }}">{{ icon('file') }}{{ _('Auftrag ändern') }}</a>
+        <details>
+          <summary class="btn btn-wide">{{ icon('x') }}{{ _('Auftrag löschen') }}</summary>
+          <p class="hint">{{ _('Der Auftrag und die Dateien werden entfernt. Das lässt sich nicht rückgängig machen.') }}</p>
+          <form method="post" action="{{ url_for('delete_order', link_id=e.id) }}">
+            <button class="btn btn-wide">{{ icon('x') }}{{ _('Endgültig löschen') }}</button>
+          </form>
+        </details>
+        {% endif %}
         {% if can_repeat %}<form method="post" action="{{ url_for('repeat', link_id=e.id) }}" class="row">
           <label style="flex:0 0 5.5rem">{{ _('Stückzahl') }} <input type="number" name="qty" min="1" max="{{ max_qty }}" value="{{ e.qty }}" inputmode="numeric" required></label>
           <button class="btn btn-wide" style="flex:1;align-self:flex-end">{{ icon('rotate') }}{{ _('Nochmal drucken') }}</button></form>{% endif %}

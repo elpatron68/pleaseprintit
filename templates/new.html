@@ -3,18 +3,21 @@
 {% block title %}{{ _('Neuer Auftrag') }} · {% endblock %}
 {% block body %}
 <div style="max-width:40rem;margin:0 auto">
-<a class="back" href="{{ url_for('index') }}">{{ icon('back') }}{{ _('Alle Aufträge') if g.admin else _('Meine Aufträge') }}</a>
-<div class="pagehead rise"><div><p class="eyebrow">{{ _('Neuer Auftrag') }}</p><h1>{{ _('Was soll gedruckt werden?') }}</h1></div></div>
+<a class="back" href="{{ url_for('entry', link_id=edit.id) if edit else url_for('index') }}">{{ icon('back') }}{{ _('Auftrag') if edit else (_('Alle Aufträge') if g.admin else _('Meine Aufträge')) }}</a>
+<div class="pagehead rise"><div><p class="eyebrow">{{ _('Auftrag ändern') if edit else _('Neuer Auftrag') }}</p><h1>{{ _('Was soll anders werden?') if edit else _('Was soll gedruckt werden?') }}</h1></div></div>
 
 {% if prepay %}<p class="hint rise" style="margin-bottom:var(--s4)">{{ icon('coin') }}
   {% if prepay == 'credit' %}{{ _('Du zahlst vorab: Der Preis wird von deinem Guthaben abgebucht. Dein Guthaben: {balance}.', balance=money(balance)) }}
   {% else %}{{ _('Du zahlst vorab: Nach dem Einreichen siehst du den Preis. Gedruckt wird, sobald die Werkstatt die Zahlung bestätigt hat.') }}{% endif %}</p>{% endif %}
-<form id="order" class="steps" method="post" enctype="multipart/form-data" action="{{ url_for('create_order') }}"
+{% set posted = request.form if request.method == 'POST' else none %}
+<form id="order" class="steps" method="post" enctype="multipart/form-data"
+      action="{{ url_for('save_order', link_id=edit.id) if edit else url_for('create_order') }}"
       data-bed="{{ bed|join(',') }}" data-admin="{{ 1 if g.admin else 0 }}">
   <section class="card rise" style="--i:1">
     <div class="step-h"><span class="step-n">1</span><h3>{{ _('Modell') }}</h3></div>
     <div class="field"><label for="url">{{ _('Link zum Modell') }}</label>
-      <input id="url" type="url" name="url" maxlength="2000" placeholder="https://…" inputmode="url" value="{{ request.form.url }}">
+      <input id="url" type="url" name="url" maxlength="2000" placeholder="https://…" inputmode="url"
+        value="{{ posted.url if posted is not none else (edit.url if edit else '') }}">
       <p class="hint">{{ _('Egal woher: Printables, MakerWorld, Thingiverse, aber auch Instagram, TikTok, Etsy, Amazon …') }}</p></div>
     <details id="own-image"><summary class="hint">{{ _('Vorschau klappt nicht? Eigenes Bild und Titel angeben') }}</summary>
       <label>{{ _('Bild zum Link') }} <small>{{ _('(optional, JPG, PNG, GIF oder WebP bis 5 MB; oder mit Strg+V einfügen)') }}</small>
@@ -24,6 +27,7 @@
     <label class="drop dropzone" for="model">{{ icon('upload') }}<b>{{ _('STL, 3MF oder STEP hierher ziehen') }}</b>
       <small>{{ _('oder klicken zum Auswählen · auch mehrere, zusammen bis 100 MB') }}</small>
       <input id="model" type="file" name="model" accept=".stl,.3mf,.step,.stp" multiple></label>
+    {% if edit %}<p class="hint">{{ _('Nur ausfüllen, wenn du den Link oder die Dateien ersetzen willst. Sonst bleibt das Modell.') }}</p>{% endif %}
     <p id="check" class="check" aria-live="polite" style="white-space:pre-line"></p>
     {% if bed|select|list %}<p class="hint">{{ _('Druckbereich der Werkstatt: max. {dims} mm', dims=dec(fmt_dims(bed))) }}{% if not bed|min %} {{ _('(0 = beliebig)') }}{% endif %}</p>{% endif %}
     <div id="dims-fields" hidden></div>
@@ -33,7 +37,7 @@
   <section class="card rise" style="--i:2">
     <div class="step-h"><span class="step-n">2</span><h3>{{ _('Filament & Farbe') }}</h3></div>
     <fieldset style="border:0;margin:0;padding:0"><legend class="sr-only">{{ _('Filament und Farbe') }}</legend>
-    {{ picker(options, request.form.choice) }}
+    {{ picker(options, posted.choice if posted is not none else choice) }}
     </fieldset>
     <p class="hint">{{ _('„Random“ heißt: Die Werkstatt sucht die Farbe aus.') }}</p>
   </section>
@@ -45,11 +49,12 @@
     <div class="step-h"><span class="step-n">{{ 3 if options else 2 }}</span><h3>{{ _('Stückzahl & Titel') }}</h3></div>
     <div class="row">
       <label style="flex:0 0 8rem">{{ _('Stückzahl') }} <input id="qty" type="number" name="qty" min="1" max="{{ max_qty }}" step="1" inputmode="numeric"
-        value="{{ request.form.qty or 1 }}" required></label>
+        value="{{ posted.qty if posted is not none else (edit.qty if edit else 1) }}" required></label>
       <label class="grow">{{ _('Titel') }} <small>{{ _('(optional)') }}</small><input id="title" name="title" maxlength="200"
-        placeholder="{{ _('sonst aus Link oder Dateiname') }}" value="{{ request.form.title }}"></label>
+        placeholder="{{ _('sonst aus Link oder Dateiname') }}"
+        value="{{ posted.title if posted is not none else (edit.title if edit else '') }}"></label>
     </div>
-    <button type="submit" class="btn btn-primary btn-wide" style="margin-top:var(--s4)">{{ icon('check') }}{{ _('Auftrag einreichen') }}</button>
+    <button type="submit" class="btn btn-primary btn-wide" style="margin-top:var(--s4)">{{ icon('check') }}{{ _('Änderungen speichern') if edit else _('Auftrag einreichen') }}</button>
   </section>
 </form>
 </div>

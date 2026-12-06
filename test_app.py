@@ -468,6 +468,7 @@ assert ben.get(f"/models/{q2}/file").data == CUBE and new["filament"] == old["fi
 ben.post("/me", data={"email": ""})
 admin.post("/settings/notify", data={"notify_email": ""})
 # --- Push-Nachricht an die Werkstatt über ntfy ------------------------------
+import base64  # noqa: E402
 import json  # noqa: E402
 assert A.ntfy.split("https://ntfy.example.org/druck") == ("https://ntfy.example.org/", "druck")
 assert A.ntfy.split("http://192.168.1.5:8081/ntfy/werk_statt/") == ("http://192.168.1.5:8081/ntfy/", "werk_statt"), "Heimnetz und Unterpfad"
@@ -476,7 +477,9 @@ for bad in ("ftp://x.org/a", "https://x.org/", "https://x.org/a b", "https://u:p
 req = A.ntfy.request("https://ntfy.example.org/druck", "tk_abc", {"title": "Größer 🖨"})
 assert req.full_url == "https://ntfy.example.org/" and req.get_header("Authorization") == "Bearer tk_abc"
 assert json.loads(req.data) == {"topic": "druck", "title": "Größer 🖨"}, "JSON an die Server-Adresse, Umlaute kein Problem"
-assert A.ntfy.request("https://n.org/a", "ich:geheim", {}).get_header("Authorization") == "Basic aWNoOmdlaGVpbQ=="
+# Base64 nicht fest ins Repo, sonst derselbe Scanner-Treffer wie beim Cults3D-Test.
+ntfy_pw = "ich:geheim"
+assert A.ntfy.request("https://n.org/a", ntfy_pw, {}).get_header("Authorization") == "Basic " + base64.b64encode(ntfy_pw.encode()).decode()
 assert A.ntfy.request("https://n.org/a", "", {}).get_header("Authorization") is None
 assert A.ntfy.send_now("kaputt", "", {}) == "invalid url"
 assert A.ntfy._NoRedirect().redirect_request() is None, "keine Weiterleitung (Token bleibt beim eingetragenen Server)"

@@ -56,7 +56,10 @@ P.fetch = fake_c
 r = P.cults3d("https://cults3d.com/de/3d-model/tool/3dbenchy-the-jolly?x=1", CU)
 assert r == {"title": "Benchy", "site": "Cults3D", "image_url": "https://images.cults3d.com/a.JPG"}, r
 assert seen[0][0] == "https://cults3d.com/graphql" and '"s": "3dbenchy-the-jolly"' in seen[0][1], seen
-assert seen[0][2] == {"Authorization": "Basic bmljazpzY2hsdWVzc2Vs"}, seen[0][2]
+# Base64 nicht fest ins Repo: Scanner lesen „Basic <base64>“ sonst als echten Zugang.
+import base64
+auth = "Basic " + base64.b64encode(f"{CU['CULTS3D_USER']}:{CU['CULTS3D_KEY']}".encode()).decode()
+assert seen[0][2] == {"Authorization": auth}, seen[0][2]
 assert P.cults3d("https://cults3d.com/en", CU) is None and P.cults3d("https://example.com/3d-model/a/b", CU) is None
 # MakerWorld: Modell-ID aus der URL (Sprache, Slug, Query), Titel und Bild aus der Schnittstelle; die Webseite selbst nicht
 def boom(*a, **k):

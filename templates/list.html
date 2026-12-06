@@ -42,7 +42,7 @@
 
 {% if entries %}
 <ul class="orders">
-{% for e in entries %}{% set c = costs[e.id] %}<li class="rise{{ ' select-row' if g.admin }}" style="--i:{{ [loop.index0, 10]|min + 3 }}">
+{% for e in entries %}{% set c = costs.get(e.id) %}<li class="rise{{ ' select-row' if g.admin }}" style="--i:{{ [loop.index0, 10]|min + 3 }}">
   {% if g.admin %}<input type="checkbox" name="id" value="{{ e.id }}" form="bulk" aria-label="{{ _('Auftrag {nr} auswählen', nr='%04d'|format(e.id)) }}">{% endif %}
   <a class="order" data-s="{{ e.status }}" href="{{ url_for('entry', link_id=e.id) }}">
     {{ thumb(e) }}

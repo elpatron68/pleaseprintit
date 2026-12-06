@@ -212,10 +212,20 @@ label,.label-t{display:block;font-weight:600;font-size:.9rem;margin:0 0 .35rem}
 .specs dt{color:var(--ink-2);display:flex;align-items:center;gap:.45rem}
 .specs dd{margin:0;font-weight:500;text-align:right}
 .specs .divider{grid-column:1/-1;border-top:1px dashed var(--line-strong);margin:.2rem 0}
-.cost{display:flex;align-items:baseline;justify-content:space-between;gap:var(--s3);padding:var(--s4);border-radius:var(--r);
+.cost{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:var(--s3);padding:var(--s4);border-radius:var(--r);
   background:var(--surface-2);border:1px solid var(--line);margin-top:var(--s4)}
-.cost .big{font:600 1.7rem/1 var(--font-mono);letter-spacing:-.02em}
+.cost .big{display:block;overflow-wrap:anywhere;font:600 1.7rem/1 var(--font-mono);letter-spacing:-.02em}
+.cost > small{flex:1 1 7rem}
 .cost small{display:block}
+#cost-estimate{scroll-margin-top:5rem}
+.pricing-row{display:grid;grid-template-columns:minmax(9rem,1fr) minmax(0,3fr);gap:var(--s4);
+  padding:var(--s4) 0;border-top:1px solid var(--line)}
+.pricing-row h4{margin:0;font-size:1rem}
+.pricing-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s2) var(--s4)}
+.pricing-fields label{display:flex;flex-direction:column;justify-content:flex-end;margin:0}
+.pricing-fields .hint{grid-column:1/-1;margin:0}
+@media (max-width:600px){.pricing-row{grid-template-columns:1fr;gap:var(--s2)}.pricing-fields{column-gap:var(--s3)}}
+.estimate-duration{margin-top:var(--s3)}
 .reason{display:flex;gap:var(--s3);padding:var(--s3) var(--s4);border-radius:var(--r);background:var(--abgelehnt-bg);color:var(--ink);
   border:1px solid color-mix(in srgb,var(--abgelehnt) 30%,transparent);margin:var(--s4) 0}
 .reason .icon{color:var(--abgelehnt);margin-top:.15rem}
@@ -401,6 +411,8 @@ form.status .segmented button{width:100%}
 .row button{flex:none}
 .unit{display:flex;align-items:center;gap:.4rem;color:var(--ink-2);font-weight:500}
 .unit input{min-width:0}
+.unit input[name=minutes]{flex:none;width:6rem}
+.unit:has(input[name=minutes]){white-space:nowrap}
 .filament{border-top:1px solid var(--line);padding:var(--s4) 0}
 .filament:first-of-type{border-top:0}
 .filament-head{display:flex;justify-content:space-between;align-items:center;gap:var(--s3);margin-bottom:var(--s3)}

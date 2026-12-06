@@ -11,6 +11,8 @@ os.environ.update(SECRET_KEY="test", ADMIN_PASSWORD="adminpw", DB_PATH=os.path.j
 import app as A  # noqa: E402
 import i18n  # noqa: E402
 
+A.app.config["CSRF_OFF"] = True   # diese Posts schicken keinen Token (CSRF prüft test_app.py)
+
 here = os.path.dirname(os.path.abspath(__file__))
 CALL = r"""\b{f}\(\s*(['"])((?:(?!\1).)+)\1"""
 

@@ -56,7 +56,7 @@
         <tr><td style="padding:8px 0 0;color:{{ L.ink2 }};">{{ _('Stückzahl') }}</td><td align="right" style="padding:8px 0 0;font-family:{{ MONO }};">{{ _('{n} Stück', n=e.qty or 1) }}</td></tr>
         {% if e.dims %}<tr><td style="padding:8px 0 0;color:{{ L.ink2 }};">{{ _('Maße') }}</td><td align="right" style="padding:8px 0 0;font-family:{{ MONO }};">{{ dec(e.dims) }} mm</td></tr>{% endif %}
         {% if cost %}<tr><td style="padding:8px 0 0;color:{{ L.ink2 }};">{{ _('Gewicht (Schätzung)') }}</td><td align="right" style="padding:8px 0 0;font-family:{{ MONO }};">≈ {{ num(cost[0], 0) }} g</td></tr>
-          {% if cost[1] is not none %}<tr><td style="padding:8px 0 0;color:{{ L.ink2 }};">{{ _('Materialkosten (Schätzung)') }}</td><td align="right" style="padding:8px 0 0;font:600 16px {{ MONO }};">{{ money(cost[1]) }}</td></tr>{% endif %}{% endif %}
+          {% if shown_cost is not none %}<tr><td style="padding:8px 0 0;color:{{ L.ink2 }};">{{ _('Kosten (Schätzung)') }}</td><td align="right" style="padding:8px 0 0;font:600 16px {{ MONO }};">{{ money(shown_cost) }}</td></tr>{% endif %}{% endif %}
       </table></td></tr>
 
     <tr><td style="padding:26px 28px 30px;">

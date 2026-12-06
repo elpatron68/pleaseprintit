@@ -11,6 +11,8 @@ tmp = tempfile.mkdtemp()
 os.environ.update(SECRET_KEY="test", ADMIN_PASSWORD="adminpw", DB_PATH=os.path.join(tmp, "app.db"))
 import app as A  # noqa: E402
 
+A.app.config["CSRF_OFF"] = True   # die vielen Posts unten schicken keinen Token; der CSRF-Test ganz unten schaltet ihn ein
+
 STL = b"\0" * 80 + struct.pack("<I", 1) + struct.pack("<12fH", *[0.0] * 12, 0)
 
 
@@ -747,6 +749,76 @@ def bal():
 
 o0 = pay_order(dora)
 assert status(o0, "geplant") == 302 and status(o0, "gedruckt") == 302, "Modus aus: nichts ändert sich"
+# Die Anzeige des Kostenanschlags ist unabhängig von der Vorauszahlung.
+estimate_path = "/settings/cost-estimate"
+assert dora.post(estimate_path, data={"cost_estimate": "full"}).status_code == 403
+assert admin.post(estimate_path, data={"cost_estimate": "falsch"}).status_code == 400
+assert admin.post("/settings/pay", data={"pay_mode": "", "pay_markup": "60"}).status_code == 302
+entry_path = f"/entry/{o0}"
+
+
+def request_list_price(client, path=entry_path):
+    response = client.get("/")
+    assert response.status_code == 200
+    row = response.data.decode().split(f'href="{path}"', 1)[1].split("</a>", 1)[0]
+    return row.split('<span class="price">', 1)[1].split("</span>", 1)[0]
+
+
+page = dora.get(entry_path).data.decode()
+assert 'Kosten (Schätzung)' in page and '<span class="big">1,27 €</span>' in page
+assert request_list_price(dora) == "1,27 €"
+assert admin.post(estimate_path, data={"cost_estimate": "full"}).status_code == 302
+assert 'value="full" selected' in admin.get("/settings?tab=werkstatt").data.decode()
+page = dora.get(entry_path).data.decode()
+assert 'Kosten (Schätzung)' in page and '<span class="big">2,03 €</span>' in page
+assert request_list_price(dora) == "2,03 €"
+assert "inklusive Werkstattaufschlag" not in page
+assert sql("SELECT price, paid FROM links WHERE id = ?", o0)[0] == (None, 0)
+assert admin.post(estimate_path, data={"cost_estimate": "materials"}).status_code == 302
+assert '<span class="big">1,27 €</span>' in dora.get(entry_path).data.decode()
+# Erweitert: Zeit aus Gewicht und Druckrate, oder manuelle Zeit für den ganzen Auftrag.
+duration_path = f"/entry/{o0}/print-time"
+assert dora.post(duration_path, data={"print_time": "2:00"}).status_code == 403
+assert admin.post(duration_path, data={"print_time": "2:60"}).status_code == 400
+assert admin.post(estimate_path, data={"cost_estimate": "full", "price_calculation": "falsch"}).status_code == 400
+assert admin.post(estimate_path, data={"cost_estimate": "full", "price_calculation": "advanced"}).status_code == 302
+assert '<span class="big">1,98 €</span>' in dora.get(entry_path).data.decode()  # 20 % Filament, 30 % Maschine
+rates = {"power_watts": "150", "energy_rate": "0,5", "labor_percent": "25", "labor_rate": "60"}
+assert admin.post(estimate_path, data={"cost_estimate": "full", "price_calculation": "advanced", **rates}).status_code == 302
+assert "Für die Gesamtkosten fehlt noch die Druckzeit." in dora.get(entry_path).data.decode()
+assert request_list_price(dora) == ""
+assert admin.post(estimate_path, data={"cost_estimate": "full", "price_calculation": "advanced",
+                                     "print_rate": "31.75", **rates}).status_code == 302
+page = admin.get(entry_path).data.decode()
+assert '<span class="big">41,13 €</span>' in page and "2:00" in page
+assert request_list_price(dora) == request_list_price(admin) == "41,13 €"
+oversized = [pay_order(dora, volume=volume) for volume in (1e30, 1e308)]
+assert request_list_price(dora) == "41,13 €"
+for lid in oversized:
+    assert request_list_price(dora, f"/entry/{lid}") == ""
+    assert dora.get(f"/entry/{lid}").status_code == 200
+    sql("DELETE FROM links WHERE id = ?", lid)
+with A.app.test_request_context("/"), A.db() as conn:
+    A.g.lang, A.g.admin = "de", True
+    estimate_mail = A.status_mail(conn, A.get_entry(conn, o0), "x@example.org", "de")
+for subtype in ("plain", "html"):
+    body = estimate_mail.get_body((subtype,)).get_content()
+    assert "Kosten (Schätzung)" in body and "41,13 €" in body
+assert "Kostenaufstellung" not in page
+assert "Druckzeit überschreiben (h:mm)" in page
+assert admin.post(duration_path, data={"print_time": "3:00"}).status_code == 302
+assert '<span class="big">60,71 €</span>' in dora.get(entry_path).data.decode()
+assert request_list_price(dora) == "60,71 €"
+assert admin.post(duration_path, data={"print_time": ""}).status_code == 302
+assert '<span class="big">41,13 €</span>' in dora.get(entry_path).data.decode()
+assert sql("SELECT price, paid FROM links WHERE id = ?", o0)[0] == (None, 0)
+assert admin.post(estimate_path, data={"cost_estimate": "materials", "price_calculation": "advanced"}).status_code == 302
+assert '<span class="big">1,27 €</span>' in dora.get(entry_path).data.decode()
+assert admin.post(estimate_path, data={"cost_estimate": "full", "price_calculation": "simple"}).status_code == 302
+assert '<span class="big">2,03 €</span>' in dora.get(entry_path).data.decode()
+assert admin.post(estimate_path, data={"cost_estimate": "materials"}).status_code == 302
+
+
 for path in ("/settings/pay", f"/users/{did}/prepay", f"/users/{did}/credit", f"/entry/{o0}/paid", f"/entry/{o0}/price"):
     assert dora.post(path, data={"pay_mode": "order", "amount": "5", "price": "0"}).status_code == 403, path
 assert admin.post("/settings/pay", data={"pay_mode": "quatsch"}).status_code == 400
@@ -759,6 +831,15 @@ admin.post(f"/users/{did}/prepay")
 assert "Vorab zahlen: an" in admin.get("/users").data.decode()
 o1 = pay_order(dora)
 assert "1,65 €" in dora.get(f"/entry/{o1}").data.decode() and "€ offen" in admin.get("/").data.decode()
+# Schätzung als Preis übernehmen: Knopf nur für die Werkstatt, setzt den Preis über /price
+admin.post(estimate_path, data={"cost_estimate": "full", "price_calculation": "advanced", "filament_surcharge": "20", "power_watts": "0",
+                                "energy_rate": "0", "labor_percent": "0", "labor_rate": "0", "upkeep_percent": "30", "print_rate": "0"})   # → 1,98 €
+assert "Schätzung als Preis übernehmen (1,98 €)" in admin.get(f"/entry/{o1}").data.decode()
+assert "Schätzung als Preis übernehmen" not in dora.get(f"/entry/{o1}").data.decode(), "Freund sieht den Knopf nicht"
+assert admin.post(f"/entry/{o1}/price", data={"price": "1.98"}).status_code == 302 and sql("SELECT price FROM links WHERE id = ?", o1)[0][0] == 1.98
+assert "Schätzung als Preis übernehmen" not in admin.get(f"/entry/{o1}").data.decode(), "schon übernommen: kein Knopf mehr"
+admin.post(f"/entry/{o1}/price", data={"price": ""})
+admin.post(estimate_path, data={"cost_estimate": "materials", "price_calculation": "simple"})
 assert status(o1, "geplant") == 400 and sql("SELECT status FROM links WHERE id = ?", o1)[0][0] == "neu", "ohne Zahlung nicht geplant"
 assert admin.post(f"/entry/{o1}/paid", data={"paid": "1"}).status_code == 302 and paid(o1) == 1
 assert status(o1, "geplant") == 302
@@ -781,9 +862,9 @@ assert paid(o4) == 0 and status(o4, "geplant") == 400
 assert admin.post(f"/users/{did}/credit", data={"amount": "1"}).status_code == 302 and paid(o4) == 0 and bal() == 1.0
 assert admin.post(f"/users/{did}/credit", data={"amount": "abc"}).status_code == 400
 assert admin.post(f"/users/{did}/credit", data={"amount": "-5"}).status_code == 400, "nicht unter 0"
-admin.post(f"/users/{did}/credit", data={"amount": "5"})   # 6,00: o1 (älter) und o4 werden der Reihe nach bezahlt
-assert paid(o1) == 1 and paid(o4) == 1 and bal() == round(6 - 2 * 1.65, 2), bal()
-assert status(o4, "geplant") == 302
+admin.post(f"/users/{did}/credit", data={"amount": "5"})   # 6,00: nur o1 ist schon angenommen (geplant) und wird bezahlt
+assert paid(o1) == 1 and paid(o4) == 0 and bal() == round(6 - 1.65, 2), "neu: noch nicht abgebucht, erst bei Annahme"
+assert status(o4, "geplant") == 302 and paid(o4) == 1 and bal() == round(6 - 2 * 1.65, 2), "Annahme bucht ab"
 page = dora.get("/me").data.decode()
 assert "Dein Guthaben" in page and "2,70 €" in page, "Profil zeigt Guthaben"
 assert status(o4, "abgelehnt") == 302 and paid(o4) == 0 and bal() == round(6 - 1.65, 2), "abgelehnt: Geld zurück"
@@ -791,8 +872,10 @@ assert status(o4, "abgelehnt") == 302 and bal() == round(6 - 1.65, 2), "nicht do
 real_volume, A.volume_cm3 = A.volume_cm3, lambda *a: 100.0   # Datei mit Volumen: Preis steht schon beim Einreichen fest
 o5 = int(dora.post("/orders", data={"model": (io.BytesIO(STL), "p.stl"), "choice": f"r:{pid}"}).headers["Location"].rsplit("/", 1)[1])
 A.volume_cm3 = real_volume
-assert paid(o5) == 1 and bal() == round(6 - 2 * 1.65, 2), "wird beim Einreichen abgebucht"
-assert status(o4, "neu") == 302 and paid(o4) == 1 and bal() == round(6 - 3 * 1.65, 2), "wieder geöffnet: neu abgebucht"
+assert paid(o5) == 0 and bal() == round(6 - 1.65, 2), "beim Einreichen wird nichts abgebucht"
+assert status(o5, "geplant") == 302 and paid(o5) == 1 and bal() == round(6 - 2 * 1.65, 2), "bei Annahme abgebucht"
+assert status(o4, "neu") == 302 and paid(o4) == 0 and bal() == round(6 - 2 * 1.65, 2), "wieder geöffnet: neu, noch nichts abgebucht"
+assert status(o4, "geplant") == 302 and paid(o4) == 1 and bal() == round(6 - 3 * 1.65, 2), "wieder angenommen: abgebucht"
 os_ = int(dora.post("/orders", data={"model": (io.BytesIO(STEP), "m.step"), "choice": f"r:{pid}"}).headers["Location"].rsplit("/", 1)[1])
 dora.post(f"/entry/{os_}/measure", data={"volume": "0.001"})   # Freund meldet ein winziges Volumen, um den Preis zu drücken
 assert paid(os_) == 0 and status(os_, "geplant") == 400, "STEP: Preis nie aus dem Browser-Volumen"
@@ -1390,3 +1473,17 @@ A.fetch_spools = backed_up_during_fetch
 assert admin.post("/settings/bambuddy/import").status_code == 409
 assert not sql("SELECT id FROM colors WHERE name = 'Vor Wiederherstellung'")
 print("OK")
+
+# CSRF: eingeloggt ohne Token → 400, mit Token aus der Seite → geht; Formulare und Meta-Tag tragen den Token
+A.app.config["CSRF_OFF"] = False
+import re  # noqa: E402
+admin = client()
+assert login(admin, "admin", "adminpw").status_code == 302
+page = admin.get("/users").get_data(as_text=True)
+tok = re.search(r'name="_csrf" value="([^"]+)"', page)[1]
+assert f'<meta name="csrf" content="{tok}">' in page
+assert admin.post("/logout").status_code == 400
+assert admin.post("/logout", headers={"X-CSRF": "falsch"}).status_code == 400
+assert admin.post("/logout", data={"_csrf": tok}).status_code == 302
+assert client().post("/login", data={"name": "admin", "password": "falsch"}).status_code == 401   # Login braucht keinen Token
+print("CSRF ok")

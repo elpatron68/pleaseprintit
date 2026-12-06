@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { fits, fmt, measure, parseBed, parseModel, t } from './model.js';
 
+const csrf = { 'X-CSRF': document.querySelector('meta[name=csrf]')?.content || '' };
 const box = document.getElementById('viewer');
 const dims = document.getElementById('dims');
 const { src, kind, thumb, measure: measureUrl } = box.dataset;
@@ -48,7 +49,7 @@ function show(object) {
     const fd = new FormData();
     fd.append('volume', object.userData.volume);
     ['x', 'y', 'z'].forEach((a, i) => fd.append('dims_' + a, size[i].toFixed(2)));
-    fetch(measureUrl, { method: 'POST', body: fd });
+    fetch(measureUrl, { method: 'POST', body: fd, headers: csrf });
   }
 
   object.rotation.x = -Math.PI / 2; // Z-oben (Drucker) → Y-oben (three.js)
@@ -68,7 +69,7 @@ function show(object) {
     renderer.domElement.toBlob((blob) => {
       const fd = new FormData();
       fd.append('image', blob, 'vorschau.png');
-      fetch(thumb, { method: 'POST', body: fd });
+      fetch(thumb, { method: 'POST', body: fd, headers: csrf });
     }, 'image/png');
   }
 }

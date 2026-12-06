@@ -237,6 +237,27 @@ def cults3d(url, creds):
             "image_url": image if isinstance(image, str) and image.startswith("https://") else None}
 
 
+MAKERWORLD_URL = re.compile(
+    r"^https?://(?:www\.)?makerworld\.com(?:\.[a-z]{2})?/(?:[a-z]{2}(?:-[a-z]{2})?/)?models/(\d+)", re.I)
+MAKERWORLD_API = "https://api.bambulab.com/v1/design-service/design/"
+
+
+def makerworld(url):
+    """Titel und Bild über die Modell-Schnittstelle von MakerWorld (die Webseite selbst antwortet mit 403).
+    → Meta-Dict wie parse(), oder None, wenn die URL kein MakerWorld-Modell ist.
+    # ponytail: inoffizielle Schnittstelle, dieselbe, die die Seite selbst nutzt. Ändert sich das, bleibt der eigene Upload."""
+    m = MAKERWORLD_URL.match(url)
+    if not m:
+        return None
+    _, _, data = fetch(MAKERWORLD_API + m.group(1), 500_000)
+    d = json.loads(data)
+    if not isinstance(d, dict):
+        return None
+    image = d.get("coverUrl")
+    return {"title": (d.get("title") or d.get("titleTranslated") or "").strip()[:200] or None, "site": "MakerWorld",
+            "image_url": image if isinstance(image, str) and image.startswith("https://") else None}
+
+
 def preview(url, creds=None):
     """Liefert {"title", "site", "image": (bytes, ext) | None}. Wirft nie; Fehler stehen in "error".
     creds: Zugangsdaten für Thingiverse und Cults3D (optional, sonst bleibt es beim Abruf der Webseite)."""
@@ -245,7 +266,7 @@ def preview(url, creds=None):
     try:
         meta = None
         try:
-            meta = printables(url) or thingiverse(url, creds) or cults3d(url, creds)
+            meta = printables(url) or makerworld(url) or thingiverse(url, creds) or cults3d(url, creds)
         except ERRORS as e:
             out["error"] = f"Schnittstelle: {e}"
         if not meta or not meta["title"]:

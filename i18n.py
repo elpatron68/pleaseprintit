@@ -281,9 +281,9 @@ T = {
     "Bild zum Link": ("Image for the link", "Image pour le lien"),
     "(optional, JPG, PNG, GIF oder WebP bis 5 MB)":
         ("(optional, JPG, PNG, GIF or WebP up to 5 MB)", "(facultatif, JPG, PNG, GIF ou WebP jusqu’à 5 Mo)"),
-    "Manche Seiten (z. B. MakerWorld) verbieten den automatischen Abruf. Dann gibst du Titel (unten) und Bild selbst an.":
-        ("Some sites (e.g. MakerWorld) forbid automatic fetching. Then enter the title (below) and an image yourself.",
-         "Certains sites (p. ex. MakerWorld) interdisent la récupération automatique. Indique alors toi-même le titre (en bas) et une image."),
+    "Manche Seiten verbieten den automatischen Abruf. Dann gibst du Titel (unten) und Bild selbst an.":
+        ("Some sites forbid automatic fetching. Then enter the title (below) and an image yourself.",
+         "Certains sites interdisent la récupération automatique. Indique alors toi-même le titre (en bas) et une image."),
     "STL, 3MF oder STEP hierher ziehen": ("Drop an STL, 3MF or STEP here", "Dépose un STL, 3MF ou STEP ici"),
     "Druckbereich der Werkstatt: max. {dims} mm": ("Workshop build volume: max. {dims} mm",
                                                    "Volume d’impression de l’atelier : max. {dims} mm"),

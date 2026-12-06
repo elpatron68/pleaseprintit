@@ -119,7 +119,7 @@ flowchart LR
 <details open>
 <summary><b>📥 Wünsche einreichen</b></summary>
 
-- 🔗 **Aufträge per Link oder Datei:** Link zu Printables, MakerWorld oder Thingiverse oder eigene STL-, 3MF- oder STEP-Dateien, auch mehrere pro Auftrag (mit Auswahl, welche in den Preis zählen). Titel und Vorschaubild werden automatisch geholt: bei Printables ohne Zusatz, bei Thingiverse und Cults3D mit eigenem kostenlosem Zugang (siehe [Anleitung](#optional-vorschau-für-thingiverse-und-cults3d)). **MakerWorld sperrt den automatischen Abruf derzeit**: Dort gibst du Titel und Bild selbst an (aufklappbar im Formular). Der Abruf wird nachgereicht, sobald er möglich ist.
+- 🔗 **Aufträge per Link oder Datei:** Link zu Printables, MakerWorld oder Thingiverse oder eigene STL-, 3MF- oder STEP-Dateien, auch mehrere pro Auftrag (mit Auswahl, welche in den Preis zählen). Titel und Vorschaubild werden automatisch geholt: bei Printables und MakerWorld ohne Zusatz, bei Thingiverse und Cults3D mit eigenem kostenlosem Zugang (siehe [Anleitung](#optional-vorschau-für-thingiverse-und-cults3d)). Sperrt eine Seite den Abruf, gibst du Titel und Bild selbst an (aufklappbar im Formular).
 - 🧊 **3D-Vorschau im Browser:** Modell drehen, Maße ansehen, Prüfung, ob es aufs Druckbett passt. Auch STEP-Dateien aus CAD-Programmen werden direkt im Browser gelesen und vermessen.
 - 🎨 **Filamente und Farben:** Du pflegst, was du da hast. Freunde wählen daraus oder sagen „Random“. Mit Preis pro kg gibt es eine Materialkosten-Schätzung.
 
@@ -185,7 +185,7 @@ Es gibt inzwischen drei freie, selbst gehostete Tools für Druckwünsche. Sie si
 |---|---|---|---|
 | **🎯 Gedacht für** | **Freundeskreis**, ein Drucker | kleines Büro, ein Drucker | Hobby bis Druckfarm |
 | **📥 Einreichen und vorbereiten** | | | |
-| Wunsch per Link | Jeder Link; Titel und Bild automatisch bei Printables, Thingiverse, Cults3D (mit Token) | 🟡 nur Printables (abschaltbar) | fünf Seiten, u. a. MakerWorld |
+| Wunsch per Link | Jeder Link; Titel und Bild automatisch bei Printables und MakerWorld, bei Thingiverse und Cults3D mit Token | 🟡 nur Printables (abschaltbar) | fünf Seiten, u. a. MakerWorld |
 | 3D-Vorschau | ✅ mit Druckbett-Check | ✅ | ✅ |
 | In Slicer öffnen | ✅ Orca, Bambu Studio, Creality Print, ohne Zusatzprogramm | 🟡 nur mit Hilfsprogramm, das man installieren muss (PrusaSlicer, Orca, Bambu Studio, Elegoo, Cura) | ➖ |
 | **💬 Zusammenarbeit** | | | |

@@ -126,7 +126,7 @@ Ja, aber nur einmal und nur per Einladungslink. Ohne Einladung kommt niemand rei
 Die App ist kostenlos (MIT-Lizenz). Sie verarbeitet kein Geld. Vorab-Zahlung, Guthaben und Preis-Aushandeln rechnen nur mit; bezahlt wird außerhalb der App (bar, PayPal).
 
 **Welche Dateien und Links gehen?**
-Dateien: STL, 3MF, STEP, auch mehrere pro Auftrag (bis 20, je Upload zusammen bis 100 MB). Links: jeder Link. Titel und Bild holt die App automatisch von Printables; bei Thingiverse und Cults3D mit einem eigenen, kostenlosen Zugang; bei MakerWorld gibt der Freund Titel und Bild selbst an (die Seite sperrt den Abruf).
+Dateien: STL, 3MF, STEP, auch mehrere pro Auftrag (bis 20, je Upload zusammen bis 100 MB). Links: jeder Link. Titel und Bild holt die App automatisch von Printables und MakerWorld; bei Thingiverse und Cults3D mit einem eigenen, kostenlosen Zugang. Sperrt eine Seite den Abruf, trägt der Freund Titel und Bild selbst ein.
 
 **Brauche ich eine Domain und HTTPS?**
 Nur, wenn deine Freunde von außerhalb deines Heimnetzes zugreifen sollen. Im eigenen WLAN genügt `http://<rechner>:8080`.
@@ -192,7 +192,7 @@ Ein Einladungslink gilt **7 Tage** und kann **nur einmal** benutzt werden. Erzeu
 Die App erlaubt bis zu 100 MB. Steht ein Reverse Proxy davor, muss der ebenfalls so große Uploads zulassen. Bei Nginx und Nginx Proxy Manager: `client_max_body_size 110m;`.
 
 ### 6.9 Es erscheint kein Titel oder Vorschaubild für einen Link
-- **MakerWorld** sperrt den Abruf. Der Freund trägt Titel und Bild selbst ein (aufklappbar im Formular).
+- **Printables und MakerWorld** liefern Titel und Bild von selbst. Klappt der Abruf nicht, trägt der Freund Titel und Bild selbst ein (aufklappbar im Formular).
 - **Thingiverse und Cults3D** brauchen einen eigenen, kostenlosen Zugang: **Einstellungen → Vorschau & Slicer → Link-Vorschau**, Anleitung in der [README](../README.md#optional-vorschau-für-thingiverse-und-cults3d).
 - Hast du nach dem Eintragen den `SECRET_KEY` geändert, sind die gespeicherten Zugänge nicht mehr lesbar. Dann gib sie einfach neu ein.
 

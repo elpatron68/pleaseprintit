@@ -358,6 +358,25 @@ ben.post("/orders", data={**order, "image": (io.BytesIO(b"\x89PNG\r\n\x1a\n" + b
 assert con.execute("SELECT image FROM links ORDER BY id DESC LIMIT 1").fetchone()[0].endswith(".png"), "eigenes Bild gespeichert"
 ben.post("/orders", data={**order, "image": (io.BytesIO(b"kein bild"), "x.png")})
 assert con.execute("SELECT image FROM links ORDER BY id DESC LIMIT 1").fetchone()[0] is None, "kaputtes Bild ignoriert"
+# Schon eingereichte MakerWorld-Aufträge: Bild nachholen, der Titel des Freundes bleibt, andere Aufträge nicht anfassen
+from PIL import Image as _Im
+_buf = io.BytesIO(); _Im.new("RGB", (4, 4), "red").save(_buf, "PNG")
+_mw_calls = []
+def _mw_preview(url, creds=None):
+    _mw_calls.append(url)
+    return {"error": None, "title": "Car Clip", "site": "MakerWorld", "image": (_buf.getvalue(), "png")}
+_held, A.preview = A.preview, _mw_preview
+with A.db() as _dbc:
+    _dbc.execute("INSERT INTO links (title, url) VALUES ('Parkticket', 'https://makerworld.com/models/2562044?x=1')")
+    _lid = _dbc.execute("SELECT last_insert_rowid()").fetchone()[0]
+A.fill_makerworld_images()
+with A.db() as _dbc:
+    _row = _dbc.execute("SELECT title, site, image FROM links WHERE id = ?", (_lid,)).fetchone()
+assert _mw_calls == ["https://makerworld.com/models/2562044?x=1"], _mw_calls
+assert _row["title"] == "Parkticket" and _row["site"] == "MakerWorld" and _row["image"].endswith(".webp"), tuple(_row)
+A.fill_makerworld_images()
+assert len(_mw_calls) == 1, "erledigte Aufträge nicht nochmal"
+A.preview = _held
 # Zugänge für Link-Vorschauen: nur Werkstatt, verschlüsselt gespeichert, nie wieder angezeigt, .env hat Vorrang
 assert ben.post("/settings/previews", data={"THINGIVERSE_TOKEN": "x"}).status_code == 403
 admin.post("/settings/previews", data={"THINGIVERSE_TOKEN": " tok-123 ", "CULTS3D_USER": "nick", "CULTS3D_KEY": "key-456"})

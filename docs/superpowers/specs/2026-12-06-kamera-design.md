@@ -48,7 +48,7 @@ Auf der Auftragsseite binden Werkstatt und Auftraggeber das Bild ein, solange di
 | `app.py` | Spalte, Setting, `capture_due`, Route, Speichern des Dateinamens |
 | `templates/settings.html` | Feld und Hinweis |
 | `templates/detail.html`, `static/camera.js` | Livebild |
-| `Dockerfile`-Kontext | `!camera.py` in `.dockerignore` |
+| `Dockerfile`-Kontext | `!camera.py` in `.dockerignore` und `COPY` im `Dockerfile` |
 | `i18n.py` | Neue UI-Texte auf Deutsch, Englisch, Französisch; JS-Texte zusätzlich in `JS_KEYS` |
 | `CHANGELOG.md`, `CHANGELOG.en.md` | Eintrag unter `## [Unreleased]` |
 

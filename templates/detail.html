@@ -156,6 +156,10 @@
       {% if g.admin %}<button class="btn" form="priced">{{ _('Auswahl speichern') }}</button>{% endif %}
     </div>
     {% endif %}
+    {% if live %}<figure class="card photo" id="livebild" style="margin-top:var(--s4)">
+      <img id="live" src="{{ url_for('order_camera', link_id=e.id) }}" alt="{{ _('Livebild vom Drucker') }}">
+      <figcaption class="hint">{{ icon('image') }} {{ _('Livebild vom Drucker') }}</figcaption></figure>
+      <script src="{{ url_for('static', filename='camera.js') }}" defer></script>{% endif %}
     {% if e.photo %}<figure class="card photo" style="margin-top:var(--s4)">
       <img src="{{ url_for('image', name=e.photo) }}" alt="{{ _('Foto vom fertigen Druck') }}" loading="lazy">
       <figcaption class="hint">{{ icon('image') }} {{ _('Foto vom fertigen Druck') }}</figcaption></figure>{% endif %}

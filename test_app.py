@@ -1496,6 +1496,7 @@ with patch.object(A.moonraker, "upload") as uploaded, patch.object(A.moonraker, 
                         content_type="multipart/form-data")
     assert holder.status_code == 302 and began.call_args[0][3] == {1: "ext"} and began.call_args[0][4] == {}
     assert listed.call_count == 2
+    assert sql("SELECT print_file FROM links WHERE id = ?", k2_id)[0][0] == f"auftrag-{k2_id}-teil.gcode"
     done = admin.get(f"/entry/{k2_id}?druck=gestartet").data.decode()
 assert "Druck gestartet." in done and "An den Drucker senden" in done and "geplant" in done
 assert "1D" in done and "Spulenhalter" in done and "Orange" in done
@@ -1512,4 +1513,59 @@ with patch.object(A.moonraker, "check", return_value={"version": "v0.9.0", "klip
 with patch.object(A.moonraker, "check", side_effect=A.moonraker.PrinterError("offline")):
     down = admin.post("/settings/printer/test", data={"printer_url": "http://192.168.1.50:4408"})
     assert down.status_code == 502 and "nicht erreichbar" in down.data.decode()
+
+# Kamera: Standbild nur bei complete und leerem Foto, Livebild nur für diesen Druck
+JPEG = b"\xff\xd8\xff" + b"\0" * 12
+job = f"auftrag-{k2_id}-teil.gcode"
+assert admin.post("/settings/printer", data={"printer_url": "http://192.168.1.50:4408",
+    "camera_url": "http://user:pw@192.168.1.5/bild"}).status_code == 400
+assert admin.post("/settings/printer", data={"printer_url": "http://192.168.1.50:4408",
+    "camera_url": "http://192.168.1.5:1984/api/frame.jpeg?src=k2"}).status_code == 302
+assert "frame.jpeg?src=k2" in admin.get("/settings?tab=drucker").data.decode()
+
+
+def printer(state, filename):
+    return {"configured": True, "ok": True, "state": state, "filename": filename,
+            "progress": 1, "percent": 100, "error": ""}
+
+
+with patch.object(A.moonraker, "cached_status", return_value=printer("cancelled", job)), \
+        patch.object(A.camera, "fetch", return_value=JPEG):
+    A.capture_due()
+assert sql("SELECT photo FROM links WHERE id = ?", k2_id)[0][0] is None
+with patch.object(A.moonraker, "cached_status", return_value=printer("complete", job)), \
+        patch.object(A.camera, "fetch", return_value=b"kein bild"):
+    A.capture_due()
+assert sql("SELECT photo FROM links WHERE id = ?", k2_id)[0][0] is None
+with patch.object(A.moonraker, "cached_status", return_value=printer("complete", "ordner/" + job)), \
+        patch.object(A.camera, "fetch", return_value=JPEG):
+    A.capture_due()
+shot = sql("SELECT photo, status FROM links WHERE id = ?", k2_id)[0]
+assert shot[1] == "geplant" and shot[0] and open(os.path.join(A.IMAGES, shot[0]), "rb").read() == JPEG
+kept = shot[0]
+with patch.object(A.moonraker, "cached_status", return_value=printer("complete", job)), \
+        patch.object(A.camera, "fetch", return_value=JPEG + b"x"):
+    A.capture_due()
+assert sql("SELECT photo FROM links WHERE id = ?", k2_id)[0][0] == kept
+login(anna, "anna", "annapasswort")
+login(ben, "ben", "neuespasswort")
+with patch.object(A.moonraker, "cached_status", return_value=printer("printing", job)), \
+        patch.object(A.camera, "fetch", return_value=JPEG):
+    assert admin.get(f"/entry/{k2_id}/camera").data == JPEG
+    assert admin.get(f"/entry/{k2_id}/camera").headers["Cache-Control"] == "no-store"
+    assert b'id="live"' in admin.get(f"/entry/{k2_id}").data
+    assert b'id="live"' in anna.get(f"/entry/{k2_id}").data
+    assert ben.get(f"/entry/{k2_id}/camera").status_code == 404
+with patch.object(A.moonraker, "cached_status", return_value=printer("printing", "andere.gcode")), \
+        patch.object(A.camera, "fetch", return_value=JPEG):
+    assert anna.get(f"/entry/{k2_id}/camera").status_code == 404
+    assert b'id="live"' not in anna.get(f"/entry/{k2_id}").data
+os.environ["SMTP_HOST"] = "smtp.example.org"
+mails = []
+A.mail.send = A.mail.send_now = lambda m: mails.append(m)
+anna.post("/me", data={"email": "anna@example.org"})
+admin.post(f"/entry/{k2_id}/status", data={"status": "gedruckt"})
+mail_photo = [p for p in mails[-1].iter_attachments()]
+assert len(mail_photo) == 1 and mail_photo[0].get_content_type() == "image/jpeg"
+del os.environ["SMTP_HOST"]
 print("OK")

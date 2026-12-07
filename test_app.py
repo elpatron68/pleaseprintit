@@ -1051,6 +1051,152 @@ admin.post(f"/entry/{w_id}/status", data={"status": "unterwegs", "tracking": "ja
 assert "href=\"javascript" not in ben.get(f"/entry/{w_id}").data.decode(), "nur http(s) wird zum Link"
 del os.environ["SMTP_HOST"]
 
+# Abholung: Werkstatt schlägt Zeiten vor, der Freund wählt, danach „Abgeholt“
+def wlabel(day, start, end):
+    y, m, d = day.split("-")
+    return f"{d}.{m}.{y}, {start}–{end}"
+
+
+def slots(*rows):
+    data = {"day": [], "start": [], "end": []}
+    for day, start, end in rows:
+        data["day"].append(day)
+        data["start"].append(start)
+        data["end"].append(end)
+    return data
+
+
+def pieces(user_id):
+    with A.db() as c:
+        return A.printed(c, user_id)[0]
+
+
+def flowbar(html):
+    return html.split('class="flow')[1].split("</ol>")[0]
+
+
+soon = (datetime.now() + timedelta(days=1)).strftime("%Y-%m-%d")
+later = (datetime.now() + timedelta(days=2)).strftime("%Y-%m-%d")
+past = (datetime.now() - timedelta(days=1)).strftime("%Y-%m-%d")
+far = (datetime.now() + timedelta(days=121)).strftime("%Y-%m-%d")
+lab1, lab2 = wlabel(soon, "18:00", "19:00"), wlabel(later, "17:00", "18:00")
+hid = int(ben.post("/orders", data={"url": "http://127.0.0.1/holen", "title": "Holzeit", "choice": f"r:{pid}"}).headers["Location"].rsplit("/", 1)[1])
+before = pieces(uid)
+admin.post(f"/entry/{hid}/status", data={"status": "gedruckt"})
+assert pieces(uid) == before + 1, "gedruckt zählt"
+assert "Zeiten vorschlagen" in admin.get(f"/entry/{hid}").data.decode()
+assert "Zeiten vorschlagen" not in ben.get(f"/entry/{hid}").data.decode(), "nur die Werkstatt schlägt vor"
+r = admin.post(f"/entry/{hid}/status", data={"status": "abholung"})
+assert r.status_code == 400 and "Formular" in r.data.decode() and sql("SELECT status FROM links WHERE id = ?", hid)[0][0] == "gedruckt"
+for bad, text in (
+        (slots((soon, "18:00", "19:00")), "zwei bis vier"),
+        (slots((soon, "19:00", "18:00"), (later, "17:00", "18:00")), "nach dem Anfang"),
+        (slots((past, "18:00", "19:00"), (later, "17:00", "18:00")), "Vergangenheit"),
+        (slots((far, "18:00", "19:00"), (later, "17:00", "18:00")), "zu weit"),
+        (slots((soon, "18:00", "19:00"), (soon, "18:00", "19:00")), "nur einmal"),
+        (slots(("kein-datum", "18:00", "19:00"), (later, "17:00", "18:00")), "gültiges Datum")):
+    r = admin.post(f"/entry/{hid}/windows", data=bad)
+    assert r.status_code == 400 and text in r.data.decode() and sql("SELECT status FROM links WHERE id = ?", hid)[0][0] == "gedruckt", text
+    assert sql("SELECT COUNT(*) FROM windows WHERE link_id = ?", hid)[0][0] == 0
+gid = int(ben.post("/orders", data={"url": "http://127.0.0.1/plan", "title": "Nochgeplant", "choice": f"r:{pid}"}).headers["Location"].rsplit("/", 1)[1])
+admin.post(f"/entry/{gid}/status", data={"status": "geplant"})
+r = admin.post(f"/entry/{gid}/windows", data=slots((soon, "18:00", "19:00"), (later, "17:00", "18:00")))
+assert r.status_code == 400 and "jetzt nicht" in r.data.decode() and sql("SELECT status FROM links WHERE id = ?", gid)[0][0] == "geplant"
+r = admin.post(f"/entry/{fid_}/windows", data=slots((soon, "18:00", "19:00"), (later, "17:00", "18:00")))
+assert r.status_code == 400 and "mit Freund" in r.data.decode(), "eigener Auftrag"
+deal = int(ben.post("/orders", data={"url": "http://127.0.0.1/deal2", "title": "Holdeal", "choice": f"r:{pid}"}).headers["Location"].rsplit("/", 1)[1])
+admin.post(f"/entry/{deal}/price", data={"price": "5", "offer": "1"})
+sql("UPDATE links SET status = 'gedruckt' WHERE id = ?", deal)
+r = admin.post(f"/entry/{deal}/windows", data=slots((soon, "18:00", "19:00"), (later, "17:00", "18:00")))
+assert r.status_code == 400 and "abgemacht" in r.data.decode() and sql("SELECT COUNT(*) FROM windows WHERE link_id = ?", deal)[0][0] == 0
+admin.post("/settings/pay", data={"pay_mode": "order", "pay_markup": "30"})
+unpaid = pay_order(dora)
+sql("UPDATE links SET status = 'gedruckt' WHERE id = ?", unpaid)
+r = admin.post(f"/entry/{unpaid}/windows", data=slots((soon, "18:00", "19:00"), (later, "17:00", "18:00")))
+assert r.status_code == 400 and "Noch nicht bezahlt" in r.data.decode()
+assert sql("SELECT status FROM links WHERE id = ?", unpaid)[0][0] == "gedruckt"
+assert sql("SELECT COUNT(*) FROM windows WHERE link_id = ?", unpaid)[0][0] == 0
+admin.post("/settings/pay", data={"pay_mode": ""})
+os.environ["SMTP_HOST"] = "smtp.example.org"
+n_sent = len(sent)
+assert admin.post(f"/entry/{hid}/windows", data=slots((soon, "18:00", "19:00"), (later, "17:00", "18:00"))).status_code == 302
+assert sql("SELECT status FROM links WHERE id = ?", hid)[0][0] == "abholung"
+assert [tuple(r) for r in sql("SELECT day, start, end, chosen FROM windows WHERE link_id = ? ORDER BY day", hid)] == [
+    (soon, "18:00", "19:00", 0), (later, "17:00", "18:00", 0)]
+page = ben.get(f"/entry/{hid}").data.decode()
+bar = flowbar(page)
+assert lab1 in page and lab2 in page and "Diesen Termin" in page and "Unterwegs" not in bar and bar.count("<li ") == 5
+assert anna.get(f"/entry/{hid}").status_code == 404
+assert len(sent) == n_sent + 1 and lab1 in sent[-1].get_body(("html",)).get_content() and lab2 in sent[-1].get_body(("plain",)).get_content()
+mid = pieces(uid)
+sql("UPDATE links SET status = 'neu' WHERE id = ?", hid)
+assert pieces(uid) == mid - 1, "neu zählt nicht"
+sql("UPDATE links SET status = 'abgeholt' WHERE id = ?", hid)
+assert pieces(uid) == mid, "abgeholt zählt"
+sql("UPDATE links SET status = 'abholung' WHERE id = ?", hid)
+assert pieces(uid) == mid, "abholung zählt"
+open_pick = int(ben.post("/orders", data={"url": "http://127.0.0.1/offen", "title": "Holoffen", "choice": f"r:{pid}"}).headers["Location"].rsplit("/", 1)[1])
+admin.post(f"/entry/{open_pick}/status", data={"status": "gedruckt"})
+admin.post(f"/entry/{open_pick}/windows", data=slots((soon, "10:00", "11:00"), (later, "12:00", "13:00")))
+assert admin.post(f"/entry/{open_pick}/status", data={"status": "abgeholt"}).status_code == 400
+assert sql("SELECT status FROM links WHERE id = ?", open_pick)[0][0] == "abholung"
+assert sql("SELECT COUNT(*) FROM windows WHERE link_id = ?", open_pick)[0][0] == 2
+admin.post("/settings/notify", data={"notify_email": "werkstatt@example.de"})
+w1, w2 = [r[0] for r in sql("SELECT id FROM windows WHERE link_id = ? ORDER BY day", hid)]
+n_sent = len(sent)
+assert ben.post(f"/entry/{hid}/window", data={"window": w1}).status_code == 302
+assert sql("SELECT chosen FROM windows WHERE id = ?", w1)[0][0] == 1
+assert sql("SELECT chosen FROM windows WHERE id = ?", w2)[0][0] == 0
+assert len(sent) == n_sent + 1 and "hat einen Abholtermin gewählt" in sent[-1]["Subject"] and lab1 in sent[-1].get_body(("plain",)).get_content()
+n_sent = len(sent)
+assert ben.post(f"/entry/{hid}/window", data={"window": w2}).status_code == 302
+assert sql("SELECT id FROM windows WHERE link_id = ? AND chosen = 1", hid)[0][0] == w2
+assert len(sent) == n_sent + 1 and lab2 in sent[-1].get_body(("plain",)).get_content()
+n_sent = len(sent)
+assert ben.post(f"/entry/{hid}/window", data={"window": w2}).status_code == 302 and len(sent) == n_sent, "dieselbe Wahl: keine zweite Mail"
+assert admin.post(f"/entry/{hid}/window", data={"window": w1}).status_code == 403
+assert anna.post(f"/entry/{hid}/window", data={"window": w1}).status_code == 404
+admin.post("/settings/notify", data={"notify_email": ""})
+n_sent = len(sent)
+assert admin.post(f"/entry/{hid}/windows", data=slots((soon, "16:00", "17:00"), (later, "18:00", "19:00"))).status_code == 302
+assert sql("SELECT status FROM links WHERE id = ?", hid)[0][0] == "abholung"
+assert sql("SELECT COALESCE(SUM(chosen), 0) FROM windows WHERE link_id = ?", hid)[0][0] == 0
+assert len(sent) == n_sent + 1 and wlabel(soon, "16:00", "17:00") in sent[-1].get_body(("html",)).get_content()
+w1 = sql("SELECT id FROM windows WHERE link_id = ? ORDER BY start", hid)[0][0]
+ben.post(f"/entry/{hid}/window", data={"window": w1})
+n_sent = len(sent)
+assert admin.post(f"/entry/{hid}/status", data={"status": "abgeholt"}).status_code == 302
+assert sql("SELECT status FROM links WHERE id = ?", hid)[0][0] == "abgeholt"
+assert sql("SELECT COUNT(*) FROM windows WHERE link_id = ?", hid)[0][0] == 2
+assert len(sent) == n_sent + 1 and "Abholtermin" in sent[-1].get_body(("plain",)).get_content() and wlabel(soon, "16:00", "17:00") in sent[-1].get_body(("html",)).get_content()
+away = int(ben.post("/orders", data={"url": "http://127.0.0.1/wegwechsel", "title": "Holweg", "choice": f"r:{pid}"}).headers["Location"].rsplit("/", 1)[1])
+admin.post(f"/entry/{away}/status", data={"status": "gedruckt"})
+admin.post(f"/entry/{away}/windows", data=slots((soon, "18:00", "19:00"), (later, "17:00", "18:00")))
+assert admin.post(f"/entry/{away}/status", data={"status": "unterwegs"}).status_code == 302
+assert sql("SELECT COUNT(*) FROM windows WHERE link_id = ?", away)[0][0] == 0
+jump = int(ben.post("/orders", data={"url": "http://127.0.0.1/sprung", "title": "Holsprung", "choice": f"r:{pid}"}).headers["Location"].rsplit("/", 1)[1])
+admin.post(f"/entry/{jump}/status", data={"status": "gedruckt"})
+assert admin.post(f"/entry/{jump}/status", data={"status": "abgeholt"}).status_code == 302
+assert sql("SELECT status FROM links WHERE id = ?", jump)[0][0] == "abgeholt"
+assert sql("SELECT COUNT(*) FROM windows WHERE link_id = ?", jump)[0][0] == 0
+ship = flowbar(admin.get(f"/entry/{fid_}").data.decode())
+assert "Abholung" not in ship and ship.count("<li ") == 5, "Versand-Leiste unverändert"
+sql("UPDATE status_log SET at = '01.01.2020 10:00' WHERE link_id = ?", open_pick)
+assert "Holoffen" in admin.get("/").data.decode(), "Abholung bleibt in der Warteschlange"
+done_pick = int(ben.post("/orders", data={"url": "http://127.0.0.1/fertig", "title": "Holzu", "choice": f"r:{pid}"}).headers["Location"].rsplit("/", 1)[1])
+admin.post(f"/entry/{done_pick}/status", data={"status": "gedruckt"})
+admin.post(f"/entry/{done_pick}/windows", data=slots((soon, "18:00", "19:00"), (later, "17:00", "18:00")))
+picked = sql("SELECT id FROM windows WHERE link_id = ? ORDER BY id", done_pick)[0][0]
+ben.post(f"/entry/{done_pick}/window", data={"window": picked})
+admin.post(f"/entry/{done_pick}/status", data={"status": "abgeholt"})
+sql("UPDATE status_log SET at = '01.01.2020 10:00' WHERE link_id = ?", done_pick)
+assert "Holzu" not in admin.get("/").data.decode() and "Holzu" in admin.get("/?archiv=1").data.decode()
+gone = int(ben.post("/orders", data={"url": "http://127.0.0.1/wegdamit", "title": "Holwegdamit", "choice": f"r:{pid}"}).headers["Location"].rsplit("/", 1)[1])
+sql("INSERT INTO windows (link_id, day, start, end) VALUES (?, ?, '10:00', '11:00')", gone, soon)
+assert ben.post(f"/entry/{gone}/delete").status_code == 302
+assert sql("SELECT COUNT(*) FROM windows WHERE link_id = ?", gone)[0][0] == 0
+del os.environ["SMTP_HOST"]
+
 # Gleichzeitig: Ein Einladungslink ergibt auch bei zwei Anfragen im selben Moment nur ein Konto
 import threading  # noqa: E402
 admin.post("/users/invite")

@@ -87,7 +87,7 @@ Danach sieht der Freund seine Aufträge mit Status und, wenn du Preise eingetrag
 
 <p align="center"><img src="auftraege.png" alt="Auftragsliste der Werkstatt mit Status, Filament, Gewicht und Materialkosten" width="80%"></p>
 
-**Ein Auftrag.** Drehbare 3D-Vorschau, Maße und die Prüfung, ob das Modell aufs Druckbett passt. Der Status läuft **Eingereicht → Geplant → Gedruckt** (optional weiter über *Unterwegs* zu *Zugestellt*, mit Sendungsnummer) oder **Abgelehnt** mit Grund. Mit einem Klick öffnest du die Datei im Slicer.
+**Ein Auftrag.** Drehbare 3D-Vorschau, Maße und die Prüfung, ob das Modell aufs Druckbett passt. Der Status läuft **Eingereicht → Geplant → Gedruckt** (danach entweder *Abholung* → *Abgeholt* mit vorgeschlagenen Zeiten, oder bei Versand *Unterwegs* → *Zugestellt* mit Sendungsnummer) oder **Abgelehnt** mit Grund. Mit einem Klick öffnest du die Datei im Slicer.
 
 **Mehrere Dateien in einem Auftrag** (bis 20, je Upload zusammen bis 100 MB), etwa für mehrteilige Modelle:
 

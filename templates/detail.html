@@ -9,6 +9,13 @@
   {{ badge(e.status) }}
 </div>
 {{ flowbar(flow) }}
+{% if windows %}<section class="card rise" style="margin-top:var(--s4)">
+  <h3>{{ icon('clock') }} {{ _('Abholzeiten') }}</h3>
+  <ul class="windows">{% for w in windows %}<li><span class="mono">{{ window_label(w) }}</span>
+    {% if w.chosen %}<span class="chip">{{ _('gewählt') }}</span>
+    {% elif not g.admin and e.status == 'abholung' %}<form method="post" action="{{ url_for('choose_window', link_id=e.id) }}"><input type="hidden" name="window" value="{{ w.id }}"><button class="btn btn-primary">{{ _('Diesen Termin') }}</button></form>{% endif %}
+  </li>{% endfor %}</ul>
+</section>{% endif %}
 {% if e.tracking and e.status in ('unterwegs', 'zugestellt') %}<p class="queue-place rise">{{ icon('truck') }} {{ _('Sendungsverfolgung') }}: <span class="mono">{% if e.tracking.startswith(('http://', 'https://')) %}<a href="{{ e.tracking }}" rel="noopener noreferrer">{{ e.tracking }}</a>{% else %}{{ e.tracking }}{% endif %}</span></p>{% endif %}
 {% if place %}<p class="queue-place rise">{{ icon('clock') }} {{ _('Platz {n} in der Warteschlange', n=place) }}</p>{% endif %}
 
@@ -207,7 +214,7 @@
     {% if g.admin %}
     <form class="card status" method="post" action="{{ url_for('set_status', link_id=e.id) }}" style="margin-top:var(--s4)">
       {% set reject = url_for('set_status', link_id=e.id, status='abgelehnt') %}
-      {% set nxt = {'neu': ['geplant'], 'geplant': ['gedruckt'], 'gedruckt': ['unterwegs', 'zugestellt'], 'unterwegs': ['zugestellt']}.get(e.status, []) %}
+      {% set nxt = {'neu': ['geplant'], 'geplant': ['gedruckt'], 'gedruckt': ['unterwegs', 'zugestellt'], 'unterwegs': ['zugestellt'], 'abholung': ['abgeholt']}.get(e.status, []) %}
       <p class="label-t">{{ _('Nächster Schritt') }}</p>
       {% if nxt %}
       {% if 'unterwegs' in nxt or e.status == 'unterwegs' %}<label style="display:block;margin-bottom:var(--s3)">{{ icon('truck') }} {{ _('Sendungsnummer oder Verfolgungs-Link') }} <small>{{ _('(wird mit „Unterwegs“ per Mail verschickt)') }}</small>
@@ -233,11 +240,22 @@
       <details style="margin-top:var(--s4)">
         <summary class="hint" style="cursor:pointer">{{ _('Status frei ändern (Korrektur)') }}</summary>
         <div class="segmented" role="group" aria-label="{{ _('Status') }}" style="margin-top:var(--s3)">
-          {% for s in statuses %}<button name="status" value="{{ s }}" style="--sc:var(--{{ s }});--sb:var(--{{ s }}-bg)"
+          {% for s in statuses if s != 'abholung' %}<button name="status" value="{{ s }}" style="--sc:var(--{{ s }});--sb:var(--{{ s }}-bg)"
             aria-pressed="{{ 'true' if e.status == s else 'false' }}"><span class="dotc">{{ icon(STATUS_ICON[s]) }}</span>{{ status_label(s) }}</button>{% endfor %}
         </div>
       </details>
     </form>
+    {% if e.user_id and e.status in ('gedruckt', 'abholung') %}
+    <form class="card" method="post" action="{{ url_for('propose_windows', link_id=e.id) }}" style="margin-top:var(--s4)">
+      <h3>{{ icon('clock') }} {{ _('Zeiten vorschlagen') }}</h3>
+      {% for n in (1, 2, 3, 4) %}<div class="row" style="gap:var(--s3);margin-bottom:var(--s3)">
+        <label class="grow">{{ _('Datum') }} <input type="date" name="day"></label>
+        <label>{{ _('Von') }} <input type="time" name="start"></label>
+        <label>{{ _('Bis') }} <input type="time" name="end"></label>
+      </div>{% endfor %}
+      <button class="btn btn-primary">{{ icon('clock') }}{{ _('Zeiten vorschlagen') }}</button>
+    </form>
+    {% endif %}
     {% endif %}
     {{ talk() }}
   </div>

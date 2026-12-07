@@ -139,7 +139,7 @@ flowchart LR
 <details>
 <summary><b>📣 Status and contact</b></summary>
 
-- 📊 **Clear status:** submitted → planned → printed (for shipped requests continuing with on its way → delivered, with a tracking number), or rejected with a reason, shown as a progress bar of hexagons with a filament thread that gets thicker from step to step. Optional e-mail notifications that can be paused anytime. Friends see their position in the queue.
+- 📊 **Clear status:** submitted → planned → printed (then either pickup → picked up, after the workshop suggests two to four times and the friend picks one, or for shipped requests on its way → delivered, with a tracking number), or rejected with a reason, shown as a progress bar of hexagons with a filament thread that gets thicker from step to step. Optional e-mail notifications that can be paused anytime. Friends see their position in the queue.
 - 💬 **Questions on a request:** friend and workshop write to each other right on the request, and the other side gets an e-mail. Plus an internal note only you can see.
 - 🔄 **Filaments from Bambuddy (optional, experimental):** sync types, colours, prices per kg and stock from your [Bambuddy](https://wiki.bambuddy.cool) by button or on a schedule; used-up colours disappear and low stock is flagged (**Settings → Connections** and **Filaments**, an API key with “Read Status” is enough). If the currencies differ, the app converts with Frankfurter reference rates.
 - 🧵 **Spoolman (optional, experimental):** import materials, colours, stock and prices from [Spoolman](https://github.com/Donkie/Spoolman) with one button; friends no longer see used-up colours.

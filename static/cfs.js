@@ -29,8 +29,13 @@
   }
 
   /* Eine eigene Wahl bleibt. Das Einlesen legt die Zeilen neu an, die Farbzeile
-     steht oft erst am Dateiende, und ein stilles Zurücksetzen würde z. B. 1D wieder zu 1A. */
+     steht oft erst am Dateiende, und ein stilles Zurücksetzen würde z. B. 1D wieder zu 1A.
+     data-slots ist die zuletzt gesendete Zuordnung, damit sie nach dem Neuladen noch da ist. */
   var picked = {};
+  (map.getAttribute("data-slots") || "").split(",").forEach(function (part) {
+    var bits = part.split("=");
+    if (bits.length === 2 && bits[0] && bits[1]) picked["slot-" + bits[0]] = bits[1];
+  });
   document.getElementById("cfs-rows").addEventListener("change", function (ev) {
     var sel = ev.target;
     if (!sel || sel.tagName !== "SELECT" || !sel.name) return;

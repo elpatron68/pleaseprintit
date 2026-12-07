@@ -130,8 +130,9 @@ def db():
                      ("qty", "INTEGER NOT NULL DEFAULT 1"), ("successor", "INTEGER"), ("archived", "TEXT"),
                      ("note", "TEXT"), ("photo", "TEXT"), ("price", "REAL"), ("paid", "INTEGER NOT NULL DEFAULT 0"),
                      ("deal", "TEXT"), ("tracking", "TEXT"), ("print_file", "TEXT"), ("print_minutes", "INTEGER"),
-                     ("video", "TEXT")):
-        # note: interne Notiz; photo: Bild vom fertigen Druck; video: Zeitraffer-MP4; price: festgehaltener Preis in €, NULL = wird berechnet
+                     ("video", "TEXT"), ("print_slots", "TEXT")):
+        # note: interne Notiz; photo: Bild vom fertigen Druck; video: Zeitraffer-MP4; print_slots: zuletzt gesendete CFS-Fächer
+        # price: festgehaltener Preis in €, NULL = wird berechnet
         # paid: 1 = bezahlt (Haken der Werkstatt oder vom Guthaben abgebucht)
         # tracking: Sendungsnummer oder Verfolgungs-Link, wird mit der Mail „Unterwegs“ verschickt
         # print_file: Dateiname des zuletzt an den Drucker gesendeten G-codes
@@ -702,6 +703,21 @@ class in_lang:
         g.lang = self.old
 
 
+def saved_slot(e, tool):
+    """Zuletzt gesendetes Fach für dieses Werkzeug, sonst leer."""
+    raw = e["print_slots"] if e else ""
+    for part in (raw or "").split(","):
+        key, _, slot = part.partition("=")
+        if key == str(tool) and slot:
+            return slot
+    return ""
+
+
+def slot_text(chosen):
+    """{1: '1D', 2: 'ext'} → '1=1D,2=ext'."""
+    return ",".join(f"{tool}={chosen[tool]}" for tool in sorted(chosen))
+
+
 def status_label(s):
     return _(s.capitalize())
 
@@ -908,7 +924,7 @@ def helpers():
             "mail_look": {**MAIL_LOOK[design], "shop": shop_name or "PleasePrintit"}, **{"domain": domain, "kind": kind, "statuses": STATUSES, "fmt_dims": fmt_dims, "reasons": REASONS,
             "reason_text": reason_text, "reason_short": reason_short, "_": _, "status_label": status_label,
             "color_name": color_name, "num": num, "dec": dec, "money": money, "PRINTED": PRINTED, "cur": cur, "cur_code": cur_code, "currencies": CURRENCIES, "languages": i18n.LANGS,
-            "js_texts": lambda: i18n.js_texts(g.lang),
+            "js_texts": lambda: i18n.js_texts(g.lang), "saved_slot": saved_slot,
             "year": time.localtime().tm_year, "public": public, "max_qty": MAX_QTY}}
 
 
@@ -1966,7 +1982,8 @@ def start_print(link_id):
         abort(400, _("Die Datei liegt auf dem Drucker, der Start mit dem Fach ist fehlgeschlagen: {msg}.",
                      msg=err.detail or _("unbekannt")))
     with db() as con:
-        con.execute("UPDATE links SET print_file = ? WHERE id = ?", (name, link_id))
+        con.execute("UPDATE links SET print_file = ?, print_slots = ? WHERE id = ?",
+                    (name, slot_text(chosen), link_id))
     return redirect(url_for("entry", link_id=link_id, druck="gestartet"))
 
 

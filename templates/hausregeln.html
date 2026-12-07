@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, rules_body with context %}
+{% block title %}{{ _('Hausregeln') }} · {% endblock %}
+{% block body %}
+<div style="max-width:42rem;margin:0 auto">
+<a class="back" href="{{ url_for('index') }}">{{ icon('back') }}{{ _('Zurück') }}</a>
+<div class="pagehead"><div><h1>{{ _('Hausregeln') }}</h1></div></div>
+{% if rules_fallback %}<p class="hint">{{ _('Dieser Text wird von der Werkstatt gepflegt und steht nur in ihrer Sprache zur Verfügung.') }}</p>{% endif %}
+<article class="card rules-text">
+{%- if rules %}{{ rules_body(rules) }}
+{%- else %}<span class="muted">{{ _('Noch nicht eingetragen.') }}{% if g.admin %} <a href="{{ url_for('settings', tab='werkstatt') }}">{{ _('Einstellungen') }}</a>{% endif %}</span>
+{%- endif %}
+</article>
+</div>
+{% endblock %}

@@ -7,6 +7,7 @@ All notable changes to PleasePrintit. Versions follow [Semantic Versioning](http
 ## [Unreleased]
 
 ### Added
+- **House rules:** Under Settings → Workshop you keep the house rules in German, English and French. New friends read them on the invite page and tick them off; afterwards they are in the menu.
 - **Creality K2 via Moonraker:** Under Settings → Printer you enter the printer address (port 4408 on the K2). The queue shows whether it is reachable and what is printing. On an accepted request you send the G-code sliced in Creality Print to the printer and start it. The request status stays “planned”.
 - **CFS slot when starting:** When you send a file you choose the slot (1A–1D) or the spool holder. A G-code with several colours gets one slot per colour. The mapping applies to that print only.
 - **Edit and delete your own requests:** While a request is still new, the friend can change the title, quantity, filament and colour on the request page, or delete the request. Once it is planned, it stays. A request that is already paid cannot be deleted. The workshop gets a notice.

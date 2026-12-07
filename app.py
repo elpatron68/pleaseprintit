@@ -275,6 +275,75 @@ def put_setting(con, key, value):
                 "ON CONFLICT(key) DO UPDATE SET value = excluded.value", (key, value))
 
 
+RULE_KEYS = tuple(f"rules_{code}" for code in i18n.LANGS)
+RULES_MAX = 10_000
+
+
+def rules_blocks(text):
+    """Hausregeln in Blöcke: ('h', Zeile), ('p', Zeile) oder ('ul', [Punkte]). Kein HTML."""
+    blocks, items = [], []
+
+    def flush():
+        if items:
+            blocks.append(("ul", items.copy()))
+            items.clear()
+
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line:
+            flush()
+            continue
+        if line.startswith("# "):
+            flush()
+            blocks.append(("h", line[2:].strip()))
+        elif line.startswith("- "):
+            items.append(line[2:].strip())
+        else:
+            flush()
+            blocks.append(("p", line))
+    flush()
+    return blocks
+
+
+def rules_rows(con):
+    """Gespeicherte Hausregeln oder None, wenn die Werkstatt noch nie gespeichert hat."""
+    marks = ",".join("?" * len(RULE_KEYS))
+    rows = {r["key"]: r["value"] or "" for r in con.execute(
+        f"SELECT key, value FROM settings WHERE key IN ({marks})", RULE_KEYS)}
+    return rows if rows else None
+
+
+def rules_fields(con):
+    """(texte je Sprache, schon gespeichert) für das Formular. Leer bleibt leer, die Vorlage nur vor dem ersten Speichern."""
+    rows = rules_rows(con)
+    if rows is None:
+        return {code: i18n.RULES_TEMPLATES[code] for code in i18n.LANGS}, False
+    return {code: rows.get(f"rules_{code}") or "" for code in i18n.LANGS}, True
+
+
+def rules_view():
+    """(Blöcke, fremde Sprache) für die aktuelle Sprache. Blöcke leer = keine Hausregeln.
+    {name} wird zum Werkstattnamen. Einmal je Anfrage."""
+    cached = g.get("rules_view")
+    if cached is not None:
+        return cached
+    lang = g.get("lang") or i18n.DEFAULT
+    with db() as con:
+        rows = rules_rows(con)
+        shop = text_setting(con, "shop_name") or "PleasePrintit"
+    if rows is None:
+        text, fallback = i18n.RULES_TEMPLATES.get(lang) or i18n.RULES_TEMPLATES[i18n.DEFAULT], False
+    else:
+        text, fallback = "", False
+        for code in (lang, *(c for c in i18n.LANGS if c != lang)):
+            if rows.get(f"rules_{code}"):
+                text, fallback = rows[f"rules_{code}"], code != lang
+                break
+    blocks = rules_blocks(text.replace("{name}", shop)) if text else []
+    g.rules_view = (blocks, fallback)
+    return g.rules_view
+
+
 # Zugangsdaten für Link-Vorschauen: verschlüsselt (Fernet) in der Datenbank, Schlüssel abgeleitet aus SECRET_KEY.
 # Eine Sicherung der Datenbank allein verrät sie nicht. Die .env hat Vorrang. Ändert sich SECRET_KEY, sind sie nicht mehr lesbar.
 PREVIEW_KEYS = ("THINGIVERSE_TOKEN", "CULTS3D_USER", "CULTS3D_KEY")
@@ -643,11 +712,11 @@ MAX_VOLUME = 1_000_000   # cm³ = 1 m³; mehr kann kein Hobbydrucker
 # --- Anmeldung und Rechte -------------------------------------------------
 
 PUBLIC = {"index", "login", "static", "invite", "legal", "robots", "forgot", "reset", "set_lang", "slicer_file"}
-PAGES = {"entry", "new", "profile", "users", "settings", "stats_page"}   # ohne Anmeldung → Login, danach zurück
+PAGES = {"entry", "new", "profile", "users", "settings", "stats_page", "rules_page"}   # ohne Anmeldung → Login, danach zurück
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 ADMIN_ONLY = {"save_previews", "save_currency", "save_cost_estimate", "save_print_time", "save_look", "set_status", "attach_model", "price_parts", "delete_part", "users", "create_invite", "toggle_user", "settings", "save_bed",
               "add_filament", "delete_filament", "add_color", "delete_color", "save_filament_price",
-              "save_legal", "create_reset", "archive", "stats_page", "save_tip", "save_slicers", "save_notify", "save_ntfy", "test_ntfy",
+              "save_legal", "save_rules", "create_reset", "archive", "stats_page", "save_tip", "save_slicers", "save_notify", "save_ntfy", "test_ntfy",
               "save_printer", "test_printer", "start_print",
               "save_bambuddy", "save_bambuddy_sync", "import_bambuddy", "save_spoolman", "save_spoolman_sync", "import_spoolman", "download_backup", "restore_backup", "save_note", "save_photo", "set_price", "set_paid", "toggle_prepay", "add_credit", "save_pay"}
 # Ablehnungsgründe: kurz für die Werkstatt (wird gespeichert) → ausformuliert für den Freund (Seite + Mail)
@@ -925,7 +994,8 @@ def helpers():
             "reason_text": reason_text, "reason_short": reason_short, "_": _, "status_label": status_label,
             "color_name": color_name, "num": num, "dec": dec, "money": money, "PRINTED": PRINTED, "cur": cur, "cur_code": cur_code, "currencies": CURRENCIES, "languages": i18n.LANGS,
             "js_texts": lambda: i18n.js_texts(g.lang), "saved_slot": saved_slot,
-            "year": time.localtime().tm_year, "public": public, "max_qty": MAX_QTY}}
+            "year": time.localtime().tm_year, "public": public, "max_qty": MAX_QTY,
+            "has_rules": bool(rules_view()[0])}}
 
 
 # ponytail: Fehlversuche im Arbeitsspeicher (ein Prozess); nach Neustart leer. Reicht für einen Freundeskreis.
@@ -1003,19 +1073,23 @@ def invite(token):
         if not inv:
             fail(ip)
             return render_template("login.html", error=_("Diese Einladung ist ungültig oder abgelaufen.")), 404
+        blocks, fallback = rules_view()
+        ctx = {"rules": blocks, "rules_fallback": fallback}
         if request.method == "GET":
-            return render_template("invite.html")
+            return render_template("invite.html", **ctx)
         name = request.form.get("name", "").strip()
         pw = request.form.get("password", "")
         if not NAME_RE.match(name) or name.lower() == "admin":
-            return render_template("invite.html", error=_("Name: 3–30 Zeichen, nur Buchstaben, Ziffern, . _ -")), 400
+            return render_template("invite.html", error=_("Name: 3–30 Zeichen, nur Buchstaben, Ziffern, . _ -"), **ctx), 400
         if len(pw) < 8:
-            return render_template("invite.html", error=_("Passwort: mindestens 8 Zeichen.")), 400
+            return render_template("invite.html", error=_("Passwort: mindestens 8 Zeichen."), **ctx), 400
+        if blocks and request.form.get("rules_ok") != "1":
+            return render_template("invite.html", error=_("Bitte die Hausregeln lesen und bestätigen."), **ctx), 400
         try:
             cur = con.execute("INSERT INTO users (name, pw, created, lang) VALUES (?, ?, ?, ?)",
                               (name, generate_password_hash(pw), now(con), g.lang))
         except sqlite3.IntegrityError:
-            return render_template("invite.html", error=_("Dieser Name ist schon vergeben.")), 400
+            return render_template("invite.html", error=_("Dieser Name ist schon vergeben."), **ctx), 400
         con.execute("UPDATE invites SET used_by = ? WHERE token = ?", (cur.lastrowid, token))
     sign_in(cur.lastrowid)
     return redirect(url_for("index"))
@@ -2479,6 +2553,7 @@ def settings_page(tab, **extra):
     with db() as con:
         options = filament_options(con)
         have = {f["name"].lower() for f, _c in options}
+        rule_text, rules_saved = rules_fields(con)
         return render_template("settings.html", tab=tab, bed=bed(con), options=options, random=RANDOM,
                                types=[t for t in FILAMENT_TYPES if t.lower() not in have],
                                fill=setting(con, "fill", FILL), imp=impressum_data(con), imp_fields=IMPRESSUM,
@@ -2508,7 +2583,8 @@ def settings_page(tab, **extra):
                                sm_minutes=int(setting(con, "spoolman_sync_minutes")),
                                sm_synced=bool(text_setting(con, "spoolman_synced")),
                                sm_sync_state=text_setting(con, "spoolman_sync_state"),
-                               template=i18n.PRIVACY_TEMPLATES.get(g.lang, DATENSCHUTZ_TEMPLATE), **extra)
+                               template=i18n.PRIVACY_TEMPLATES.get(g.lang, DATENSCHUTZ_TEMPLATE),
+                               rules=rule_text, rules_saved=rules_saved, **extra)
 
 
 # --- Systemsicherung herunterladen und wiederherstellen ----------------------
@@ -2634,6 +2710,20 @@ def legal(page):
 @app.get("/robots.txt")
 def robots():
     return "User-agent: *\nDisallow: /\n", 200, {"Content-Type": "text/plain; charset=utf-8"}
+
+
+@app.get("/hausregeln")
+def rules_page():
+    blocks, fallback = rules_view()
+    return render_template("hausregeln.html", rules=blocks, rules_fallback=fallback)
+
+
+@app.post("/settings/rules")
+def save_rules():
+    with db() as con:
+        for code in i18n.LANGS:
+            put_setting(con, f"rules_{code}", request.form.get(f"rules_{code}", "").strip()[:RULES_MAX])
+    return redirect(url_for("settings", tab="werkstatt"))
 
 
 @app.post("/settings/legal")

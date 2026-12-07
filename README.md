@@ -119,9 +119,10 @@ flowchart LR
 <details open>
 <summary><b>📥 Wünsche einreichen</b></summary>
 
-- 🔗 **Aufträge per Link oder Datei:** Link zu Printables, MakerWorld oder Thingiverse oder eigene STL-, 3MF- oder STEP-Dateien, auch mehrere pro Auftrag (mit Auswahl, welche in den Preis zählen). Titel und Vorschaubild werden automatisch geholt: bei Printables ohne Zusatz, bei Thingiverse und Cults3D mit eigenem kostenlosem Zugang (siehe [Anleitung](#optional-vorschau-für-thingiverse-und-cults3d)). **MakerWorld sperrt den automatischen Abruf derzeit**: Dort gibst du Titel und Bild selbst an (aufklappbar im Formular). Der Abruf wird nachgereicht, sobald er möglich ist.
+- 🔗 **Aufträge per Link oder Datei:** Link zu Printables, MakerWorld oder Thingiverse oder eigene STL-, 3MF- oder STEP-Dateien, auch mehrere pro Auftrag (mit Auswahl, welche in den Preis zählen). Titel und Vorschaubild werden automatisch geholt: bei Printables ohne Zusatz, bei Thingiverse und Cults3D mit eigenem kostenlosem Zugang (siehe [Anleitung](#optional-vorschau-für-thingiverse-und-cults3d)). **MakerWorld sperrt den automatischen Abruf**: Dort gibst du Titel und Bild selbst an (aufklappbar im Formular). Als abschaltbaren Versuch kann die Werkstatt den Abruf über die Modell-Schnittstelle einschalten (Einstellungen → Verbindungen → Link-Vorschau); die Nutzungsbedingungen von MakerWorld erlauben das nicht, die Entscheidung liegt bei dir.
 - 🧊 **3D-Vorschau im Browser:** Modell drehen, Maße ansehen, Prüfung, ob es aufs Druckbett passt. Auch STEP-Dateien aus CAD-Programmen werden direkt im Browser gelesen und vermessen.
 - 🎨 **Filamente und Farben:** Du pflegst, was du da hast. Freunde wählen daraus oder sagen „Random“. Mit Preis pro kg gibt es eine Materialkosten-Schätzung.
+- ✏️ **Eigene Aufträge ändern und löschen:** Solange ein Auftrag „neu“ ist, ändert der Freund Titel, Stückzahl und Filament oder löscht ihn. Die Werkstatt bekommt eine Meldung.
 
 </details>
 
@@ -130,6 +131,7 @@ flowchart LR
 
 - 📱 **Als App auf den Startbildschirm:** Auf Handy und Tablet zeigt die App nach der Anmeldung, wie das geht.
 - 🖨️ **In Slicer öffnen:** Ein Klick im Auftrag öffnet die 3D-Datei direkt in OrcaSlicer, Bambu Studio oder Creality Print an deinem PC, bei mehreren Dateien fragt der Knopf, welche. Welche Knöpfe erscheinen, wählst du in den Einstellungen.
+- 🖨️ **Creality K2 über Moonraker (optional):** Druckerstatus in der Warteschlange, geslictes G-code direkt aus dem Auftrag an den Drucker schicken und mit gewähltem CFS-Fach starten. Mit einer go2rtc-Kamera gibt es Livebild, Standbild und Zeitraffer im Auftrag (**Einstellungen → Drucker**).
 - 📦 **Archiv mit Suche:** Gedruckte und abgelehnte Aufträge wandern nach einer einstellbaren Frist oder per Knopf (auch mehrere auf einmal) ins Archiv. Dort findest du sie über die Suche nach Titel, Datei oder Freund und über einen Zeitraum wieder.
 - 📈 **Statistik:** Für dich Aufträge, Gramm und Materialkosten pro Monat, beliebte Filamente und Farben, Wartezeit und Ablehnungsgründe. Jeder Freund sieht seine eigenen Zahlen im Profil.
 - 🎨 **Eigenes Aussehen:** Unter Einstellungen → Werkstatt gibst du deiner Werkstatt einen **eigenen Namen** und wählst eines von **neun Designs** mit eigenem Layout, hell und dunkel: Werkstatt, Wald, Blueprint, Glas, Aurora, Panel, Terminal, Zeitung und Pop. Name, Akzentfarbe, Schrift und Logo-Farbe kommen auch in die **Status-Mails** (mit Klartext-Fassung), damit sie erkennbar von deiner Werkstatt kommen.
@@ -143,7 +145,7 @@ flowchart LR
 - 📦 **Versand mit Sendungsnummer:** Nach „Gedruckt“ folgen **Unterwegs** und **Zugestellt**. Beim Setzen auf „Unterwegs“ trägst du eine Sendungsnummer oder einen Verfolgungs-Link ein, der Freund bekommt ihn in der Mail und sieht ihn im Auftrag und kann die Lieferung selbst verfolgen. Wer abholt, sieht die Schritte nicht.
 - 💬 **Rückfragen am Auftrag:** Freund und Werkstatt schreiben sich direkt am Auftrag, die andere Seite bekommt eine Mail. Dazu eine interne Notiz, die nur du siehst.
 - 🔄 **Filamente aus Bambuddy (optional, experimentell):** Sorten, Farben, Kilopreise und Bestand per Knopf oder im Intervall aus deinem [Bambuddy](https://wiki.bambuddy.cool) abgleichen; leere Farben verschwinden, niedriger Bestand wird markiert (**Einstellungen → Verbindungen** und **Filamente**, API-Schlüssel mit „Read Status“ genügt). Bei anderer Währung rechnet die App mit Referenzkursen von Frankfurter um.
-- 🧵 **Spoolman (optional, experimentell):** Sorten, Farben, Bestand und Preise per Knopf aus [Spoolman](https://github.com/Donkie/Spoolman) übernehmen; aufgebrauchte Farben sehen Freunde nicht mehr.
+- 🧵 **Spoolman (optional, experimentell):** Sorten (auch eigene wie „PLA Basic“), Farben, Bestand und Preise per Knopf oder im Intervall aus [Spoolman](https://github.com/Donkie/Spoolman) übernehmen; aufgebrauchte oder entfernte Farben sehen Freunde nicht mehr, Umbenennungen werden nachgezogen.
 - 📬 **Mail oder Push bei neuem Wunsch:** Du bekommst Bescheid, sobald jemand etwas einreicht oder eine Rückfrage schreibt, per Mail und/oder als Push-Nachricht aufs Handy über [ntfy](https://ntfy.sh) (auch mit eigenem Server, siehe [Anleitung](#optional-push-nachrichten-über-ntfy)).
 - 📸 **Foto vom fertigen Druck:** Der Freund sieht es im Auftrag und bekommt es mit der Mail „Gedruckt“. Mit **„Nochmal drucken“** bestellt er dasselbe mit einem Klick erneut.
 

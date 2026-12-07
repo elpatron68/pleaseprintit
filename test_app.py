@@ -186,6 +186,7 @@ r = ben.post("/orders", data={"url": "http://127.0.0.1/zufall", "choice": f"r:{f
 zufall_id = int(r.headers["Location"].rsplit("/", 1)[1])
 assert con.execute("SELECT filament, color, color_hex FROM links WHERE id = ?", (rot_id,)).fetchone() == ("PLA", "Rot", "#ff0000")
 assert con.execute("SELECT color, color_hex FROM links WHERE id = ?", (zufall_id,)).fetchone() == ("Random", None)
+
 # Entweder Link oder Datei
 assert ben.post("/orders", data={"choice": f"r:{fid}"}).status_code == 400
 assert ben.post("/orders", data={"url": "http://127.0.0.1/y", "choice": f"r:{fid}",
@@ -322,6 +323,30 @@ ben.post("/orders", data={**order, "image": (io.BytesIO(b"\x89PNG\r\n\x1a\n" + b
 assert con.execute("SELECT image FROM links ORDER BY id DESC LIMIT 1").fetchone()[0].endswith(".png"), "eigenes Bild gespeichert"
 ben.post("/orders", data={**order, "image": (io.BytesIO(b"kein bild"), "x.png")})
 assert con.execute("SELECT image FROM links ORDER BY id DESC LIMIT 1").fetchone()[0] is None, "kaputtes Bild ignoriert"
+# MakerWorld-Versuch (PR #28): aus = kein Abruf; an = Bild nachholen, Titel bleibt, jeder Auftrag nur einmal
+from PIL import Image as _Im
+_buf = io.BytesIO(); _Im.new("RGB", (4, 4), "red").save(_buf, "PNG")
+_mw_calls = []
+def _mw_preview(url, creds=None):
+    _mw_calls.append((url, creds))
+    return {"error": None, "title": "Car Clip", "site": "MakerWorld", "image": (_buf.getvalue(), "png")}
+_held, A.preview = A.preview, _mw_preview
+with A.db() as _dbc:
+    _dbc.execute("INSERT INTO links (title, url) VALUES ('Parkticket', 'https://makerworld.com/models/2562044?x=1')")
+    _lid = _dbc.execute("SELECT last_insert_rowid()").fetchone()[0]
+    assert A.makerworld_missing(_dbc) == [], "ausgeschaltet: nichts nachholen"
+    A.put_setting(_dbc, "makerworld_api", "1")
+    _rows = A.makerworld_missing(_dbc)
+assert [r[0] for r in _rows] == [_lid], _rows
+A.fill_makerworld_images(_rows)
+with A.db() as _dbc:
+    _row = _dbc.execute("SELECT title, site, image FROM links WHERE id = ?", (_lid,)).fetchone()
+    assert A.makerworld_missing(_dbc) == [], "schon versucht"
+    A.put_setting(_dbc, "makerworld_api", "")
+assert _mw_calls == [("https://makerworld.com/models/2562044?x=1", {"makerworld": True})], _mw_calls
+assert _row["title"] == "Parkticket" and _row["site"] == "MakerWorld" and _row["image"].endswith(".webp"), tuple(_row)
+A.preview = _held
+assert ben.post("/settings/previews", data={"makerworld_api": "1"}).status_code == 403
 # Zugänge für Link-Vorschauen: nur Werkstatt, verschlüsselt gespeichert, nie wieder angezeigt, .env hat Vorrang
 assert ben.post("/settings/previews", data={"THINGIVERSE_TOKEN": "x"}).status_code == 403
 admin.post("/settings/previews", data={"THINGIVERSE_TOKEN": " tok-123 ", "CULTS3D_USER": "nick", "CULTS3D_KEY": "key-456"})
@@ -331,7 +356,7 @@ assert A.secret_state(con, "THINGIVERSE_TOKEN") == ("tok-123", "db")
 page = admin.get("/settings?tab=verbindungen").data.decode()
 assert "tok-123" not in page and "key-456" not in page and "✓ gesetzt" in page, "wird nie wieder angezeigt"
 ben.post("/orders", data=order)
-assert seen_creds[-1] == {"THINGIVERSE_TOKEN": "tok-123", "CULTS3D_USER": "nick", "CULTS3D_KEY": "key-456"}, "Zugänge gehen an die Vorschau"
+assert seen_creds[-1] == {"THINGIVERSE_TOKEN": "tok-123", "CULTS3D_USER": "nick", "CULTS3D_KEY": "key-456", "makerworld": False}, "Zugänge gehen an die Vorschau"
 admin.post("/settings/previews", data={"THINGIVERSE_TOKEN": "", "CULTS3D_KEY": "neu-789"})
 assert A.secret_state(con, "THINGIVERSE_TOKEN")[0] == "tok-123", "leeres Feld lässt den Wert unverändert"
 assert A.secret_state(con, "CULTS3D_KEY")[0] == "neu-789"
@@ -341,7 +366,7 @@ del os.environ["CULTS3D_USER"]
 con.execute("UPDATE settings SET value = 'kaputt' WHERE key = 'secret:CULTS3D_KEY'"); con.commit()
 assert A.secret_state(con, "CULTS3D_KEY") == ("", "broken"), "unlesbar (SECRET_KEY geändert) → leer statt Absturz"
 admin.post("/settings/previews", data={"clear_THINGIVERSE_TOKEN": "1", "clear_CULTS3D_KEY": "1", "clear_CULTS3D_USER": "1"})
-assert A.preview_creds(con) == {"THINGIVERSE_TOKEN": "", "CULTS3D_USER": "", "CULTS3D_KEY": ""}, "Entfernen löscht"
+assert A.preview_creds(con) == {"THINGIVERSE_TOKEN": "", "CULTS3D_USER": "", "CULTS3D_KEY": "", "makerworld": False}, "Entfernen löscht"
 sent.pop(), sent.pop()   # die zwei Test-Werkstatt-Mails zählen nicht für die folgenden Zähler
 # Rückfragen: Freund → Mail an die Werkstatt, Werkstatt → Mail an den Freund; fremde Aufträge tabu
 k_id = con.execute("SELECT MAX(id) FROM links WHERE user_id = (SELECT id FROM users WHERE name = 'ben')").fetchone()[0]
@@ -413,6 +438,7 @@ assert ben.get(f"/models/{q2}/file").data == CUBE and new["filament"] == old["fi
 ben.post("/me", data={"email": ""})
 admin.post("/settings/notify", data={"notify_email": ""})
 # --- Push-Nachricht an die Werkstatt über ntfy ------------------------------
+import base64  # noqa: E402
 import json  # noqa: E402
 assert A.ntfy.split("https://ntfy.example.org/druck") == ("https://ntfy.example.org/", "druck")
 assert A.ntfy.split("http://192.168.1.5:8081/ntfy/werk_statt/") == ("http://192.168.1.5:8081/ntfy/", "werk_statt"), "Heimnetz und Unterpfad"
@@ -421,7 +447,9 @@ for bad in ("ftp://x.org/a", "https://x.org/", "https://x.org/a b", "https://u:p
 req = A.ntfy.request("https://ntfy.example.org/druck", "tk_abc", {"title": "Größer 🖨"})
 assert req.full_url == "https://ntfy.example.org/" and req.get_header("Authorization") == "Bearer tk_abc"
 assert json.loads(req.data) == {"topic": "druck", "title": "Größer 🖨"}, "JSON an die Server-Adresse, Umlaute kein Problem"
-assert A.ntfy.request("https://n.org/a", "ich:geheim", {}).get_header("Authorization") == "Basic aWNoOmdlaGVpbQ=="
+# Base64 nicht fest ins Repo, sonst derselbe Scanner-Treffer wie beim Cults3D-Test.
+ntfy_pw = "ich:geheim"
+assert A.ntfy.request("https://n.org/a", ntfy_pw, {}).get_header("Authorization") == "Basic " + base64.b64encode(ntfy_pw.encode()).decode()
 assert A.ntfy.request("https://n.org/a", "", {}).get_header("Authorization") is None
 assert A.ntfy.send_now("kaputt", "", {}) == "invalid url"
 assert A.ntfy._NoRedirect().redirect_request() is None, "keine Weiterleitung (Token bleibt beim eingetragenen Server)"
@@ -1305,7 +1333,8 @@ assert "Nach dem ersten Import" in admin.get("/settings?tab=filamente").data.dec
 assert admin.post("/settings/spoolman/sync-settings", data={"minutes": "5"}).status_code == 302
 assert A.sync_spoolman(scheduled=True) is None and not calls, "Zeitplan erst nach dem ersten Import von Hand"
 page = admin.post("/settings/spoolman/import").data.decode()
-assert "2 neue Farben, 1 Preise" in page and "Holz Holzig" in page, page[page.find("Aus Spoolman"):][:300]
+assert "3 neue Farben, 1 Preise" in page and "Holz Holzig" not in page, page[page.find("Aus Spoolman"):][:300]
+assert sql("SELECT density FROM filaments WHERE name = 'Holz'") == [(1.24,)], "eigene Sorte aus Spoolman (Issue #29)"
 # Zeitplan: nach dem ersten Import, nur wenn fällig, 0 = aus, Fehler werden gemerkt, neue Adresse beginnt von vorn
 assert 'id="spoolman-sync"' in page and 'name="minutes"' in page and "Nach dem ersten Import" not in page and len(calls) == 1
 assert A.sync_spoolman(scheduled=True) is None and len(calls) == 1, "noch nicht fällig"
@@ -1357,6 +1386,70 @@ assert "Spool-Grau" in ben.get("/new").data.decode(), "wieder da"
 sqlite3.connect(A.DB, isolation_level=None).execute("UPDATE colors SET empty = 1 WHERE id = ?", (grey,))
 assert admin.post("/settings/spoolman", data={"spoolman_url": ""}).status_code == 302
 assert not sql("SELECT 1 FROM colors WHERE empty")
+
+# Issue #29: eigene Sorten aus Spoolman, Mehrfarben, Zuordnung über die Spoolman-ID, Entferntes ausblenden, Preisstrategie
+assert admin.post("/settings/spoolman", data={"spoolman_url": "http://spool.lan:7912/"}).status_code == 302
+
+
+def sm(fid, material, name, left=500, price=None, hexes=None, density=1.24, archived=False):
+    f = {"id": fid, "material": material, "name": name, "density": density, "weight": 1000}
+    f.update({"multi_color_hexes": hexes} if hexes else {"color_hex": "0A2989FF"})
+    return {"remaining_weight": left, "initial_weight": 1000, "price": price, "archived": archived, "filament": f}
+
+
+manual_fid = sql("SELECT id FROM filaments ORDER BY id LIMIT 1")[0][0]
+sqlite3.connect(A.DB, isolation_level=None).execute(
+    "INSERT INTO colors (filament_id, name, hex) VALUES (?, 'Handarbeit', '#123456')", (manual_fid,))
+shelf = [sm(101, "PLA Basic", "Blue", price=20), sm(101, "PLA Basic", "Blue", price=30),
+         sm(102, "PETG Matte", "Violet", density=1.27, price=25),
+         sm(103, "PLA Silk", "Gilded Rose", hexes="FF9425FF,C16784FF"), sm(104, "PLA Basic", "Leer", left=0)]
+A.fetch_spoolman = lambda url: (shelf, "EUR")
+admin.post("/settings/spoolman/sync-settings", data={"minutes": "5", "price": "avg"})
+page = admin.post("/settings/spoolman/import").data.decode()
+got = {(r[0], r[1]): r[2:] for r in sql("SELECT f.name, c.name, c.hex, c.spoolman_id, c.empty, f.density, f.price_kg "
+                                         "FROM colors c JOIN filaments f ON f.id = c.filament_id")}
+assert got[("PLA Basic", "Blue")][:3] == ("#0a2989", 101, 0), got
+assert got[("PETG Matte", "Violet")][3] == 1.27, "Dichte aus Spoolman"
+assert got[("PLA Silk", "Gilded Rose")][0] == "#ff9425", "Mehrfarben: erste Farbe"
+assert ("PLA Basic", "Leer") not in got, "leere Spule legt keine Farbe an"
+assert got[("PLA Basic", "Blue")][4] == 25, "Durchschnitt 20 und 30"
+assert "PLA Basic" in ben.get("/new").data.decode(), "Freunde sehen die eigene Sorte"
+# Umbenannt in Spoolman: dieselbe Farbe, kein Doppel; ein alter Auftrag behält seinen Text
+blue = sql("SELECT id FROM colors WHERE spoolman_id = 101")[0][0]
+r = ben.post("/orders", data={"url": "http://127.0.0.1/sm", "choice": f"c:{blue}"})
+order29 = int(r.headers["Location"].rsplit("/", 1)[1])
+shelf[0] = sm(101, "PLA Basic", "Ocean Blue", price=20)
+shelf[1] = sm(101, "PLA Basic", "Ocean Blue", price=30)
+admin.post("/settings/spoolman/import")
+assert sql("SELECT id, name FROM colors WHERE spoolman_id = 101") == [(blue, "Ocean Blue")]
+assert not sql("SELECT 1 FROM colors WHERE name = 'Blue'")
+assert sql("SELECT color FROM links WHERE id = ?", order29) == [("Blue",)]
+# Aus Spoolman ganz entfernt → ausgeblendet; kommt sie wieder, ist sie wieder da; Handarbeit bleibt immer sichtbar
+del shelf[2]
+admin.post("/settings/spoolman/import")
+assert sql("SELECT empty FROM colors WHERE spoolman_id = 102") == [(1,)]
+assert sql("SELECT empty FROM colors WHERE name = 'Handarbeit'") == [(0,)]
+assert "Violet" not in ben.get("/new").data.decode()
+shelf.append(sm(102, "PETG Matte", "Violet", density=1.27))
+admin.post("/settings/spoolman/import")
+assert sql("SELECT empty FROM colors WHERE spoolman_id = 102") == [(0,)]
+# Preis: sinkt nur mit Haken; „nicht übernehmen“ lässt ihn stehen; unbekannte Strategie → 400
+basic = sql("SELECT id FROM filaments WHERE name = 'PLA Basic'")[0][0]
+admin.post("/settings/spoolman/sync-settings", data={"minutes": "5", "price": "min"})
+admin.post("/settings/spoolman/import")
+assert sql("SELECT price_kg FROM filaments WHERE id = ?", basic)[0][0] == 25, "billiger ohne Haken: bleibt"
+admin.post("/settings/spoolman/sync-settings", data={"minutes": "5", "price": "min", "price_down": "1"})
+admin.post("/settings/spoolman/import")
+assert sql("SELECT price_kg FROM filaments WHERE id = ?", basic)[0][0] == 20, "mit Haken: sinkt"
+shelf[0] = sm(101, "PLA Basic", "Ocean Blue", price=90)
+admin.post("/settings/spoolman/sync-settings", data={"minutes": "5", "price": "off", "price_down": "1"})
+admin.post("/settings/spoolman/import")
+assert sql("SELECT price_kg FROM filaments WHERE id = ?", basic)[0][0] == 20, "aus: unverändert"
+assert admin.post("/settings/spoolman/sync-settings", data={"minutes": "5", "price": "teuer"}).status_code == 400
+page = admin.get("/settings?tab=filamente").data.decode()
+assert 'value="off" selected' in page and 'name="price_down" value="1" checked' in page
+admin.post("/settings/spoolman/sync-settings", data={"minutes": "5"})
+assert admin.post("/settings/spoolman", data={"spoolman_url": ""}).status_code == 302
 
 # Mehrere Dateien beim Einreichen: jede wird geprüft; eine kaputte verwirft alle; Slicer fragt nach der Datei
 many = lambda *names: [(io.BytesIO(CUBE), n) for n in names]  # noqa: E731
@@ -1472,6 +1565,236 @@ def backed_up_during_fetch(*_):
 A.fetch_spools = backed_up_during_fetch
 assert admin.post("/settings/bambuddy/import").status_code == 409
 assert not sql("SELECT id FROM colors WHERE name = 'Vor Wiederherstellung'")
+
+# Moonraker: Adresse nur für die Werkstatt, Start nur bei Status geplant, Freunde sehen das Formular nicht
+assert anna.post("/settings/printer", data={"printer_url": "http://192.168.1.50:4408"}).status_code == 403
+assert anna.post("/settings/printer/test").status_code == 403
+assert admin.post("/settings/printer", data={"printer_url": "http://user:pw@192.168.1.50"}).status_code == 400
+assert admin.post("/settings/printer", data={"printer_url": " http://192.168.1.50:4408/ ", "printer_key": "geheim"}).status_code == 302
+page = admin.get("/settings?tab=drucker").data.decode()
+assert "192.168.1.50:4408" in page and "gesetzt" in page and "Verbindung prüfen" in page
+k2_id = anna_id
+admin.post(f"/entry/{k2_id}/status", data={"status": "neu"})
+
+
+def gcode_upload(name="teil.gcode", data=b"G1 X0\n"):
+    return {"gcode": (io.BytesIO(data), name)}
+
+
+assert anna.post(f"/entry/{k2_id}/print", data=gcode_upload(), content_type="multipart/form-data").status_code == 403
+assert admin.post(f"/entry/{k2_id}/print", data=gcode_upload(), content_type="multipart/form-data").status_code == 400
+assert "An den Drucker senden" not in admin.get(f"/entry/{k2_id}").data.decode()
+admin.post(f"/entry/{k2_id}/status", data={"status": "geplant"})
+assert admin.post(f"/entry/{k2_id}/print", data=gcode_upload("teil.stl", b"solid"),
+                  content_type="multipart/form-data").status_code == 400
+SLOTS = [{"slot": "1A", "type": "PLA", "name": "Gelb", "color": "#FFCC00", "color_raw": "#0ffcc00",
+          "box": 1, "material": 0, "percent": 40},
+         {"slot": "1D", "type": "PLA", "name": "Orange", "color": "#FF8800", "color_raw": "#0ff8800",
+          "box": 1, "material": 3, "percent": 80}]
+CFS = {"ok": True, "slots": SLOTS}
+
+
+def gcode_form(name="teil.gcode", data=b"G1 X0\n", **fields):
+    return {"gcode": (io.BytesIO(data), name), **fields}
+
+
+with patch.object(A.moonraker, "upload", side_effect=A.moonraker.PrinterError("busy", "alt.gcode")), \
+        patch.object(A.creality, "slots", return_value=SLOTS):
+    refused = admin.post(f"/entry/{k2_id}/print", data=gcode_form(**{"slot-1": "1D"}),
+                         content_type="multipart/form-data")
+    assert refused.status_code == 400 and "alt.gcode" in refused.data.decode()
+with patch.object(A.creality, "slots", return_value=SLOTS):
+    missing = admin.post(f"/entry/{k2_id}/print", data=gcode_form(), content_type="multipart/form-data")
+    assert missing.status_code == 400 and "CFS-Fach" in missing.data.decode()
+    unknown = admin.post(f"/entry/{k2_id}/print", data=gcode_form(**{"slot-1": "9Z"}),
+                         content_type="multipart/form-data")
+    assert unknown.status_code == 400 and "9Z" in unknown.data.decode()
+two = b"; filament_colour = #111111;#222222\n; filament_type = PLA;PETG\nT0\nT1\n"
+with patch.object(A.creality, "slots", return_value=SLOTS):
+    half = admin.post(f"/entry/{k2_id}/print", data=gcode_form(data=two, **{"slot-1": "1D"}),
+                      content_type="multipart/form-data")
+    assert half.status_code == 400 and "jede Farbe" in half.data.decode()
+sent_files = []
+def read_sent(_base, _key, _name, path):
+    with open(path, "rb") as fh:
+        sent_files.append(fh.read())
+with patch.object(A.moonraker, "upload", side_effect=read_sent) as uploaded, patch.object(A.moonraker, "gcode_root",
+        return_value="/mnt/UDISK/printer_data/gcodes"), \
+        patch.object(A.creality, "slots", return_value=SLOTS) as listed, \
+        patch.object(A.creality, "begin") as began, patch.object(A.moonraker, "cached_status", return_value={
+            "configured": True, "ok": True, "state": "standby", "filename": "", "progress": 0, "percent": 0, "error": ""}), \
+        patch.object(A.creality, "cached_slots", return_value=CFS):
+    sent = admin.post(f"/entry/{k2_id}/print", data=gcode_form(**{"slot-1": "1D"}),
+                      content_type="multipart/form-data")
+    assert sent.status_code == 302 and sent.headers["Location"].endswith(f"/entry/{k2_id}?druck=gestartet")
+    assert sql("SELECT print_slots FROM links WHERE id = ?", k2_id)[0][0] == "1=1D"
+    assert uploaded.call_args[0][2] == f"auftrag-{k2_id}-teil.gcode"
+    assert uploaded.call_args[0][1] == "geheim" and sent_files[-1] == b"G1 X0\n"
+    assert not os.path.exists(uploaded.call_args[0][3]), "Zwischendatei nach dem Senden wieder weg"
+    assert began.call_args[0][1] == f"/mnt/UDISK/printer_data/gcodes/auftrag-{k2_id}-teil.gcode"
+    assert began.call_args[0][3] == {1: "1D"} and began.call_args[0][4]["1D"]["material"] == 3
+    both = admin.post(f"/entry/{k2_id}/print", data=gcode_form(data=two, **{"slot-1": "1A", "slot-2": "1D"}),
+                      content_type="multipart/form-data")
+    assert both.status_code == 302 and began.call_args[0][3] == {1: "1A", 2: "1D"}
+    assert sql("SELECT print_slots FROM links WHERE id = ?", k2_id)[0][0] == "1=1A,2=1D"
+    holder = admin.post(f"/entry/{k2_id}/print", data=gcode_form(**{"slot-1": "ext"}),
+                        content_type="multipart/form-data")
+    assert holder.status_code == 302 and began.call_args[0][3] == {1: "ext"} and began.call_args[0][4] == {}
+    assert sql("SELECT print_slots FROM links WHERE id = ?", k2_id)[0][0] == "1=ext"
+    assert listed.call_count == 2
+    assert sql("SELECT print_file FROM links WHERE id = ?", k2_id)[0][0] == f"auftrag-{k2_id}-teil.gcode"
+    done = admin.get(f"/entry/{k2_id}?druck=gestartet").data.decode()
+assert "Druck gestartet." in done and "An den Drucker senden" in done and "geplant" in done
+assert "1D" in done and "Spulenhalter" in done and "Orange" in done
+assert 'value="ext" selected' in done
+assert "Drucker bereit." in done
+assert "An den Drucker senden" not in anna.get(f"/entry/{k2_id}").data.decode()
+with patch.object(A.moonraker, "cached_status", return_value={
+        "configured": True, "ok": True, "state": "printing", "filename": "alt.gcode",
+        "progress": 0.5, "percent": 50, "error": ""}):
+    assert "alt.gcode" in admin.get("/").data.decode()
+    assert "alt.gcode" not in anna.get("/").data.decode()
+with patch.object(A.moonraker, "check", return_value={"version": "v0.9.0", "klippy": "ready"}):
+    checked = admin.post("/settings/printer/test", data={"printer_url": "http://192.168.1.50:4408"})
+    assert checked.status_code == 200 and "v0.9.0" in checked.data.decode()
+with patch.object(A.moonraker, "check", side_effect=A.moonraker.PrinterError("offline")):
+    down = admin.post("/settings/printer/test", data={"printer_url": "http://192.168.1.50:4408"})
+    assert down.status_code == 502 and "nicht erreichbar" in down.data.decode()
+
+# Kamera: Standbild nur bei complete und leerem Foto, Livebild nur für diesen Druck
+JPEG = b"\xff\xd8\xff" + b"\0" * 12
+job = f"auftrag-{k2_id}-teil.gcode"
+assert admin.post("/settings/printer", data={"printer_url": "http://192.168.1.50:4408",
+    "camera_url": "http://user:pw@192.168.1.5/bild"}).status_code == 400
+assert admin.post("/settings/printer", data={"printer_url": "http://192.168.1.50:4408",
+    "camera_url": "http://192.168.1.5:1984/api/frame.jpeg?src=k2"}).status_code == 302
+assert "frame.jpeg?src=k2" in admin.get("/settings?tab=drucker").data.decode()
+
+
+def printer(state, filename):
+    return {"configured": True, "ok": True, "state": state, "filename": filename,
+            "progress": 1, "percent": 100, "error": ""}
+
+
+with patch.object(A.moonraker, "cached_status", return_value=printer("cancelled", job)), \
+        patch.object(A.camera, "fetch", return_value=JPEG):
+    A.capture_due()
+assert sql("SELECT photo FROM links WHERE id = ?", k2_id)[0][0] is None
+with patch.object(A.moonraker, "cached_status", return_value=printer("complete", job)), \
+        patch.object(A.camera, "fetch", return_value=b"kein bild"), \
+        patch.object(A.creality, "videos", return_value=[]):
+    A.capture_due()
+assert sql("SELECT photo FROM links WHERE id = ?", k2_id)[0][0] is None
+with patch.object(A.moonraker, "cached_status", return_value=printer("complete", "ordner/" + job)), \
+        patch.object(A.camera, "fetch", return_value=JPEG), \
+        patch.object(A.creality, "videos", return_value=[]):
+    A.capture_due()
+shot = sql("SELECT photo, status FROM links WHERE id = ?", k2_id)[0]
+assert shot[1] == "geplant" and shot[0] and open(os.path.join(A.IMAGES, shot[0]), "rb").read() == JPEG
+kept = shot[0]
+with patch.object(A.moonraker, "cached_status", return_value=printer("complete", job)), \
+        patch.object(A.camera, "fetch", return_value=JPEG + b"x"), \
+        patch.object(A.creality, "videos", return_value=[]):
+    A.capture_due()
+assert sql("SELECT photo FROM links WHERE id = ?", k2_id)[0][0] == kept
+login(anna, "anna", "annapasswort")
+login(ben, "ben", "neuespasswort")
+with patch.object(A.moonraker, "cached_status", return_value=printer("printing", job)), \
+        patch.object(A.camera, "fetch", return_value=JPEG):
+    assert admin.get(f"/entry/{k2_id}/camera").data == JPEG
+    assert admin.get(f"/entry/{k2_id}/camera").headers["Cache-Control"] == "no-store"
+    assert b'id="live"' in admin.get(f"/entry/{k2_id}").data
+    assert b'id="live"' in anna.get(f"/entry/{k2_id}").data
+    assert ben.get(f"/entry/{k2_id}/camera").status_code == 404
+with patch.object(A.moonraker, "cached_status", return_value=printer("printing", "andere.gcode")), \
+        patch.object(A.camera, "fetch", return_value=JPEG):
+    assert anna.get(f"/entry/{k2_id}/camera").status_code == 404
+    assert b'id="live"' not in anna.get(f"/entry/{k2_id}").data
+def video_from(data):
+    """Ersatz für creality.fetch_video: schreibt data nach path, None = Abruf scheitert."""
+    def write(_host, _name, path):
+        if data is None:
+            return False
+        with open(path, "wb") as fh:
+            fh.write(data)
+        return True
+    return write
+
+
+MP4 = b"\x00\x00\x00\x18ftypisom" + b"\x00" * 8
+clip = {"gcodename": job, "videoname": "1796.mp4", "size": len(MP4), "starttime": 5}
+with patch.object(A.moonraker, "cached_status", return_value=printer("complete", job)), \
+        patch.object(A.camera, "fetch", return_value=JPEG), \
+        patch.object(A.creality, "videos", return_value=[clip]), \
+        patch.object(A.creality, "fetch_video", side_effect=video_from(MP4)):
+    A.capture_due()
+row = sql("SELECT photo, video, status FROM links WHERE id = ?", k2_id)[0]
+assert row[0] == kept and row[2] == "geplant" and row[1] and row[1].endswith(".mp4")
+assert open(os.path.join(A.IMAGES, row[1]), "rb").read() == MP4
+video_name = row[1]
+with patch.object(A.moonraker, "cached_status", return_value=printer("complete", job)), \
+        patch.object(A.camera, "fetch", return_value=JPEG), \
+        patch.object(A.creality, "videos", return_value=[clip]), \
+        patch.object(A.creality, "fetch_video", side_effect=video_from(MP4 + b"x")):
+    A.capture_due()
+assert sql("SELECT video FROM links WHERE id = ?", k2_id)[0][0] == video_name
+os.remove(os.path.join(A.IMAGES, video_name))
+sql("UPDATE links SET video = NULL WHERE id = ?", k2_id)
+with patch.object(A.moonraker, "cached_status", return_value=printer("cancelled", job)), \
+        patch.object(A.creality, "videos", return_value=[clip]), \
+        patch.object(A.creality, "fetch_video", side_effect=video_from(MP4)):
+    A.capture_due()
+assert sql("SELECT video FROM links WHERE id = ?", k2_id)[0][0] is None
+with patch.object(A.moonraker, "cached_status", return_value=printer("complete", job)), \
+        patch.object(A.creality, "videos", return_value=[clip]), \
+        patch.object(A.creality, "fetch_video", side_effect=video_from(None)):
+    A.capture_due()
+assert sql("SELECT video FROM links WHERE id = ?", k2_id)[0][0] is None
+assert not any(name.startswith(f"{k2_id}-zeitraffer-") for name in os.listdir(A.IMAGES))
+assert admin.post("/settings/printer", data={"printer_url": "http://192.168.1.50:4408",
+    "camera_url": ""}).status_code == 302
+with patch.object(A.moonraker, "cached_status", return_value=printer("complete", job)), \
+        patch.object(A.creality, "videos", return_value=[dict(clip, size=A.creality.MAX_VIDEO + 1)]), \
+        patch.object(A.creality, "fetch_video", side_effect=video_from(MP4)) as too_big:
+    A.capture_due()
+assert too_big.call_count == 0 and sql("SELECT video FROM links WHERE id = ?", k2_id)[0][0] is None
+with patch.object(A.moonraker, "cached_status", return_value=printer("complete", job)), \
+        patch.object(A.creality, "videos", return_value=[clip]), \
+        patch.object(A.creality, "fetch_video", side_effect=video_from(MP4)):
+    A.capture_due()
+video_name = sql("SELECT photo, video FROM links WHERE id = ?", k2_id)[0]
+assert video_name[0] == kept and video_name[1]
+video_name = video_name[1]
+with patch.object(A.moonraker, "cached_status", return_value=printer("complete", job)), \
+        patch.object(A.creality, "cached_slots", return_value={"ok": False, "slots": []}):
+    page = admin.get(f"/entry/{k2_id}").data
+    assert b"<video" in page and b"Zeitraffer" in page
+    assert admin.get(f"/video/{video_name}").data == MP4
+    assert anna.get(f"/video/{video_name}").data == MP4
+    assert ben.get(f"/video/{video_name}").status_code == 404
+# Drucker meldet weiter „fertig“: Ist alles da, wird nichts mehr geladen; fremde Drucke und nach CAPTURE_MAX auch nicht
+admin.post("/settings/printer", data={"printer_url": "http://192.168.1.50:4408",
+                                      "camera_url": "http://192.168.1.5:1984/api/frame.jpeg?src=k2"})
+for state_file in (job, "fremd.gcode"):
+    with patch.object(A.moonraker, "cached_status", return_value=printer("complete", state_file)), \
+            patch.object(A.camera, "fetch") as cam, patch.object(A.creality, "videos") as vids:
+        A.capture_due()
+    assert cam.call_count == 0 and vids.call_count == 0, state_file
+sql("UPDATE links SET video = NULL WHERE id = ?", k2_id)
+A.CAPTURE_TRIES[job] = A.CAPTURE_MAX
+with patch.object(A.moonraker, "cached_status", return_value=printer("complete", job)), \
+        patch.object(A.creality, "videos") as vids:
+    A.capture_due()
+assert vids.call_count == 0, "nach der Obergrenze kein Abruf mehr"
+sql("UPDATE links SET video = ? WHERE id = ?", video_name, k2_id)
+os.environ["SMTP_HOST"] = "smtp.example.org"
+mails = []
+A.mail.send = A.mail.send_now = lambda m: mails.append(m)
+anna.post("/me", data={"email": "anna@example.org"})
+admin.post(f"/entry/{k2_id}/status", data={"status": "gedruckt"})
+mail_photo = [p for p in mails[-1].iter_attachments()]
+assert len(mail_photo) == 1 and mail_photo[0].get_content_type() == "image/jpeg"
+del os.environ["SMTP_HOST"]
 print("OK")
 
 # CSRF: eingeloggt ohne Token → 400, mit Token aus der Seite → geht; Formulare und Meta-Tag tragen den Token
@@ -1487,3 +1810,33 @@ assert admin.post("/logout", headers={"X-CSRF": "falsch"}).status_code == 400
 assert admin.post("/logout", data={"_csrf": tok}).status_code == 302
 assert client().post("/login", data={"name": "admin", "password": "falsch"}).status_code == 401   # Login braucht keinen Token
 print("CSRF ok")
+
+# Eigene Aufträge ändern und löschen, solange „neu“ (CSRF-Prüfung für diesen Block wieder aus)
+A.app.config["CSRF_OFF"] = True
+ben, anna, admin = client(), client(), client()
+login(ben, "ben", benpw); login(anna, "anna", "annapasswort"); login(admin, "admin", "adminpw")
+A.mail.configured = lambda: False
+r = ben.post("/orders", data={"url": "http://127.0.0.1/edit", "choice": f"r:{pid}"}); eid = int(r.headers["Location"].rsplit("/", 1)[1])
+assert "Auftrag ändern" in ben.get(f"/entry/{eid}").get_data(as_text=True)
+assert "Auftrag ändern" not in admin.get(f"/entry/{eid}").get_data(as_text=True)
+assert ben.post(f"/entry/{eid}/edit", data={"title": " ", "qty": "2"}).status_code == 400
+assert anna.post(f"/entry/{eid}/edit", data={"title": "Fremd", "qty": "2"}).status_code == 404
+assert admin.post(f"/entry/{eid}/edit", data={"title": "Werkstatt", "qty": "2"}).status_code == 400
+assert ben.post(f"/entry/{eid}/edit", data={"title": "Neuer Titel", "qty": "3"}).status_code == 302
+assert sql("SELECT title, qty FROM links WHERE id = ?", eid) == [("Neuer Titel", 3)]
+sql("UPDATE links SET price = 12 WHERE id = ?", eid)
+assert ben.post(f"/entry/{eid}/edit", data={"title": "Mehr", "qty": "9"}).status_code == 400, "Preis steht: nicht still ändern"
+assert "Auftrag ändern" not in ben.get(f"/entry/{eid}").get_data(as_text=True)
+sql("UPDATE links SET price = NULL WHERE id = ?", eid)
+admin.post(f"/entry/{eid}/status", data={"status": "geplant"})
+assert ben.post(f"/entry/{eid}/edit", data={"title": "Zu spät", "qty": "1"}).status_code == 400
+assert ben.post(f"/entry/{eid}/cancel").status_code == 400
+r = ben.post("/orders", data={"model": (io.BytesIO(STL), "weg.stl"), "choice": f"r:{pid}"}, content_type="multipart/form-data")
+did = int(r.headers["Location"].rsplit("/", 1)[1])
+fname = sql("SELECT file FROM links WHERE id = ?", did)[0][0]
+assert os.path.exists(os.path.join(A.MODELS, fname))
+assert anna.post(f"/entry/{did}/cancel").status_code == 404
+assert ben.post(f"/entry/{did}/cancel").status_code == 302
+assert not sql("SELECT 1 FROM links WHERE id = ?", did) and not sql("SELECT 1 FROM parts WHERE link_id = ?", did)
+assert not os.path.exists(os.path.join(A.MODELS, fname))
+print("Ändern/Löschen ok")

@@ -496,7 +496,7 @@ textarea{min-height:8rem;resize:vertical;line-height:1.5;font-size:.92rem}
 /* Platz in der Warteschlange und Foto vom fertigen Druck */
 .queue-place{display:flex;align-items:center;gap:var(--s2);margin:calc(-1 * var(--s2)) 0 var(--s4);color:var(--ink-2);font-weight:600}
 .photo{padding:var(--s3);margin-left:0;margin-right:0}
-.photo img{display:block;width:100%;height:auto;max-height:28rem;object-fit:contain;border-radius:var(--r-sm)}
+.photo img,.photo video{display:block;width:100%;height:auto;max-height:28rem;object-fit:contain;border-radius:var(--r-sm)}
 .photo figcaption{display:flex;align-items:center;gap:var(--s2);margin-top:var(--s2)}
 
 .payrow{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:var(--s3);padding-left:3rem}
@@ -693,3 +693,6 @@ textarea{min-height:8rem;resize:vertical;line-height:1.5;font-size:.92rem}
 [data-design=pop] #viewer{border:2px solid var(--edge);box-shadow:var(--shadow)}
 [data-design=terminal] #viewer,[data-design=zeitung] #viewer{border-color:var(--line-strong)}
 #homescreen [hidden]{display:none}
+.cfs-line{display:flex;align-items:center;gap:var(--s3);margin-top:var(--s3)}
+.cfs-line select{flex:1;min-width:0}
+#cfs-proto[hidden]{display:none}

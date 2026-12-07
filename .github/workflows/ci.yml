@@ -24,6 +24,10 @@ jobs:
       - run: python test_models.py
       - run: python test_preview.py
       - run: python test_i18n.py
+      - run: python test_moonraker.py
+      - run: python test_creality.py
+      - run: python test_camera.py
+      - run: python test_backup.py
 
   docker:
     runs-on: ubuntu-latest

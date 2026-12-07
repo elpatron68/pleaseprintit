@@ -119,9 +119,10 @@ flowchart LR
 <details open>
 <summary><b>📥 Submitting requests</b></summary>
 
-- 🔗 **Requests by link or file:** a link to Printables, MakerWorld or Thingiverse, or your own STL, 3MF or STEP files, several per request (you choose which count towards the price). Title and preview image are fetched automatically: for Printables with no extra setup, for Thingiverse and Cults3D with your own free access (see the [guide](#optional-preview-for-thingiverse-and-cults3d)). **MakerWorld currently blocks automatic fetching**: there you enter the title and an image yourself (collapsible in the form). Fetching will follow as soon as it becomes possible.
+- 🔗 **Requests by link or file:** a link to Printables, MakerWorld or Thingiverse, or your own STL, 3MF or STEP files, several per request (you choose which count towards the price). Title and preview image are fetched automatically: for Printables with no extra setup, for Thingiverse and Cults3D with your own free access (see the [guide](#optional-preview-for-thingiverse-and-cults3d)). **MakerWorld blocks automatic fetching**: there you enter the title and an image yourself (collapsible in the form). As an experimental option the workshop can turn on fetching through the model API (Settings → Connections → Link preview); MakerWorld’s terms of service do not allow it, the choice is yours.
 - 🧊 **3D preview in the browser:** rotate the model, see its dimensions, and check whether it fits your build plate. STEP files from CAD programs are read and measured right in the browser, too.
 - 🎨 **Filaments and colors:** you maintain what you have in stock. Friends pick from it or choose “Random”. Add a price per kg to get a material cost estimate.
+- ✏️ **Edit and delete your own requests:** while a request is “new”, the friend can change the title, quantity and filament, or delete it. The workshop gets notified.
 
 </details>
 
@@ -130,6 +131,7 @@ flowchart LR
 
 - 📱 **App on the home screen:** on phones and tablets the app shows after sign-in how to add it.
 - 🖨️ **Open in slicer:** one click on a request opens the 3D file directly in OrcaSlicer, Bambu Studio or Creality Print on your computer; with several files the button asks which one. Pick which buttons appear in the settings.
+- 🖨️ **Creality K2 via Moonraker (optional):** printer status in the queue, send sliced G-code straight from the request and start it with the chosen CFS slot. With a go2rtc camera you get a live view, a still and a timelapse on the request (**Settings → Printer**).
 - 📦 **Archive with search:** printed and rejected requests move to the archive after a configurable period or with a button (several at once). Find them again by title, file, friend or date range.
 - 📈 **Statistics:** requests, grams and material cost per month, popular filaments and colors, waiting time and rejection reasons for you. Every friend sees their own numbers on their profile.
 - 🎨 **Your own look:** Under Settings → Workshop you give your workshop its **own name** and pick one of **nine designs** with their own layout, in light and dark: Workshop, Forest, Blueprint, Glass, Aurora, Panel, Terminal, Newspaper and Pop. The name, accent colour, font and logo colour also go into the **status emails** (with a plain-text version), so they are clearly recognisable as coming from your workshop.
@@ -142,7 +144,7 @@ flowchart LR
 - 📊 **Clear status:** submitted → planned → printed (for shipped requests continuing with on its way → delivered, with a tracking number), or rejected with a reason, shown as a progress bar of hexagons with a filament thread that gets thicker from step to step. Optional e-mail notifications that can be paused anytime. Friends see their position in the queue.
 - 💬 **Questions on a request:** friend and workshop write to each other right on the request, and the other side gets an e-mail. Plus an internal note only you can see.
 - 🔄 **Filaments from Bambuddy (optional, experimental):** sync types, colours, prices per kg and stock from your [Bambuddy](https://wiki.bambuddy.cool) by button or on a schedule; used-up colours disappear and low stock is flagged (**Settings → Connections** and **Filaments**, an API key with “Read Status” is enough). If the currencies differ, the app converts with Frankfurter reference rates.
-- 🧵 **Spoolman (optional, experimental):** import materials, colours, stock and prices from [Spoolman](https://github.com/Donkie/Spoolman) with one button; friends no longer see used-up colours.
+- 🧵 **Spoolman (optional, experimental):** import materials (including custom ones such as “PLA Basic”), colours, stock and prices from [Spoolman](https://github.com/Donkie/Spoolman) by button or on a schedule; friends no longer see used-up or removed colours, and renames are followed.
 - 📬 **E-mail or push on new requests:** you're notified as soon as someone submits something or asks a question, by e-mail and/or as a push notification on your phone via [ntfy](https://ntfy.sh) (self-hosted works too, see the [guide](#optional-push-notifications-via-ntfy)).
 - 📸 **Photo of the finished print:** your friend sees it on the request and gets it with the “Printed” e-mail. With **“Print again”** they can reorder the same thing in one click.
 

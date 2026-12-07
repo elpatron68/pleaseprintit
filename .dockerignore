@@ -6,6 +6,9 @@
 !backup.py
 !mail.py
 !ntfy.py
+!moonraker.py
+!creality.py
+!camera.py
 !i18n.py
 !requirements.txt
 !static

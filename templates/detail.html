@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import icon, badge, nr, filament_chip, picture, grams, sad, flowbar, picker, STATUS_ICON with context %}
+{% from "_macros.html" import icon, badge, nr, filament_chip, picture, grams, sad, flowbar, picker, printer_state, STATUS_ICON with context %}
 {% block title %}#{{ e.id }} {{ e.title }} · {% endblock %}
 {% block body %}
 {% if g.admin and e.archived %}<a class="back" href="{{ url_for('index', archiv=1) }}">{{ icon('back') }}{{ _('Archiv') }}</a>
@@ -170,10 +170,40 @@
       {% if g.admin %}<button class="btn" form="priced">{{ _('Auswahl speichern') }}</button>{% endif %}
     </div>
     {% endif %}
+    {% if live %}<figure class="card photo" id="livebild" style="margin-top:var(--s4)">
+      <img id="live" src="{{ url_for('order_camera', link_id=e.id) }}" alt="{{ _('Livebild vom Drucker') }}">
+      <figcaption class="hint">{{ icon('image') }} {{ _('Livebild vom Drucker') }}</figcaption></figure>
+      <script src="{{ url_for('static', filename='camera.js') }}" defer></script>{% endif %}
     {% if e.photo %}<figure class="card photo" style="margin-top:var(--s4)">
       <img src="{{ url_for('image', name=e.photo) }}" alt="{{ _('Foto vom fertigen Druck') }}" loading="lazy">
       <figcaption class="hint">{{ icon('image') }} {{ _('Foto vom fertigen Druck') }}</figcaption></figure>{% endif %}
+    {% if e.video %}<figure class="card photo" style="margin-top:var(--s4)">
+      <video controls preload="metadata" src="{{ url_for('order_video', name=e.video) }}"></video>
+      <figcaption class="hint">{{ icon('image') }} {{ _('Zeitraffer') }}</figcaption></figure>{% endif %}
 
+    {% if g.admin and e.status == 'geplant' and machine.configured %}
+    <section class="card" id="drucker" style="margin-top:var(--s4)">
+      <h3>{{ icon('upload') }} {{ _('An den Drucker senden') }}</h3>
+      {% if request.args.get('druck') == 'gestartet' %}<p class="ok-msg" role="status">{{ icon('check') }}{{ _('Druck gestartet.') }}</p>{% endif %}
+      {{ printer_state(machine) }}
+      <p class="hint" style="margin-bottom:var(--s3)">{{ _('G-code aus Creality Print (.gcode, bis 100 MB). Das CFS-Fach gilt nur für diesen Druck. Der Auftrag bleibt auf „geplant“, bis du ihn als gedruckt markierst.') }}</p>
+      <form method="post" action="{{ url_for('start_print', link_id=e.id) }}" enctype="multipart/form-data">
+        <label>{{ _('G-code-Datei') }} <input type="file" name="gcode" accept=".gcode,application/octet-stream" required></label>
+        {% if cfs and cfs.ok %}
+        <div id="cfs-map" data-one="{{ _('Fach') }}" data-tool="{{ _('Werkzeug {n}', n='__N__') }}" data-type="{{ _('im G-code: {type}', type='__T__') }}" data-want="{{ e.color_hex or '' }}" data-slots="{{ e.print_slots or '' }}">
+          <select id="cfs-proto" hidden>{% for s in cfs.slots %}<option value="{{ s.slot }}"{% if s.color %} data-color="{{ s.color }}"{% endif %}>{{ s.slot }}{% if s.type %} · {{ s.type }}{% endif %}{% if s.name %} · {{ s.name }}{% endif %}{% if s.percent is not none %} · {{ s.percent }} %{% endif %}</option>{% endfor %}<option value="ext">{{ _('Spulenhalter') }}</option></select>
+          <div id="cfs-rows">
+            <label class="cfs-line"><span class="swatch{% if not e.color_hex %} random{% endif %}"{% if e.color_hex %} style="background:{{ e.color_hex }}"{% endif %}></span><span class="cfs-label">{{ _('Fach') }}</span>
+              <select name="slot-1" required>{% set choice = saved_slot(e, 1) %}{% for s in cfs.slots %}<option value="{{ s.slot }}"{% if s.color %} data-color="{{ s.color }}"{% endif %}{% if choice == s.slot or (not choice and e.color_hex and s.color == e.color_hex|upper) %} selected{% endif %}>{{ s.slot }}{% if s.type %} · {{ s.type }}{% endif %}{% if s.name %} · {{ s.name }}{% endif %}{% if s.percent is not none %} · {{ s.percent }} %{% endif %}</option>{% endfor %}<option value="ext"{% if choice == "ext" %} selected{% endif %}>{{ _('Spulenhalter') }}</option></select></label>
+          </div>
+        </div>
+        <p class="hint">{{ _('Fach im CFS. Die Zuordnung gilt nur für diesen Druck.') }}</p>
+        <script src="{{ url_for('static', filename='cfs.js') }}" defer></script>
+        {% elif cfs %}<p class="hint">{{ _('Die CFS-Fächer sind gerade nicht abrufbar. Ohne Fach startet der Druck nicht.') }}</p>{% endif %}
+        {% if not cfs or cfs.ok %}<button class="btn btn-primary" style="margin-top:var(--s3)">{{ _('An den Drucker senden') }}</button>{% endif %}
+      </form>
+    </section>
+    {% endif %}
     {% if g.admin %}
     <form class="card status" method="post" action="{{ url_for('set_status', link_id=e.id) }}" style="margin-top:var(--s4)">
       {% set reject = url_for('set_status', link_id=e.id, status='abgelehnt') %}
@@ -253,6 +283,31 @@
         <button class="btn" style="margin-top:var(--s3)">{{ _('Bild ersetzen') }}</button>
       </form>
     </details>
+
+    {% if can_edit and e.price is none and not e.deal %}
+    {% set now_pick = namespace(v=None) %}{% for f, colors in options %}{% for value, name, hex, low in colors if f.name == e.filament and name == e.color %}{% set now_pick.v = value %}{% endfor %}{% endfor %}
+    <details class="card">
+      <summary>{{ icon('spool') }}{{ _('Auftrag ändern') }}</summary>
+      <form method="post" action="{{ url_for('edit_order', link_id=e.id) }}">
+        <p class="hint">{{ _('Geht, solange die Werkstatt den Auftrag nicht eingeplant hat. Sie bekommt eine Meldung.') }}</p>
+        <label for="edit-title">{{ _('Titel') }}</label>
+        <input id="edit-title" name="title" maxlength="200" value="{{ e.title }}" required>
+        {% if options %}{{ picker(options, now_pick.v) }}{% endif %}
+        <label for="edit-qty" style="margin-top:var(--s3)">{{ _('Stückzahl') }}</label>
+        <input id="edit-qty" type="number" name="qty" min="1" max="{{ max_qty }}" value="{{ e.qty }}" inputmode="numeric" required>
+        <button class="btn" style="margin-top:var(--s3)">{{ _('Änderungen speichern') }}</button>
+      </form>
+    </details>
+    {% endif %}
+    {% if can_edit and not e.paid %}
+    <details class="card">
+      <summary>{{ icon('trash') }}{{ _('Auftrag löschen') }}</summary>
+      <form method="post" action="{{ url_for('cancel_order', link_id=e.id) }}">
+        <p class="hint">{{ _('Der Auftrag und seine Dateien werden endgültig gelöscht. Die Werkstatt bekommt eine Meldung.') }}</p>
+        <button class="btn">{{ _('Endgültig löschen') }}</button>
+      </form>
+    </details>
+    {% endif %}
 
     {{ payment() }}
     {{ deal() }}

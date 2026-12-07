@@ -36,6 +36,30 @@
   </form>
 </section>
 
+<section class="card rise" id="drucker-k2" style="--i:3">
+  <h3>{{ icon('upload') }} {{ _('Creality K2 (Moonraker)') }}</h3>
+  <p class="hint" style="margin-bottom:var(--s3)">{{ _('Adresse des Druckers im LAN, z. B. http://192.168.1.50:4408. Port 4408 ist die Oberfläche des K2 und leitet an Moonraker weiter. Geslictes G-code schickst du vom Auftrag aus an den Drucker. Der API-Schlüssel ist optional, wird verschlüsselt gespeichert und nie wieder angezeigt.') }}</p>
+  {% if printer_ok %}<p class="ok-msg" role="status">{{ icon('check') }}{{ _('Erreichbar, Moonraker {version}.', version=printer_version) }}</p>{% endif %}
+  {% if printer_err %}<p class="err" role="alert">{{ icon('info') }}{{ printer_err }}</p>{% endif %}
+  <form method="post" action="{{ url_for('save_printer') }}" autocomplete="off">
+    <div class="field"><label for="printer-url">{{ _('Adresse des Druckers') }}</label>
+      <input id="printer-url" type="url" name="printer_url" maxlength="300" value="{{ printer_url }}" placeholder="http://192.168.1.50:4408"></div>
+    <div class="field"><label for="camera-url">{{ _('Adresse der Kamera') }}</label>
+      <input id="camera-url" type="url" name="camera_url" maxlength="300" value="{{ camera_url }}" placeholder="http://192.168.1.5:1984/api/frame.jpeg?src=k2">
+      <small>{{ _('JPEG von go2rtc, aus dem Container erreichbar. Leer = keine Bilder. go2rtc richtest du selbst ein.') }}</small></div>
+    <div class="field"><label for="printer-key">{{ _('API-Schlüssel (optional)') }}
+      {% if printer_key == 'env' %}<small>{{ _('(in der .env gesetzt, dort ändern)') }}</small>
+      {% elif printer_key == 'db' %}<small>{{ _('✓ gesetzt') }}</small>
+      {% elif printer_key == 'broken' %}<small>{{ _('nicht lesbar, bitte neu eingeben') }}</small>{% endif %}</label>
+      <input id="printer-key" type="password" name="printer_key" maxlength="300" autocomplete="new-password"{% if printer_key == 'env' %} disabled{% endif %}>
+      {% if printer_key in ('db', 'broken') %}<label><input type="checkbox" name="clear_printer_key" value="1"> {{ _('Entfernen') }}</label>{% endif %}</div>
+    <div class="row" style="margin-top:var(--s3)">
+      <button class="btn btn-primary">{{ _('Speichern') }}</button>
+      <button class="btn" formaction="{{ url_for('test_printer') }}">{{ _('Verbindung prüfen') }}</button>
+    </div>
+  </form>
+</section>
+
 {% elif tab == 'werkstatt' %}
 <section class="card rise" style="--i:1">
   <h3>{{ icon('archive') }} {{ _('Archiv') }}</h3>
@@ -250,6 +274,8 @@
       <input id="p-{{ key }}" type="password" name="{{ key }}" maxlength="300" autocomplete="new-password"{% if prev_state[key] == 'env' %} disabled{% endif %}>
       {% if prev_state[key] in ('db', 'broken') %}<label><input type="checkbox" name="clear_{{ key }}" value="1"> {{ _('Entfernen') }}</label>{% endif %}</div>
     {% endfor %}
+    <label style="margin-top:var(--s3)"><input type="checkbox" name="makerworld_api" value="1"{% if makerworld_api %} checked{% endif %}> {{ _('MakerWorld: Titel und Bild über die Modell-Schnittstelle holen (Versuch)') }}</label>
+    <p class="hint">{{ _('Inoffizielle Schnittstelle. Die Nutzungsbedingungen von MakerWorld erlauben den automatischen Abruf nicht; du entscheidest selbst. Aus: Freunde geben Titel und Bild selbst an.') }}</p>
     <button class="btn btn-primary">{{ _('Speichern') }}</button>
   </form>
 </section>
@@ -307,6 +333,9 @@
     <form class="row" method="post" action="{{ url_for('save_spoolman_sync') }}">
       <label>{{ _('Aus Spoolman übernehmen alle') }} <span class="unit"><input type="number" name="minutes"
         min="0" max="10080" step="1" required value="{{ sm_minutes }}" inputmode="numeric"> {{ _('Minuten (0 = aus)') }}</span></label>
+      <label>{{ _('Preis pro kg') }} <select name="price">
+        {% for v, label in (('max', _('höchster Spulenpreis')), ('avg', _('Durchschnitt der Spulen')), ('min', _('niedrigster Spulenpreis')), ('off', _('nicht übernehmen'))) %}<option value="{{ v }}"{% if sm_price == v %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+      <label><input type="checkbox" name="price_down" value="1"{% if sm_price_down %} checked{% endif %}> {{ _('auch sinkende Preise übernehmen') }}</label>
       <button class="btn">{{ _('Speichern') }}</button>
     </form>
     {% if sm_sync_state == 'failed' and not sm_err %}<p class="err" role="alert">{{ _('Letzter Spoolman-Abgleich fehlgeschlagen.') }}</p>{% endif %}

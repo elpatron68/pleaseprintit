@@ -6,6 +6,23 @@ Alle wichtigen Änderungen an PleasePrintit. Versionen folgen [Semantic Versioni
 
 ## [Unreleased]
 
+## [1.14.0] – 2026-12-07
+
+### Neu
+- **Eigene Aufträge ändern und löschen:** Solange ein Auftrag „neu“ ist, ändert der Freund Titel, Stückzahl und Filament oder löscht ihn samt Dateien. Die Werkstatt bekommt eine Meldung. Hat die Werkstatt schon einen Preis genannt, geht nur noch Löschen; bezahlte Aufträge lassen sich nicht löschen.
+- **Creality K2 über Moonraker (optional):** Unter Einstellungen → Drucker trägst du die Adresse des Druckers ein (am K2 Port 4408). Die Warteschlange zeigt, ob er erreichbar ist und was gerade läuft. Bei einem angenommenen Auftrag schickst du das in Creality Print geslicte G-code an den Drucker und startest es. Der Auftragsstatus bleibt dabei auf „geplant“.
+- **CFS-Fach beim Start:** Beim Senden wählst du das Fach (1A–1D) oder den Spulenhalter, bei mehreren Farben je Farbe ein Fach. Die Zuordnung gilt nur für diesen Druck und ist beim nächsten Senden vorausgewählt.
+- **Bild und Zeitraffer vom Drucker:** Mit der JPEG-Adresse von go2rtc speichert die App ein Standbild, sobald der Drucker den gesendeten Job als fertig meldet, und holt den Zeitraffer als MP4. Beides sieht der Auftraggeber im Auftrag, das Standbild geht mit der Mail „Gedruckt“ mit. Solange genau diese Datei druckt, gibt es ein Livebild.
+- **MakerWorld-Vorschau (Versuch, abschaltbar):** Unter Einstellungen → Verbindungen → Link-Vorschau holt die App Titel und Bild auf Wunsch über die Modell-Schnittstelle von MakerWorld, auch für schon eingereichte Aufträge ohne Bild. Standard ist aus. Die Nutzungsbedingungen von MakerWorld erlauben den automatischen Abruf nicht, die Entscheidung liegt bei dir.
+- **Spoolman: eigene Sorten und Mehrfarben:** Sorten wie „PLA Basic“ oder „PETG Matte“ kommen mit Name und Dichte aus Spoolman, statt übersprungen zu werden. Mehrfarben-Filamente zeigen ihre erste Farbe.
+- **Spoolman: Preis pro kg wählbar:** höchster Spulenpreis, Durchschnitt, niedrigster oder nicht übernehmen; sinkende Preise nur, wenn du es einschaltest.
+
+### Geändert
+- **Spoolman merkt sich die Filament-ID:** Ein Umbenennen in Spoolman benennt die Farbe um, statt eine zweite anzulegen. Farben, deren Filament ganz aus Spoolman verschwindet, sehen Freunde nicht mehr. Von Hand angelegte Farben bleiben, wie sie sind.
+
+### Beitrag
+- Creality K2 (#27) und MakerWorld-Vorschau (#28) stammen von elpatron68, die Idee zum Ändern und Löschen ebenfalls (#25), danke! Die Spoolman-Verbesserungen gehen auf den gründlichen Test von maume86 zurück (#29), danke!
+
 ## [1.13.0] – 2026-12-06
 
 Fasst alle Veröffentlichungen dieses Tages zusammen (1.12.0 bis 1.13.0).
@@ -205,7 +222,8 @@ Erste Version zum Selbsthosten.
 - Tests, Compose-Prüfung und Docker-Probestart per GitHub Actions, Dependabot für Abhängigkeiten.
 - MIT-Lizenz, `SECURITY.md`, Issue-Vorlagen und `AGENTS.md`.
 
-[Unreleased]: https://github.com/neodk2004/pleaseprintit/compare/v1.13.0...HEAD
+[Unreleased]: https://github.com/neodk2004/pleaseprintit/compare/v1.14.0...HEAD
+[1.14.0]: https://github.com/neodk2004/pleaseprintit/compare/v1.13.0...v1.14.0
 [1.13.0]: https://github.com/neodk2004/pleaseprintit/compare/v1.11.3...v1.13.0
 [1.11.3]: https://github.com/neodk2004/pleaseprintit/compare/v1.9.0...v1.11.3
 [1.9.0]: https://github.com/neodk2004/pleaseprintit/compare/v1.8.0...v1.9.0

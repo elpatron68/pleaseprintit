@@ -32,8 +32,11 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import check_password_hash, generate_password_hash
 
 import backup
+import camera
+import creality
 import i18n
 import mail
+import moonraker
 import ntfy
 from models import MAX_MODEL, embedded_thumbnail, fits, model_kind, volume_cm3
 from preview import MAX_IMAGE, image_ext, preview, shrink
@@ -95,6 +98,8 @@ def db():
         con.execute("ALTER TABLE colors ADD COLUMN empty INTEGER NOT NULL DEFAULT 0")   # 1 = laut Spoolman aufgebraucht
     if "spoolman_has_stock" not in ccols:
         con.execute("ALTER TABLE colors ADD COLUMN spoolman_has_stock INTEGER NOT NULL DEFAULT 0")
+    if "spoolman_id" not in ccols:   # Spoolman-Filament-ID: Umbenennen ohne Doppelte, Entferntes ausblenden
+        con.execute("ALTER TABLE colors ADD COLUMN spoolman_id INTEGER")
     if "bambuddy_owned" not in ccols:
         con.execute("ALTER TABLE colors ADD COLUMN bambuddy_owned INTEGER NOT NULL DEFAULT 0")
     if "bambuddy_stock" not in ccols:
@@ -126,10 +131,14 @@ def db():
                      ("color_hex", "TEXT"), ("dims", "TEXT"), ("reason", "TEXT"), ("volume", "REAL"),
                      ("qty", "INTEGER NOT NULL DEFAULT 1"), ("successor", "INTEGER"), ("archived", "TEXT"),
                      ("note", "TEXT"), ("photo", "TEXT"), ("price", "REAL"), ("paid", "INTEGER NOT NULL DEFAULT 0"),
-                     ("deal", "TEXT"), ("tracking", "TEXT"), ("print_minutes", "INTEGER")):
-        # note: interne Notiz; photo: Bild vom fertigen Druck; price: festgehaltener Preis in €, NULL = wird berechnet
+                     ("deal", "TEXT"), ("tracking", "TEXT"), ("print_file", "TEXT"), ("print_minutes", "INTEGER"),
+                     ("video", "TEXT"), ("print_slots", "TEXT")):
+        # note: interne Notiz; photo: Bild vom fertigen Druck; video: Zeitraffer-MP4; print_slots: zuletzt gesendete CFS-Fächer
+        # price: festgehaltener Preis in €, NULL = wird berechnet
         # paid: 1 = bezahlt (Haken der Werkstatt oder vom Guthaben abgebucht)
         # tracking: Sendungsnummer oder Verfolgungs-Link, wird mit der Mail „Unterwegs“ verschickt
+        # print_file: Dateiname des zuletzt an den Drucker gesendeten G-codes
+        # print_minutes: überschriebene Druckzeit in Minuten für die Kostenschätzung
         # deal: Preis aushandeln – 'offer' = Angebot der Werkstatt, 'counter' = Gegenvorschlag des Freundes, 'agreed' = angenommen
         if col not in cols:
             con.execute(f"ALTER TABLE links ADD COLUMN {col} {typ}")
@@ -293,7 +302,7 @@ def put_secret(con, name, value):
 
 
 def preview_creds(con):
-    return {k: secret_state(con, k)[0] for k in PREVIEW_KEYS}
+    return {**{k: secret_state(con, k)[0] for k in PREVIEW_KEYS}, "makerworld": bool(text_setting(con, "makerworld_api"))}
 
 
 # Filament-Sorten zur Auswahl (kein Freitext) mit typischer Dichte in g/cm³ als Startwert für die Kostenschätzung
@@ -640,6 +649,7 @@ EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 ADMIN_ONLY = {"save_previews", "save_currency", "save_cost_estimate", "save_print_time", "save_look", "set_status", "attach_model", "price_parts", "delete_part", "users", "create_invite", "toggle_user", "settings", "save_bed",
               "add_filament", "delete_filament", "add_color", "delete_color", "save_filament_price",
               "save_legal", "create_reset", "archive", "stats_page", "save_tip", "save_slicers", "save_notify", "save_ntfy", "test_ntfy",
+              "save_printer", "test_printer", "start_print",
               "save_bambuddy", "save_bambuddy_sync", "import_bambuddy", "save_spoolman", "save_spoolman_sync", "import_spoolman", "download_backup", "restore_backup", "save_note", "save_photo", "set_price", "set_paid", "toggle_prepay", "add_credit", "save_pay"}
 # Ablehnungsgründe: kurz für die Werkstatt (wird gespeichert) → ausformuliert für den Freund (Seite + Mail)
 REASONS = {
@@ -692,6 +702,21 @@ class in_lang:
 
     def __exit__(self, *exc):
         g.lang = self.old
+
+
+def saved_slot(e, tool):
+    """Zuletzt gesendetes Fach für dieses Werkzeug, sonst leer."""
+    raw = e["print_slots"] if e else ""
+    for part in (raw or "").split(","):
+        key, _, slot = part.partition("=")
+        if key == str(tool) and slot:
+            return slot
+    return ""
+
+
+def slot_text(chosen):
+    """{1: '1D', 2: 'ext'} → '1=1D,2=ext'."""
+    return ",".join(f"{tool}={chosen[tool]}" for tool in sorted(chosen))
 
 
 def status_label(s):
@@ -797,7 +822,7 @@ def load_user():
 # eingelöst oder abgebucht werden. SLOW wartet auf fremde Server und sperrt selbst nur beim Speichern.
 # ponytail: ein Schloss für alles, gilt nur in EINEM Prozess (nie --workers > 1); feiner sperren, falls es je staut.
 WRITE = threading.RLock()
-SLOW = {"create_order", "test_mail", "test_ntfy", "import_bambuddy", "import_spoolman"}
+SLOW = {"create_order", "test_mail", "test_ntfy", "import_bambuddy", "import_spoolman", "test_printer", "start_print"}
 
 
 @app.teardown_request
@@ -900,7 +925,7 @@ def helpers():
             "mail_look": {**MAIL_LOOK[design], "shop": shop_name or "PleasePrintit"}, **{"domain": domain, "kind": kind, "statuses": STATUSES, "fmt_dims": fmt_dims, "reasons": REASONS,
             "reason_text": reason_text, "reason_short": reason_short, "_": _, "status_label": status_label,
             "color_name": color_name, "num": num, "dec": dec, "money": money, "PRINTED": PRINTED, "cur": cur, "cur_code": cur_code, "currencies": CURRENCIES, "languages": i18n.LANGS,
-            "js_texts": lambda: i18n.js_texts(g.lang),
+            "js_texts": lambda: i18n.js_texts(g.lang), "saved_slot": saved_slot,
             "year": time.localtime().tm_year, "public": public, "max_qty": MAX_QTY}}
 
 
@@ -1045,8 +1070,12 @@ def index():
         scope = (f"COALESCE(archived, '') {'!=' if arch else '='} ''", ()) if g.admin else ("user_id = ?", (g.user["id"],))
         counts = dict(con.execute(f"SELECT status, COUNT(*) FROM links WHERE {scope[0]} GROUP BY status",
                                   scope[1]).fetchall())
+        printer_url = text_setting(con, "printer_url") if g.admin and not arch else ""
+        printer_key = secret_state(con, "MOONRAKER_API_KEY")[0] if printer_url else ""
+    machine = moonraker.cached_status(printer_url, printer_key) if printer_url else {"configured": False}
+    schedule_makerworld_fill()
     return render_template("list.html", entries=entries, people=people, f=f, costs=costs, counts=counts, arch=arch,
-                           pays=pays)
+                           pays=pays, machine=machine)
 
 
 @app.post("/archive")
@@ -1221,8 +1250,61 @@ def friendly_error(err):
     return render_template("error.html", text=text, code=err.code), err.code
 
 
+FILL_MAKERWORLD = threading.Lock()
+MAKERWORLD_TRIED = set()   # ponytail: nur im Speicher; nach einem Neustart wird ein Fehlschlag einmal neu versucht
+
+
+def makerworld_missing(con):
+    """Aufträge mit MakerWorld-Link ohne Bild, die in diesem Prozess noch nicht versucht wurden."""
+    if not text_setting(con, "makerworld_api"):
+        return []
+    return [(r["id"], r["url"]) for r in con.execute(
+        "SELECT id, url FROM links WHERE COALESCE(image, '') = '' AND url LIKE '%makerworld.com%/models/%'")
+        if r["id"] not in MAKERWORLD_TRIED]
+
+
+def fill_makerworld_images(rows):
+    """Fehlende MakerWorld-Bilder nachholen (PR #28). Der Titel, den der Freund eingegeben hat, bleibt. Wirft nicht."""
+    for link_id, url in rows:
+        MAKERWORLD_TRIED.add(link_id)   # jeder Auftrag nur einmal, auch wenn der Abruf scheitert
+        try:
+            p = preview(url, {"makerworld": True})
+            if p["error"]:
+                app.logger.warning("Vorschau für %s: %s", url, p["error"])
+            if not p["image"]:
+                continue
+            with app.app_context(), WRITE, db() as con:
+                g.admin = True   # save_image liest den Auftrag über get_entry
+                cur = con.execute("SELECT image, site FROM links WHERE id = ?", (link_id,)).fetchone()
+                if not cur or cur["image"]:
+                    continue   # gelöscht oder zwischenzeitlich selbst hochgeladen
+                save_image(con, link_id, *p["image"])
+                if p["site"] and not cur["site"]:
+                    con.execute("UPDATE links SET site = ? WHERE id = ?", (p["site"], link_id))
+        except Exception:
+            app.logger.exception("MakerWorld-Vorschau für Auftrag %s", link_id)
+
+
+def schedule_makerworld_fill():
+    """Startet das Nachholen im Hintergrund, ohne die Seite warten zu lassen. Nur ein Lauf gleichzeitig."""
+    with db() as con:
+        rows = makerworld_missing(con)
+    if not rows or not FILL_MAKERWORLD.acquire(blocking=False):
+        return
+
+    def run():
+        try:
+            fill_makerworld_images(rows)
+        finally:
+            FILL_MAKERWORLD.release()
+
+    threading.Thread(target=run, daemon=True).start()
+
+
 @app.get("/entry/<int:link_id>")
 def entry(link_id):
+    schedule_makerworld_fill()
+    watch_url, watch_key, wanted = "", "", ""
     with db() as con:
         e = get_entry(con, link_id)
         parts = parts_of(con, link_id)
@@ -1235,22 +1317,32 @@ def entry(link_id):
             e, parts = get_entry(con, link_id), parts_of(con, link_id)
         part = pick_part(parts)
         owner = con.execute("SELECT name FROM users WHERE id = ?", (e["user_id"],)).fetchone()
+        printer_url = text_setting(con, "printer_url") if g.admin and e["status"] == "geplant" else ""
+        printer_key = secret_state(con, "MOONRAKER_API_KEY")[0] if printer_url else ""
+        wanted = e["print_file"] or ""
+        watch_url = text_setting(con, "printer_url") if text_setting(con, "camera_url") and wanted else ""
+        watch_key = secret_state(con, "MOONRAKER_API_KEY")[0] if watch_url else ""
+        comments = con.execute("SELECT c.*, u.name FROM comments c LEFT JOIN users u "
+                               "ON u.id = c.user_id WHERE c.link_id = ? ORDER BY c.id", (link_id,)).fetchall()
         cost = estimate(con, e)
         estimate_mode, rates = order_estimate_settings(con)
         shown_cost, print_minutes, waiting_for_time = order_cost_estimate(con, e, cost, estimate_mode, rates)
-        return render_template("detail.html", e=e, place=queue_place(con, e),
-                               can_repeat=owns(e) and e["status"] in PRINTED and repeat_color_available(con, e),
-                               owner=owner["name"] if owner else _("ich"), bed=bed(con),
-                               cost=cost, shown_cost=shown_cost, estimate_mode=estimate_mode,
-                               advanced=rates is not None, waiting_for_time=waiting_for_time,
-                               print_time=print_time_text(print_minutes), print_time_override=print_time_text(e["print_minutes"]),
-                               flow=flow(con, e), options=filament_options(con), pay=pay_info(con, e),
-                               can_resubmit=can_resubmit(e), tip=text_setting(con, "tip_url"),
-                               slicers=slicer_links(con, e, parts) if g.admin else [],
-                               parts=parts, part=part,
-                               comments=con.execute("SELECT c.*, u.name FROM comments c LEFT JOIN users u "
-                                                    "ON u.id = c.user_id WHERE c.link_id = ? ORDER BY c.id",
-                                                    (link_id,)).fetchall())
+        page = dict(e=e, place=queue_place(con, e),
+                    can_repeat=owns(e) and e["status"] in PRINTED and repeat_color_available(con, e),
+                    owner=owner["name"] if owner else _("ich"), bed=bed(con),
+                    cost=cost, shown_cost=shown_cost, estimate_mode=estimate_mode,
+                    advanced=rates is not None, waiting_for_time=waiting_for_time,
+                    print_time=print_time_text(print_minutes), print_time_override=print_time_text(e["print_minutes"]),
+                    flow=flow(con, e), options=filament_options(con), pay=pay_info(con, e),
+                    can_resubmit=can_resubmit(e), can_edit=can_edit(e), tip=text_setting(con, "tip_url"),
+                    slicers=slicer_links(con, e, parts) if g.admin else [],
+                    parts=parts, part=part, comments=comments)
+    page["machine"] = moonraker.cached_status(printer_url, printer_key) if printer_url else {"configured": False}
+    page["cfs"] = creality.cached_slots(urlparse(printer_url).hostname or "") if printer_url else None
+    seen = moonraker.cached_status(watch_url, watch_key) if watch_url else {}
+    page["live"] = bool(seen.get("ok") and seen.get("state") in ("printing", "paused")
+                        and camera.leaf(seen.get("filename")) == wanted)
+    return render_template("detail.html", **page)
 
 
 NO_FILAMENT = "Filament nicht vorrätig"
@@ -1282,6 +1374,56 @@ def save_print_time(link_id):
         get_entry(con, link_id)
         con.execute("UPDATE links SET print_minutes = ? WHERE id = ?", (minutes, link_id))
     return redirect(url_for("entry", link_id=link_id))
+
+
+def can_edit(e):
+    """Besitzer darf seinen Auftrag ändern oder löschen, solange er „neu“ ist (die Werkstatt nutzt ihre eigenen Wege)."""
+    return bool(g.user) and owns(e) and e["status"] == "neu" and not e["archived"]
+
+
+@app.post("/entry/<int:link_id>/edit")
+def edit_order(link_id):
+    """Freund ändert Titel, Stückzahl und Filament/Farbe seines neuen Auftrags; die Werkstatt bekommt eine Meldung."""
+    title = request.form.get("title", "").strip()[:200]
+    if not title:
+        abort(400, _("Bitte einen Titel eingeben."))
+    with WRITE, db() as con:
+        e = get_entry(con, link_id)
+        if not can_edit(e):
+            abort(400, _("Der Auftrag ist schon eingeplant und lässt sich nicht mehr ändern."))
+        if e["price"] is not None or e["deal"]:   # Preis steht schon: Stückzahl/Filament nicht mehr still ändern
+            abort(400, _("Die Werkstatt hat schon einen Preis genannt. Bitte schreib ihr einen Kommentar."))
+        choice = parse_choice(con, request.form.get("choice")) if request.form.get("choice") else None
+        if request.form.get("choice") and not choice:
+            abort(400, _("Die gewählte Filamentfarbe ist nicht mehr verfügbar."))
+        filament, color, color_hex = choice or (e["filament"], e["color"], e["color_hex"])
+        con.execute("UPDATE links SET title = ?, qty = ?, filament = ?, color = ?, color_hex = ? WHERE id = ?",
+                    (title, parse_qty(request.form), filament, color, color_hex, link_id))
+        name = g.user["name"]
+        notify_workshop(con, get_entry(con, link_id), lambda: _("{name} hat einen Auftrag geändert", name=name))
+    return redirect(url_for("entry", link_id=link_id))
+
+
+@app.post("/entry/<int:link_id>/cancel")
+def cancel_order(link_id):
+    """Freund löscht seinen neuen Auftrag samt Dateien. Schon bezahlte Aufträge bleiben (Rückerstattung über die Werkstatt)."""
+    with WRITE, db() as con:
+        e = get_entry(con, link_id)
+        if not can_edit(e):
+            abort(400, _("Der Auftrag ist schon eingeplant und lässt sich nicht mehr löschen."))
+        if e["paid"]:
+            abort(400, _("Der Auftrag ist schon bezahlt. Bitte schreib der Werkstatt einen Kommentar."))
+        name = g.user["name"]
+        notify_workshop(con, e, lambda: _("{name} hat einen Auftrag gelöscht", name=name), url=public("index"))
+        refund(con, link_id)   # falls doch etwas abgebucht war; das Kontobuch selbst bleibt vollständig
+        drop_files(parts_of(con, link_id))
+        for img in (e["image"], e["photo"], e["video"]):
+            if img and os.path.exists(os.path.join(IMAGES, img)):
+                os.remove(os.path.join(IMAGES, img))
+        for table in ("parts", "comments", "status_log"):
+            con.execute(f"DELETE FROM {table} WHERE link_id = ?", (link_id,))
+        con.execute("DELETE FROM links WHERE id = ?", (link_id,))
+    return redirect(url_for("index"))
 
 
 @app.post("/entry/<int:link_id>/resubmit")
@@ -1441,31 +1583,33 @@ def friend_address(con, e):
                        "AND email IS NOT NULL", (e["user_id"],)).fetchone()
 
 
-def info_mail(e, to, lang, headline, comment=None, friend=False):
+def info_mail(e, to, lang, headline, comment=None, friend=False, url=None):
     """Kurze Mail zu einem Auftrag; headline() wird erst in der Sprache des Empfängers aufgerufen."""
     title = " ".join(e["title"].split())
     with in_lang(lang):
-        ctx = {"e": e, "headline": headline(), "comment": comment, "url": public("entry", link_id=e["id"]),
+        ctx = {"e": e, "headline": headline(), "comment": comment,
+               "url": url or public("entry", link_id=e["id"]),
                "profile_url": public("profile") if friend else None}
         return build_mail(to, f"#{e['id']:04d} {title}: {ctx['headline']}", render_template("mail_info.txt", **ctx),
                           lambda cid: render_template("mail_info.html", cid=cid, **ctx))
 
 
-def notify_workshop(con, e, headline=None, comment=None):
+def notify_workshop(con, e, headline=None, comment=None, url=None):
     """Mail und/oder ntfy-Nachricht an die Werkstatt, wenn ein Freund etwas einreicht oder schreibt
-    (Adresse und ntfy-Thema in Einstellungen → Werkstatt, beide getrennt pausierbar)."""
+    (Adresse und ntfy-Thema in Einstellungen → Werkstatt, beide getrennt pausierbar).
+    url ersetzt den Auftragslink, z. B. die Warteschlange, wenn der Auftrag gerade gelöscht wird."""
     name = g.user["name"]
     headline = headline or (lambda: _("Neuer Druckwunsch von {name}", name=name))
     lang = text_setting(con, "notify_lang")
     to = text_setting(con, "notify_email")
     if to and mail.configured() and not text_setting(con, "notify_mute"):
-        mail.send(info_mail(e, to, lang, headline, comment))
+        mail.send(info_mail(e, to, lang, headline, comment, url=url))
     topic = text_setting(con, "ntfy_url")
     if topic and not text_setting(con, "ntfy_mute"):
-        ntfy.send(topic, secret_state(con, "NTFY_TOKEN")[0], ntfy_message(e, lang, headline, comment))
+        ntfy.send(topic, secret_state(con, "NTFY_TOKEN")[0], ntfy_message(e, lang, headline, comment, url))
 
 
-def ntfy_message(e, lang, headline, comment=None):
+def ntfy_message(e, lang, headline, comment=None, url=None):
     """Push-Nachricht zu einem Auftrag: Überschrift als Titel, darunter Auftrag und Kommentar oder Filament und Stückzahl.
     Ein Tipp auf die Nachricht öffnet den Auftrag."""
     with in_lang(lang):
@@ -1476,7 +1620,8 @@ def ntfy_message(e, lang, headline, comment=None):
             if e["filament"]:
                 lines.append(f"{_('Filament')}: {e['filament']} · {color_name(e['color'])}")
             lines.append(f"{_('Stückzahl')}: {e['qty'] or 1}")
-        msg = {"title": headline(), "message": "\n".join(lines), "click": public("entry", link_id=e["id"]),
+        msg = {"title": headline(), "message": "\n".join(lines),
+               "click": url or public("entry", link_id=e["id"]),
                "tags": ["speech_balloon" if comment else "printer"]}
     if PUBLIC_URL:   # Symbol lädt die ntfy-App, also nur mit öffentlicher Adresse
         msg["icon"] = PUBLIC_URL + url_for("static", filename="icon-192.png")
@@ -1519,6 +1664,7 @@ def save_previews():
                 put_secret(con, key, "")
             elif value := request.form.get(key, "").strip()[:300]:
                 put_secret(con, key, value)
+        put_setting(con, "makerworld_api", "1" if request.form.get("makerworld_api") else "")
     return redirect(url_for("settings", tab="verbindungen") + "#vorschau")
 
 
@@ -1564,6 +1710,245 @@ def test_ntfy():
         "message": _("Klappt! Hier meldet sich PleasePrintit bei neuen Druckwünschen und Rückfragen."),
         "click": public("index")})
     return settings_page("meldungen", ntfy_ok=not fail, ntfy_err=fail), 502 if fail else 200
+
+
+def store_printer():
+    """Adresse und optionalen API-Schlüssel speichern. Leerer Schlüssel bleibt, „Entfernen“ löscht ihn."""
+    url = request.form.get("printer_url", "").strip()[:300]
+    if url and not moonraker.base_url(url):
+        abort(400, _("Das sieht nicht wie eine Drucker-Adresse aus, z. B. http://192.168.1.50:4408."))
+    cam = request.form.get("camera_url", "").strip()[:300] if "camera_url" in request.form else None
+    if cam and not camera.frame_url(cam):
+        abort(400, _("Das sieht nicht wie eine Kamera-Adresse aus, z. B. http://192.168.1.5:1984/api/frame.jpeg?src=k2."))
+    with db() as con:
+        put_setting(con, "printer_url", moonraker.base_url(url) if url else "")
+        if cam is not None:
+            put_setting(con, "camera_url", camera.frame_url(cam) if cam else "")
+        if request.form.get("clear_printer_key"):
+            put_secret(con, "MOONRAKER_API_KEY", "")
+        elif key := request.form.get("printer_key", "").strip()[:300]:
+            put_secret(con, "MOONRAKER_API_KEY", key)
+        stored = text_setting(con, "printer_url"), secret_state(con, "MOONRAKER_API_KEY")[0]
+    moonraker.forget()
+    return stored
+
+
+def printer_fail(err):
+    if err.code == "offline":
+        return _("Der Drucker ist nicht erreichbar.")
+    if err.code == "bad":
+        return _("Moonraker antwortet nicht verständlich.")
+    if err.code == "busy":
+        return _("Der Drucker druckt schon ({name}).", name=err.detail or "–")
+    return _("Der Drucker hat die Anfrage abgelehnt: {msg}.", msg=err.detail or _("unbekannt"))
+
+
+@app.post("/settings/printer")
+def save_printer():
+    store_printer()
+    return redirect(url_for("settings", tab="drucker") + "#drucker-k2")
+
+
+@app.post("/settings/printer/test")
+def test_printer():
+    """Adresse speichern und sofort prüfen, ob Moonraker antwortet."""
+    url, key = store_printer()
+    base = moonraker.base_url(url)
+    if not base:
+        abort(400, _("Das sieht nicht wie eine Drucker-Adresse aus, z. B. http://192.168.1.50:4408."))
+    try:
+        info = moonraker.check(base, key)
+    except moonraker.PrinterError as err:
+        return settings_page("drucker", printer_err=printer_fail(err)), 502
+    if info["klippy"] not in ("", "ready"):
+        return settings_page("drucker", printer_err=_(
+            "Moonraker antwortet, Klipper ist nicht bereit: {state}.", state=info["klippy"])), 502
+    return settings_page("drucker", printer_ok=True, printer_version=info["version"] or "–")
+
+
+@app.post("/entry/<int:link_id>/print")
+def start_print(link_id):
+    """Geslictes G-code an den K2 schicken. Der Auftragsstatus bleibt unverändert."""
+    f = request.files.get("gcode")
+    name = moonraker.gcode_name(link_id, f.filename if f else "")
+    if not f or not name:
+        abort(400, _("Nur .gcode-Dateien bis 100 MB."))
+    with db() as con:
+        if get_entry(con, link_id)["status"] != "geplant":
+            abort(400, _("Erst annehmen, dann an den Drucker senden."))
+        url, key = text_setting(con, "printer_url"), secret_state(con, "MOONRAKER_API_KEY")[0]
+    base = moonraker.base_url(url)
+    if not base:
+        abort(400, _("Trag zuerst die Adresse des Druckers unter Einstellungen ein."))
+    # Die Datei bleibt auf der Platte (nicht in /tmp, das ist im Container Arbeitsspeicher) und wird nur
+    # zeilenweise bzw. in Stücken gelesen: der Container hat 512 MB, ein G-code bis 100 MB (vorher bis über 400 MB belegt).
+    path = os.path.join(os.path.dirname(DB), "spool-" + secrets.token_hex(8) + ".gcode")
+    try:
+        f.save(path)
+        size = os.path.getsize(path)
+        if not size or size > MAX_MODEL:
+            abort(400, _("Nur .gcode-Dateien bis 100 MB."))
+        with open(path, "rb") as fh:
+            tools = creality.filaments(fh)
+        return send_print(link_id, base, key, name, path, tools)
+    finally:
+        if os.path.exists(path):
+            os.remove(path)
+
+
+def send_print(link_id, base, key, name, path, tools):
+    """CFS-Fächer prüfen, die Datei unter path hochladen und mit der Fachwahl starten."""
+    chosen = {tool["extruder"]: (request.form.get(f"slot-{tool['extruder']}") or "").strip() for tool in tools}
+    if any(not slot for slot in chosen.values()):
+        abort(400, _("Wähl für jede Farbe ein CFS-Fach."))
+    external = [slot == "ext" for slot in chosen.values()]
+    if any(external) and not all(external):
+        abort(400, _("Entweder alle Farben aus dem CFS oder alle vom Spulenhalter."))
+    host = urlparse(base).hostname or ""
+    known = {}
+    if not all(external):
+        try:
+            known = {slot["slot"]: slot for slot in creality.slots(host)}
+        except moonraker.PrinterError:
+            abort(400, _("Die CFS-Fächer sind nicht abrufbar."))
+        for slot in chosen.values():
+            if slot not in known:
+                abort(400, _("Dieses CFS-Fach gibt es gerade nicht: {slot}.", slot=slot))
+    try:
+        moonraker.upload(base, key, name, path)
+    except moonraker.PrinterError as err:
+        if err.code == "busy":
+            abort(400, _("Der Drucker druckt schon ({name}).", name=err.detail or "–"))
+        if err.code == "offline":
+            abort(400, _("Der Drucker ist nicht erreichbar."))
+        abort(400, _("Der Drucker hat den Start abgelehnt: {msg}.", msg=err.detail or _("unbekannt")))
+    try:
+        creality.begin(host, moonraker.gcode_root(base, key) + "/" + name, tools, chosen, known)
+    except moonraker.PrinterError as err:
+        abort(400, _("Die Datei liegt auf dem Drucker, der Start mit dem Fach ist fehlgeschlagen: {msg}.",
+                     msg=err.detail or _("unbekannt")))
+    with db() as con:
+        con.execute("UPDATE links SET print_file = ?, print_slots = ? WHERE id = ?",
+                    (name, slot_text(chosen), link_id))
+    return redirect(url_for("entry", link_id=link_id, druck="gestartet"))
+
+
+def _store_once(row_id, column, filename, write):
+    """write(path) legt die Datei ab (True = geklappt); die Spalte wird nur gesetzt, solange sie noch leer ist.
+    Das Laden läuft ohne Schreibsperre, damit ein langsamer Drucker die App nicht aufhält."""
+    assert column in ("photo", "video")
+    path = os.path.join(IMAGES, filename(row_id))
+    if not write(path):
+        return
+    with WRITE, db() as con:
+        if con.execute(f"UPDATE links SET {column} = ? WHERE id = ? AND COALESCE({column}, '') = ''",
+                       (os.path.basename(path), row_id)).rowcount != 1:
+            os.remove(path)
+
+
+def _capture_photo(url, row_id):
+    data = camera.fetch(url)
+    ext = image_ext(data) if data else None
+    if not ext:
+        return
+
+    def write(path):
+        with open(path, "wb") as out:
+            out.write(data)
+        return True
+    _store_once(row_id, "photo", lambda i: f"{i}-foto-{secrets.token_hex(4)}.{ext}", write)
+
+
+def _capture_video(printer, name, row_id):
+    host = urlparse(printer).hostname
+    if not host:
+        return
+    picked = creality.pick_video(creality.videos(host), name)
+    if not picked:
+        return
+    _store_once(row_id, "video", lambda i: f"{i}-zeitraffer-{secrets.token_hex(4)}.mp4",
+                lambda path: creality.fetch_video(host, picked.get("videoname"), path))
+
+
+CAPTURE_TRIES = {}   # Job → Versuche; ponytail: nur im Speicher, nach einem Neustart beginnt die Zählung neu
+CAPTURE_MAX = 40     # 40 × 15 s = 10 Minuten nach „fertig“; danach kommt kein Zeitraffer mehr
+
+
+def capture_due():
+    """Standbild und Zeitraffer speichern, wenn der Drucker den gesendeten Job als fertig meldet. Der Status bleibt.
+    Erst die Datenbank fragen: nur Aufträge aus der App, nur was noch fehlt, und höchstens CAPTURE_MAX Versuche.
+    Sonst würde der Zeitraffer (bis 100 MB) alle 15 s neu geladen, solange der Drucker „fertig“ meldet."""
+    with db() as con:
+        url = text_setting(con, "camera_url")
+        printer = text_setting(con, "printer_url")
+        key = secret_state(con, "MOONRAKER_API_KEY")[0] if printer else ""
+    if not printer:
+        return
+    seen = moonraker.cached_status(printer, key)
+    name = camera.leaf(seen.get("filename"))
+    if not seen.get("ok") or seen.get("state") != "complete" or not name:
+        return
+    with db() as con:
+        row = con.execute("SELECT id, COALESCE(photo, '') = '' AS photo, COALESCE(video, '') = '' AS video "
+                          "FROM links WHERE print_file = ? ORDER BY id DESC LIMIT 1", (name,)).fetchone()
+    if not row or not ((url and row["photo"]) or row["video"]):
+        return
+    CAPTURE_TRIES[name] = CAPTURE_TRIES.get(name, 0) + 1
+    if CAPTURE_TRIES[name] > CAPTURE_MAX:
+        return
+    if url and row["photo"]:
+        try:
+            _capture_photo(url, row["id"])
+        except Exception:
+            app.logger.exception("Kamera-Standbild fehlgeschlagen")
+    if row["video"]:
+        try:
+            _capture_video(printer, name, row["id"])
+        except Exception:
+            app.logger.exception("Zeitraffer fehlgeschlagen")
+
+
+def run_camera():
+    """Im Web-Worker: fertige Drucke fotografieren und den Zeitraffer holen. Tests rufen capture_due direkt auf."""
+    while True:
+        try:
+            capture_due()
+        except Exception:
+            app.logger.exception("Kamera-Standbild fehlgeschlagen")
+        time.sleep(15)
+
+
+@app.get("/entry/<int:link_id>/camera")
+def order_camera(link_id):
+    """Aktuelles Kamerabild, nur solange der Drucker die Datei dieses Auftrags druckt oder pausiert."""
+    with db() as con:
+        e = get_entry(con, link_id)
+        url = text_setting(con, "camera_url")
+        printer = text_setting(con, "printer_url")
+        key = secret_state(con, "MOONRAKER_API_KEY")[0] if printer else ""
+        wanted = e["print_file"] or ""
+    seen = moonraker.cached_status(printer, key) if printer else {}
+    if (not url or not wanted or not seen.get("ok") or seen.get("state") not in ("printing", "paused")
+            or camera.leaf(seen.get("filename")) != wanted):
+        abort(404)
+    data = camera.fetch(url)
+    if not data:
+        abort(404)
+    ext = image_ext(data) or "jpg"
+    resp = app.response_class(data, mimetype="image/jpeg" if ext == "jpg" else f"image/{ext}")
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@app.get("/video/<name>")
+def order_video(name):
+    """Gespeicherter Zeitraffer. Dieselbe Berechtigung wie das Foto."""
+    with db() as con:
+        e = con.execute("SELECT id FROM links WHERE video = ?", (name,)).fetchone()
+        if not e:
+            abort(404)
+        get_entry(con, e["id"])
+    return send_from_directory(IMAGES, name)
 
 
 @app.post("/entry/<int:link_id>/model")
@@ -2049,6 +2434,9 @@ def settings_page(tab, **extra):
                                datenschutz=text_setting(con, "datenschutz"),
                                ntfy_url=text_setting(con, "ntfy_url"), ntfy_mute=text_setting(con, "ntfy_mute"),
                                ntfy_token=secret_state(con, "NTFY_TOKEN")[1],
+                               printer_url=text_setting(con, "printer_url"), makerworld_api=text_setting(con, "makerworld_api"),
+                               camera_url=text_setting(con, "camera_url"),
+                               printer_key=secret_state(con, "MOONRAKER_API_KEY")[1],
                                bambuddy_url=text_setting(con, "bambuddy_url"),
                                spoolman_url=text_setting(con, "spoolman_url"),
                                empty_colors={f"c:{r[0]}" for r in con.execute("SELECT id FROM colors WHERE empty")},
@@ -2058,6 +2446,8 @@ def settings_page(tab, **extra):
                                bb_price_rule=text_setting(con, "bambuddy_price_rule") or "highest",
                                bb_sync_state=text_setting(con, "bambuddy_sync_state"),
                                sm_minutes=int(setting(con, "spoolman_sync_minutes")),
+                               sm_price=text_setting(con, "spoolman_price") or "max",
+                               sm_price_down=text_setting(con, "spoolman_price_down"),
                                sm_synced=bool(text_setting(con, "spoolman_synced")),
                                sm_sync_state=text_setting(con, "spoolman_sync_state"),
                                template=i18n.PRIVACY_TEMPLATES.get(g.lang, DATENSCHUTZ_TEMPLATE), **extra)
@@ -2573,8 +2963,13 @@ def save_spoolman_sync():
     minutes = request.form.get("minutes", "")
     if not re.fullmatch(r"[0-9]{1,5}", minutes) or int(minutes) > 10080:
         abort(400)
+    price = request.form.get("price", "max")
+    if price not in (*SPOOLMAN_PRICE, "off"):
+        abort(400)
     with db() as con:
         put_setting(con, "spoolman_sync_minutes", int(minutes))
+        put_setting(con, "spoolman_price", price)
+        put_setting(con, "spoolman_price_down", "1" if request.form.get("price_down") else "")
     return redirect(url_for("settings", tab="filamente") + "#spoolman-sync")
 
 
@@ -2601,16 +2996,46 @@ def number(v):
     return v if type(v) in (int, float) and 0 <= v < 10**9 else None
 
 
+def spool_material(con, f):
+    """Sorte für ein Spoolman-Filament → (Name, Dichte) oder (None, None).
+    Reihenfolge: schon vorhandene Sorte gleichen Namens, dann bekannte Sorte, sonst der Name aus Spoolman
+    (z. B. „PLA Basic“, Issue #29) mit der Dichte aus Spoolman."""
+    raw = " ".join(str(f.get("material") or "").split())[:40]
+    if not raw or raw.casefold() == RANDOM.casefold():
+        return None, None
+    local = con.execute("SELECT name, density FROM filaments WHERE name = ? COLLATE NOCASE", (raw,)).fetchone()
+    if local:
+        return local["name"], local["density"]
+    if kind_ := spool_type(raw, None):
+        return kind_, FILAMENT_TYPES[kind_]
+    d = number(f.get("density"))
+    return raw, d if d and 0.3 <= d <= 3 else FILAMENT_TYPES["PLA"]
+
+
+def spool_hex(f):
+    """Farbe der Spule; Mehrfarben-Filamente (nur multi_color_hexes) zeigen ihre erste Farbe."""
+    raw = f.get("color_hex") or str(f.get("multi_color_hexes") or "").split(",")[0]
+    rgb = "#" + str(raw).strip()[:6].lower()
+    return rgb if HEX_RE.match(rgb) else None
+
+
+SPOOLMAN_PRICE = {"max": max, "avg": lambda v: round(sum(v) / len(v), 2), "min": min}
+
+
 def add_spoolman(con, spools, with_prices):
-    """→ (neue Farben, geänderte Preise, leere Farben, übersprungene Spulen als Text)."""
-    colors, prices, skipped, in_stock = {}, {}, set(), set()
+    """→ (neue Farben, geänderte Preise, leere Farben, übersprungene Spulen als Text).
+    Farben aus Spoolman merken sich die Spoolman-Filament-ID: Umbenennen erzeugt keine Doppelten, und was aus
+    Spoolman ganz verschwindet, wird ausgeblendet. Von Hand angelegte Farben ohne Gegenstück bleiben, wie sie sind."""
+    colors, prices, skipped, in_stock, sids, seen = {}, {}, set(), set(), {}, set()
+    densities = {}
     for sp in spools:
         f = sp.get("filament") if isinstance(sp, dict) else None
         if not isinstance(f, dict):
             continue
-        kind_ = spool_type(f.get("material"), None)
-        rgb = "#" + str(f.get("color_hex") or "")[:6].lower()
-        rgb = rgb if HEX_RE.match(rgb) else None
+        sid = f.get("id") if type(f.get("id")) is int else None
+        seen.add(sid)
+        kind_, density = spool_material(con, f)
+        rgb = spool_hex(f)
         name = str(f.get("name") or "").strip()[:40] or rgb
         left, used_up = number(sp.get("remaining_weight")), sp.get("archived") is True
         used_up = used_up or left == 0
@@ -2618,44 +3043,70 @@ def add_spoolman(con, spools, with_prices):
             if not used_up:
                 skipped.add(" ".join(str(f[k]) for k in ("material", "name") if f.get(k))[:80] or "?")
             continue
+        densities.setdefault(kind_, density)
         key = (kind_, name.casefold())
         old = colors.get(key, (name, None, True))
         colors[key] = (old[0], old[1] or rgb, old[2] and used_up)
+        if sid is not None:
+            sids.setdefault(sid, key)
         if left and not used_up:
             in_stock.add(key)
         price = number(sp.get("price"))
         price = number(f.get("price")) if price is None else price
         weight = number(sp.get("initial_weight")) or number(f.get("weight"))
         if price and weight and not used_up and 0 < (per_kg := round(price / weight * 1000, 2)) <= 1000:
-            prices[kind_] = max(per_kg, prices.get(kind_, 0))
-    have = {(r["filament"], r["name"].casefold()) for r in con.execute(
-        "SELECT f.name AS filament, c.name FROM colors c JOIN filaments f ON f.id = c.filament_id")}
+            prices.setdefault(kind_, []).append(per_kg)
+
+    def filament_id(kind_):
+        con.execute("INSERT OR IGNORE INTO filaments (name, density) VALUES (?, ?)", (kind_, densities[kind_]))
+        return con.execute("SELECT id FROM filaments WHERE name = ?", (kind_,)).fetchone()[0]
+
+    def local():
+        return {(r["filament"], r["name"].casefold()): r for r in con.execute(
+            "SELECT c.id, c.name, c.spoolman_id, f.name AS filament FROM colors c "
+            "JOIN filaments f ON f.id = c.filament_id")}
+
+    # Umbenannt oder andere Sorte in Spoolman: dieselbe Farbe nachziehen (Aufträge behalten ihren alten Text)
+    have = local()
+    for row in list(have.values()):
+        key = sids.get(row["spoolman_id"])
+        if key and key != (row["filament"], row["name"].casefold()) and key not in have:
+            name, rgb, _empty = colors[key]
+            con.execute("UPDATE colors SET name = ?, hex = COALESCE(?, hex), filament_id = ? WHERE id = ?",
+                        (name, rgb, filament_id(key[0]), row["id"]))
+            have = local()
+    key_sid = {key: sid for sid, key in sids.items()}
     added = 0
-    for (kind_, key), (name, rgb, empty) in colors.items():
-        if (kind_, key) in have or empty or not rgb:
-            if (kind_, key) not in have and not empty:
-                skipped.add(f"{kind_} {name}"[:80])
+    for key, (name, rgb, empty) in colors.items():
+        if key in have:
+            if have[key]["spoolman_id"] is None and key in key_sid:   # passende Farbe gehört ab jetzt zu Spoolman
+                con.execute("UPDATE colors SET spoolman_id = ? WHERE id = ?", (key_sid[key], have[key]["id"]))
             continue
-        con.execute("INSERT OR IGNORE INTO filaments (name, density) VALUES (?, ?)", (kind_, FILAMENT_TYPES[kind_]))
-        fid = con.execute("SELECT id FROM filaments WHERE name = ?", (kind_,)).fetchone()[0]
-        con.execute("INSERT INTO colors (filament_id, name, hex) VALUES (?, ?, ?)", (fid, name, rgb))
+        if empty or not rgb:
+            if not empty:
+                skipped.add(f"{key[0]} {name}"[:80])
+            continue
+        con.execute("INSERT INTO colors (filament_id, name, hex, spoolman_id) VALUES (?, ?, ?, ?)",
+                    (filament_id(key[0]), name, rgb, key_sid.get(key)))
         added += 1
     empties = 0
-    for r in con.execute("SELECT c.id, c.name, f.name AS filament FROM colors c "
-                         "JOIN filaments f ON f.id = c.filament_id").fetchall():
-        key = (r["filament"], r["name"].casefold())
+    for key, row in local().items():
         match = colors.get(key)
-        empty = bool(match and match[2])   # nicht in Spoolman → sichtbar
+        # nicht in Spoolman → sichtbar; aus Spoolman ganz entfernt (gemerkte ID fehlt) → ausgeblendet
+        empty = bool(match[2]) if match else row["spoolman_id"] is not None and row["spoolman_id"] not in seen
         con.execute("UPDATE colors SET empty = ?, spoolman_has_stock = ? WHERE id = ?",
-                    (empty, key in in_stock, r["id"]))
+                    (empty, key in in_stock, row["id"]))
         empties += empty
     updated = 0
-    for kind_, price in prices.items() if with_prices else ():
+    pick = SPOOLMAN_PRICE.get(text_setting(con, "spoolman_price") or "max")
+    down = bool(text_setting(con, "spoolman_price_down"))
+    for kind_, values in prices.items() if with_prices and pick else ():
+        price = pick(values)
         # Ein Bambuddy-Preis in einer früheren Währung ist kein gültiger Vergleichswert.
         updated += con.execute("UPDATE filaments SET price_kg = ?, bambuddy_price = 0, bambuddy_price_currency = NULL "
-                               "WHERE name = ? AND (price_kg IS NULL OR price_kg < ? OR "
+                               "WHERE name = ? AND (price_kg IS NULL OR price_kg < ? OR (? AND price_kg != ?) OR "
                                "(bambuddy_price_currency IS NOT NULL AND bambuddy_price_currency != ?))",
-                               (price, kind_, price, workshop_currency(con))).rowcount
+                               (price, kind_, price, down, price, workshop_currency(con))).rowcount
     return added, updated, empties, sorted(skipped)
 
 

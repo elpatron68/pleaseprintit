@@ -1,11 +1,12 @@
 {% extends "base.html" %}
-{% from "_macros.html" import icon, badge, nr, filament_chip, thumb, grams, printer with context %}
+{% from "_macros.html" import icon, badge, nr, filament_chip, thumb, grams, printer, printer_state with context %}
 {% block body %}
 <div class="pagehead rise">
   <div><p class="eyebrow">{{ _('Werkstatt · Archiv') if arch else _('Werkstatt · Warteschlange') if g.admin else _('Hallo {name}', name=g.user.name) }}</p>
     <h1>{{ _('Archiv') if arch else _('Aufträge') if g.admin else _('Meine Aufträge') }}<span class="count">{{ '%02d'|format(entries|length) }}</span></h1></div>
   <a class="btn btn-primary" href="{{ url_for('new') }}">{{ icon('plus') }}{{ _('Neuer Auftrag') }}</a>
 </div>
+{% if g.admin and not arch %}{{ printer_state(machine) }}{% endif %}
 
 {% set total = counts.values()|sum %}
 {% if total %}

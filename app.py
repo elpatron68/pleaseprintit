@@ -643,7 +643,7 @@ MAX_VOLUME = 1_000_000   # cm³ = 1 m³; mehr kann kein Hobbydrucker
 # --- Anmeldung und Rechte -------------------------------------------------
 
 PUBLIC = {"index", "login", "static", "invite", "legal", "robots", "forgot", "reset", "set_lang", "slicer_file"}
-PAGES = {"entry", "new", "edit_order", "profile", "users", "settings", "stats_page"}   # ohne Anmeldung → Login, danach zurück
+PAGES = {"entry", "new", "profile", "users", "settings", "stats_page"}   # ohne Anmeldung → Login, danach zurück
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 ADMIN_ONLY = {"save_previews", "save_currency", "save_cost_estimate", "save_print_time", "save_look", "set_status", "attach_model", "price_parts", "delete_part", "users", "create_invite", "toggle_user", "settings", "save_bed",
               "add_filament", "delete_filament", "add_color", "delete_color", "save_filament_price",
@@ -1087,12 +1087,11 @@ def archive():
     return redirect(safe_next())
 
 
-def new_page(error=None, code=200, edit=None):
+def new_page(error=None, code=200):
     with db() as con:
         prepay = pay_mode(con) if g.user and g.user["prepay"] else ""
         return render_template("new.html", error=error, options=filament_options(con), bed=bed(con), prepay=prepay,
-                               balance=balance(con, g.user["id"]) if prepay == "credit" else None, edit=edit,
-                               choice=choice_value(con, edit) if edit else ""), code
+                               balance=balance(con, g.user["id"]) if prepay == "credit" else None), code
 
 
 def choice_value(con, e):
@@ -1108,12 +1107,12 @@ def choice_value(con, e):
 
 
 def own_open(con, link_id):
-    """Eigener Auftrag, solange er neu ist. Fremde bleiben 404, alles später ist 403."""
-    e = get_entry(con, link_id)
-    if not owns(e):
-        abort(403)
+    """Eigener Auftrag, solange er neu und nicht archiviert ist. Fremde bleiben 404, sonst 400."""
+    e = con.execute("SELECT * FROM links WHERE id = ?", (link_id,)).fetchone()
+    if not e or not owns(e):
+        abort(404)
     if e["status"] != "neu" or e["archived"]:
-        abort(403, _("Den Auftrag kannst du nur ändern oder löschen, solange er neu ist."))
+        abort(400, _("Den Auftrag kannst du nur ändern oder löschen, solange er neu ist."))
     return e
 
 
@@ -1351,122 +1350,38 @@ def remove_files(paths):
             os.remove(path)
 
 
-@app.get("/entry/<int:link_id>/edit")
-def edit_order(link_id):
-    with db() as con:
-        e = own_open(con, link_id)
-    return new_page(edit=e)
-
-
 @app.post("/entry/<int:link_id>/edit")
 def save_order(link_id):
-    """Eigener Auftrag, solange er neu ist: Titel, Stückzahl, Filament. Link oder Dateien nur, wenn etwas Neues kommt."""
-    files = [f for f in request.files.getlist("model") if f.filename]
-    url = request.form.get("url", "").strip()[:2000]
-    with db() as con:
+    """Eigener Auftrag, solange er neu ist: Titel, Stückzahl, Filament und Farbe. Das Modell bleibt."""
+    title = request.form.get("title", "").strip()[:200]
+    if not title:
+        abort(400, _("Bitte einen Titel eingeben."))
+    with WRITE, db() as con:
         e = own_open(con, link_id)
-    if len(files) > MAX_PARTS:
-        return new_page(_("Höchstens {n} Dateien pro Auftrag.", n=MAX_PARTS), 400, e)
-    if url and (urlparse(url).scheme not in ("http", "https") or not urlparse(url).hostname):
-        return new_page(_("Bitte einen Link mit http:// oder https:// eingeben."), 400, e)
-    models = store_models(files) if files else None
-    if files and not models:
-        return new_page(_("Nur echte STL-, 3MF- oder STEP-Dateien bis 100 MB."), 400, e)
-    axes = [request.form.getlist(k) for k in ("dims_x", "dims_y", "dims_z")]
-    sizes = [parse_dims({"dims_x": x, "dims_y": y, "dims_z": z}) for x, y, z in zip(*axes)]
-    shot = read_upload_image(request.files.get("image"))
-    preview_hit = fetch_preview(url) if url and url != (e["url"] or "") and not files else None
-    gone, err, kept = [], None, False
-    try:
-        with WRITE, db() as con:
-            e = own_open(con, link_id)
-            fresh = parse_choice(con, request.form.get("choice"))
-            if not fresh and con.execute("SELECT 1 FROM filaments").fetchone():
-                err = _("Bitte Filament und Farbe auswählen.")
-            else:
-                filament, color, color_hex = fresh or (None, None, None)
-                for dims in sizes if models else []:
-                    if dims and not fits(dims, bed(con)):
-                        err = _("Das Modell ({dims} mm) passt nicht in den Druckbereich ({bed} mm).",
-                                dims=dec(fmt_dims(dims)), bed=dec(fmt_dims(bed(con))))
-                if models and not err:
-                    extra = max(0, sum(m["size"] for m in models) - (e["size"] or 0))
-                    err = limit_error(con, extra, slots=False)
-            if err:
-                con.rollback()
-            else:
-                current = e["url"] or ""
-                url_changed = url != current
-                old_image = e["image"]
-                title = request.form.get("title", "").strip()[:200]
-                qty = parse_qty(request.form)
-                if not title:
-                    if models:
-                        title = os.path.splitext(models[0]["file_name"])[0]
-                    elif preview_hit and (preview_hit["title"] or url):
-                        title = preview_hit["title"] or domain(url)
-                    else:
-                        title = e["title"]
-                changed = (qty != (e["qty"] or 1) or filament != e["filament"] or color != e["color"]
-                           or bool(models) or (url_changed and bool(url)))
-                old_parts = parts_of(con, link_id)
-                if models and url_changed and url:
-                    err = _("Bitte entweder einen Link oder eine 3D-Datei angeben.")
-                    con.rollback()
-                elif models:
-                    con.execute("DELETE FROM parts WHERE link_id = ?", (link_id,))
-                    for i, m in enumerate(models):
-                        m["dims"] = sizes[i] if i < len(sizes) else None
-                        add_part(con, link_id, m)
-                    con.execute("UPDATE links SET url = '', site = NULL, title = ?, qty = ?, filament = ?, color = ?, "
-                                "color_hex = ? WHERE id = ?", (title, qty, filament, color, color_hex, link_id))
-                    sync_parts(con, link_id)
-                    gone = discard_parts(old_parts)
-                    con.execute("UPDATE links SET image = NULL WHERE id = ?", (link_id,))
-                    add_thumbnail(con, link_id, models[0])
-                elif url_changed and url:
-                    con.execute("DELETE FROM parts WHERE link_id = ?", (link_id,))
-                    dims = fmt_dims(sizes[0]) if sizes and sizes[0] else None
-                    con.execute("UPDATE links SET url = ?, site = ?, file = NULL, file_name = NULL, size = 0, volume = NULL, "
-                                "dims = ?, title = ?, qty = ?, filament = ?, color = ?, color_hex = ? WHERE id = ?",
-                                (url, preview_hit["site"] if preview_hit else None, dims, title, qty, filament, color,
-                                 color_hex, link_id))
-                    gone = discard_parts(old_parts)
-                    con.execute("UPDATE links SET image = NULL WHERE id = ?", (link_id,))
-                    pic = shot or (preview_hit["image"] if preview_hit else None)
-                    if pic:
-                        save_image(con, link_id, *pic)
-                elif url_changed:
-                    err = _("Bitte entweder einen Link oder eine 3D-Datei angeben.")
-                    con.rollback()
-                else:
-                    con.execute("UPDATE links SET title = ?, qty = ?, filament = ?, color = ?, color_hex = ? WHERE id = ?",
-                                (title, qty, filament, color, color_hex, link_id))
-                    if shot and current:
-                        save_image(con, link_id, *shot)
-                if not err:
-                    kept_image = con.execute("SELECT image FROM links WHERE id = ?", (link_id,)).fetchone()[0]
-                    if old_image and old_image != kept_image:
-                        gone.append(os.path.join(IMAGES, old_image))
-                    if changed:
-                        retouch_price(con, link_id)
-                    name = g.user["name"]
-                    notify_workshop(con, get_entry(con, link_id), lambda: _("Auftrag geändert von {name}", name=name))
-        if err:
-            return new_page(err, 400, e)
-        kept = True
-        remove_files(gone)
-        return redirect(url_for("entry", link_id=link_id))
-    finally:
-        if models and not kept:
-            drop_files(models)
+        fresh = parse_choice(con, request.form.get("choice"))
+        if not fresh and con.execute("SELECT 1 FROM filaments").fetchone():
+            abort(400, _("Bitte Filament und Farbe auswählen."))
+        filament, color, color_hex = fresh or (None, None, None)
+        qty = parse_qty(request.form)
+        changed = (title != e["title"] or qty != (e["qty"] or 1)
+                   or filament != e["filament"] or color != e["color"])
+        con.execute("UPDATE links SET title = ?, qty = ?, filament = ?, color = ?, color_hex = ? WHERE id = ?",
+                    (title, qty, filament, color, color_hex, link_id))
+        if changed:
+            retouch_price(con, link_id)
+            name = g.user["name"]
+            notify_workshop(con, get_entry(con, link_id), lambda: _("{name} hat einen Auftrag geändert", name=name))
+    return redirect(url_for("entry", link_id=link_id))
 
 
 @app.post("/entry/<int:link_id>/delete")
 def delete_order(link_id):
-    """Eigener Auftrag, solange er neu ist: Dateien, Bilder, Kommentare und der Auftrag selbst. Guthaben kommt zurück."""
+    """Eigener Auftrag, solange er neu ist: Dateien, Bilder, Kommentare und der Auftrag selbst.
+    Ein schon bezahlter Auftrag bleibt liegen, die Rückerstattung klärt die Werkstatt."""
     with db() as con:
         e = own_open(con, link_id)
+        if e["paid"]:
+            abort(400, _("Ein bezahlter Auftrag lässt sich nicht löschen. Schreib der Werkstatt einen Kommentar, dann klärt ihr die Rückerstattung."))
         parts = parts_of(con, link_id)
         gone = discard_parts(parts) + discard_image(e)
         if e["photo"]:
@@ -1474,7 +1389,7 @@ def delete_order(link_id):
         if e["video"]:
             gone.append(os.path.join(IMAGES, e["video"]))
         name = g.user["name"]
-        notify_workshop(con, e, lambda: _("Auftrag zurückgezogen von {name}", name=name), url=public("index"))
+        notify_workshop(con, e, lambda: _("{name} hat einen Auftrag gelöscht", name=name), url=public("index"))
         refund(con, link_id)
         con.execute("UPDATE links SET successor = NULL WHERE successor = ?", (link_id,))
         con.execute("DELETE FROM comments WHERE link_id = ?", (link_id,))
@@ -1539,6 +1454,7 @@ def entry(link_id):
         page = dict(e=e, place=queue_place(con, e),
                     can_repeat=owns(e) and e["status"] in PRINTED and repeat_color_available(con, e),
                     can_edit=owns(e) and e["status"] == "neu" and not e["archived"],
+                    choice=choice_value(con, e),
                     owner=owner["name"] if owner else _("ich"), bed=bed(con),
                     cost=cost, shown_cost=shown_cost, estimate_mode=estimate_mode,
                     advanced=rates is not None, waiting_for_time=waiting_for_time,

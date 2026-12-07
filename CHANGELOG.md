@@ -9,7 +9,7 @@ Alle wichtigen Änderungen an PleasePrintit. Versionen folgen [Semantic Versioni
 ### Neu
 - **Creality K2 über Moonraker:** Unter Einstellungen → Drucker trägst du die Adresse des Druckers ein (am K2 Port 4408). Die Warteschlange zeigt, ob er erreichbar ist und was gerade läuft. Bei einem angenommenen Auftrag schickst du das in Creality Print geslicte G-code an den Drucker und startest es. Der Auftragsstatus bleibt dabei auf „geplant“.
 - **CFS-Fach beim Start:** Beim Senden wählst du das Fach (1A–1D) oder den Spulenhalter. Enthält das G-code mehrere Farben, kommt je Farbe ein Fach. Die Zuordnung gilt nur für diesen Druck.
-- **Eigene Aufträge ändern und löschen:** Solange ein Auftrag neu ist, kann der Freund Titel, Stückzahl, Filament und das Modell ändern oder den Auftrag löschen. Ab „geplant“ bleibt er liegen. Die Werkstatt bekommt eine Meldung.
+- **Eigene Aufträge ändern und löschen:** Solange ein Auftrag neu ist, kann der Freund auf der Auftragsseite Titel, Stückzahl, Filament und Farbe ändern oder den Auftrag löschen. Ab „geplant“ bleibt er liegen. Ein schon bezahlter Auftrag lässt sich nicht löschen. Die Werkstatt bekommt eine Meldung.
 - **Bild von der K2-Kamera:** Ist die JPEG-Adresse von go2rtc eingetragen, speichert die App ein Standbild, sobald der Drucker den gesendeten Job als fertig meldet. Der Auftrag bleibt „geplant“. Das Bild sieht der Auftraggeber im Auftrag, und es geht mit der Mail „Gedruckt“ mit. Solange genau diese Datei druckt, sehen Werkstatt und Auftraggeber ein Livebild.
 - **Zeitraffer vom Drucker:** Meldet der Drucker den gesendeten Auftrag als fertig, holt die App die passende MP4 und zeigt sie im Auftrag. Werkstatt und Auftraggeber können sie abspielen. Die Mail „Gedruckt“ bleibt beim Standbild.
 

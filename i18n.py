@@ -130,15 +130,13 @@ T = {
         ("It works! PleasePrintit will notify you here about new print requests and questions.",
          "Ça marche ! PleasePrintit te préviendra ici des nouvelles demandes d'impression et des questions."),
     "Neuer Druckwunsch von {name}": ("New print request from {name}", "Nouvelle demande d'impression de {name}"),
-    "Auftrag geändert von {name}": ("Request changed by {name}", "Demande modifiée par {name}"),
-    "Auftrag zurückgezogen von {name}": ("Request withdrawn by {name}", "Demande retirée par {name}"),
+    "{name} hat einen Auftrag geändert": ("{name} changed a request", "{name} a modifié une demande"),
+    "{name} hat einen Auftrag gelöscht": ("{name} deleted a request", "{name} a supprimé une demande"),
     "Auftrag ändern": ("Edit request", "Modifier la demande"),
-    "Was soll anders werden?": ("What should change?", "Qu’est-ce qui doit changer ?"),
-    "Nur ausfüllen, wenn du den Link oder die Dateien ersetzen willst. Sonst bleibt das Modell.":
-        ("Fill this in only when you want to replace the link or the files. Otherwise the model stays.",
-         "Ne remplis ceci que pour remplacer le lien ou les fichiers. Sinon, le modèle reste."),
-    "Änderungen speichern": ("Save changes", "Enregistrer les modifications"),
     "Auftrag löschen": ("Delete request", "Supprimer la demande"),
+    "Ein bezahlter Auftrag lässt sich nicht löschen. Schreib der Werkstatt einen Kommentar, dann klärt ihr die Rückerstattung.":
+        ("A paid request can’t be deleted. Write the workshop a comment, then you can sort out the refund.",
+         "Une demande déjà payée ne peut pas être supprimée. Écris un commentaire à l’atelier, vous réglerez le remboursement."),
     "Der Auftrag und die Dateien werden entfernt. Das lässt sich nicht rückgängig machen.":
         ("The request and its files will be removed. This cannot be undone.",
          "La demande et les fichiers seront supprimés. C’est irréversible."),

@@ -190,39 +190,32 @@ assert con.execute("SELECT color, color_hex FROM links WHERE id = ?", (zufall_id
 # Freund ändert und löscht nur eigene Aufträge, und nur solange sie neu sind
 r = ben.post("/orders", data={"url": "http://127.0.0.1/mein", "choice": f"c:{cid}", "title": "Mein Teil", "qty": "2"})
 mein = int(r.headers["Location"].rsplit("/", 1)[1])
-assert "Auftrag ändern" in ben.get(f"/entry/{mein}").data.decode()
+page = ben.get(f"/entry/{mein}").data.decode()
+assert "Auftrag ändern" in page and "Endgültig löschen" in page and f'value="c:{cid}" required checked' in page
 assert "Auftrag ändern" not in admin.get(f"/entry/{mein}").data.decode()
-assert admin.post(f"/entry/{mein}/delete").status_code == 403
-page = ben.get(f"/entry/{mein}/edit").data.decode()
-assert "Änderungen speichern" in page and "http://127.0.0.1/mein" in page and f'value="c:{cid}" required checked' in page
+assert admin.post(f"/entry/{mein}/edit", data={"title": "Fremd", "qty": "1", "choice": f"c:{cid}"}).status_code == 404
+assert admin.post(f"/entry/{mein}/delete").status_code == 404
 notes = []
 real_notify = A.notify_workshop
 A.notify_workshop = lambda *a, **k: notes.append(a[2]() if len(a) > 2 and a[2] else "")
-assert ben.post(f"/entry/{mein}/edit", data={"url": "http://127.0.0.1/anders", "choice": f"c:{cid}",
-    "model": (io.BytesIO(STL), "a.stl")}, content_type="multipart/form-data").status_code == 400
-assert con.execute("SELECT url FROM links WHERE id = ?", (mein,)).fetchone()[0] == "http://127.0.0.1/mein"
-assert ben.post(f"/entry/{mein}/edit", data={"title": "Umbenannt", "qty": "4", "choice": f"r:{fid}",
-                                            "url": "http://127.0.0.1/mein"}).status_code == 302
+assert ben.post(f"/entry/{mein}/edit", data={"title": "Umbenannt", "qty": "4", "choice": f"r:{fid}"}).status_code == 302
 assert con.execute("SELECT title, qty, color, url FROM links WHERE id = ?", (mein,)).fetchone() == (
     "Umbenannt", 4, "Random", "http://127.0.0.1/mein")
-assert ben.post(f"/entry/{mein}/edit", data={"title": "Umbenannt", "choice": f"r:{fid}", "url": "http://127.0.0.1/mein",
-    "model": (io.BytesIO(STL), "neu.stl")}, content_type="multipart/form-data").status_code == 302
-assert con.execute("SELECT url, file_name FROM links WHERE id = ?", (mein,)).fetchone() == ("", "neu.stl")
-stored = con.execute("SELECT file FROM parts WHERE link_id = ?", (mein,)).fetchone()[0]
 ben.post(f"/entry/{mein}/comment", data={"text": "doch nicht"})
 admin.post(f"/entry/{mein}/status", data={"status": "geplant"})
-assert ben.get(f"/entry/{mein}/edit").status_code == 403
-assert ben.post(f"/entry/{mein}/delete").status_code == 403
+assert ben.post(f"/entry/{mein}/edit", data={"title": "Umbenannt", "qty": "4", "choice": f"r:{fid}"}).status_code == 400
+assert ben.post(f"/entry/{mein}/delete").status_code == 400
 assert "Auftrag löschen" not in ben.get(f"/entry/{mein}").data.decode()
 admin.post(f"/entry/{mein}/status", data={"status": "neu"})
+con.execute("UPDATE links SET paid = 1 WHERE id = ?", (mein,)); con.commit()
+assert ben.post(f"/entry/{mein}/delete").status_code == 400
+assert con.execute("SELECT 1 FROM links WHERE id = ?", (mein,)).fetchone()
+con.execute("UPDATE links SET paid = 0 WHERE id = ?", (mein,)); con.commit()
 assert ben.post(f"/entry/{mein}/delete").status_code == 302
-assert not os.path.exists(os.path.join(A.MODELS, stored))
 assert con.execute("SELECT 1 FROM links WHERE id = ?", (mein,)).fetchone() is None
-assert con.execute("SELECT COUNT(*) FROM parts WHERE link_id = ?", (mein,)).fetchone()[0] == 0
 assert con.execute("SELECT COUNT(*) FROM comments WHERE link_id = ?", (mein,)).fetchone()[0] == 0
 assert ben.get(f"/entry/{mein}").status_code == 404
-assert notes == ["Auftrag geändert von ben", "Auftrag geändert von ben", "Neuer Kommentar von ben",
-                 "Auftrag zurückgezogen von ben"], notes
+assert notes == ["ben hat einen Auftrag geändert", "Neuer Kommentar von ben", "ben hat einen Auftrag gelöscht"], notes
 A.notify_workshop = real_notify
 # Entweder Link oder Datei
 assert ben.post("/orders", data={"choice": f"r:{fid}"}).status_code == 400

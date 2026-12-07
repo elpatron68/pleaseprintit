@@ -254,16 +254,6 @@
         </details>{% endif %}
         {% endfor %}
         {% if e.url %}<a class="btn btn-wide" href="{{ e.url }}" rel="noopener noreferrer" target="_blank">{{ icon('external') }}{{ _('Link öffnen') }}</a>{% endif %}
-        {% if can_edit %}
-        <a class="btn btn-wide" href="{{ url_for('edit_order', link_id=e.id) }}">{{ icon('file') }}{{ _('Auftrag ändern') }}</a>
-        <details>
-          <summary class="btn btn-wide">{{ icon('x') }}{{ _('Auftrag löschen') }}</summary>
-          <p class="hint">{{ _('Der Auftrag und die Dateien werden entfernt. Das lässt sich nicht rückgängig machen.') }}</p>
-          <form method="post" action="{{ url_for('delete_order', link_id=e.id) }}">
-            <button class="btn btn-wide">{{ icon('x') }}{{ _('Endgültig löschen') }}</button>
-          </form>
-        </details>
-        {% endif %}
         {% if can_repeat %}<form method="post" action="{{ url_for('repeat', link_id=e.id) }}" class="row">
           <label style="flex:0 0 5.5rem">{{ _('Stückzahl') }} <input type="number" name="qty" min="1" max="{{ max_qty }}" value="{{ e.qty }}" inputmode="numeric" required></label>
           <button class="btn btn-wide" style="flex:1;align-self:flex-end">{{ icon('rotate') }}{{ _('Nochmal drucken') }}</button></form>{% endif %}
@@ -277,6 +267,26 @@
       </div>
     </div>
 
+    {% if can_edit %}
+    <details class="card" open>
+      <summary>{{ icon('file') }}{{ _('Auftrag ändern') }}</summary>
+      <form method="post" action="{{ url_for('save_order', link_id=e.id) }}">
+        <label>{{ _('Titel') }} <input name="title" maxlength="200" value="{{ e.title }}" required></label>
+        <label style="margin-top:var(--s3)">{{ _('Stückzahl') }} <input type="number" name="qty" min="1" max="{{ max_qty }}" value="{{ e.qty }}" inputmode="numeric" required></label>
+        {% if options %}<fieldset style="border:0;margin:var(--s3) 0 0;padding:0"><legend class="sr-only">{{ _('Filament und Farbe') }}</legend>
+          {{ picker(options, choice) }}</fieldset>{% endif %}
+        <button class="btn" style="margin-top:var(--s3)">{{ _('Speichern') }}</button>
+      </form>
+    </details>
+    <details class="card">
+      <summary>{{ icon('x') }}{{ _('Auftrag löschen') }}</summary>
+      <p class="hint">{{ _('Der Auftrag und die Dateien werden entfernt. Das lässt sich nicht rückgängig machen.') }}</p>
+      {% if e.paid %}<p class="hint">{{ _('Ein bezahlter Auftrag lässt sich nicht löschen. Schreib der Werkstatt einen Kommentar, dann klärt ihr die Rückerstattung.') }}</p>
+      {% else %}<form method="post" action="{{ url_for('delete_order', link_id=e.id) }}">
+        <button class="btn" style="margin-top:var(--s3)">{{ icon('x') }}{{ _('Endgültig löschen') }}</button>
+      </form>{% endif %}
+    </details>
+    {% else %}
     <details class="card">
       <summary>{{ icon('file') }}{{ _('Titel ändern') }}</summary>
       <form method="post" action="{{ url_for('rename', link_id=e.id) }}">
@@ -285,6 +295,7 @@
         <button class="btn" style="margin-top:var(--s3)">{{ _('Speichern') }}</button>
       </form>
     </details>
+    {% endif %}
     <details class="card">
       <summary>{{ icon('image') }}{{ _('Vorschaubild ersetzen') }}</summary>
       <form method="post" enctype="multipart/form-data" action="{{ url_for('replace_image', link_id=e.id) }}">

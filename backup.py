@@ -53,17 +53,25 @@ def check(archive):
         with tarfile.open(archive) as tar:
             tar.extractall(tmp, filter="data")
         con = sqlite3.connect(os.path.join(tmp, "app.db"))
-        assert con.execute("PRAGMA integrity_check").fetchone()[0] == "ok", "Datenbank beschädigt"
-        rows = con.execute("SELECT image, file FROM links").fetchall()
-        missing = [n for img, f in rows for n in (f"images/{img}" if img else None, f"models/{f}" if f else None)
-                   if n and not os.path.isfile(os.path.join(tmp, n))]
-        if con.execute("SELECT 1 FROM sqlite_master WHERE name = 'parts'").fetchone():
-            missing += [f"models/{f}" for (f,) in con.execute("SELECT file FROM parts")
-                        if f"models/{f}" not in missing and not os.path.isfile(os.path.join(tmp, "models", f))]
-        assert not missing, f"fehlende Dateien: {missing}"
-        users = con.execute("SELECT COUNT(*) FROM users").fetchone()[0] if con.execute(
-            "SELECT 1 FROM sqlite_master WHERE name = 'users'").fetchone() else 0
-        return f"OK: {len(rows)} Aufträge, {users} Freunde, alle Dateien vorhanden"
+        try:
+            assert con.execute("PRAGMA integrity_check").fetchone()[0] == "ok", "Datenbank beschädigt"
+            rows = con.execute("SELECT image, file FROM links").fetchall()
+            missing = [n for img, f in rows for n in (f"images/{img}" if img else None, f"models/{f}" if f else None)
+                       if n and not os.path.isfile(os.path.join(tmp, n))]
+            cols = {r[1] for r in con.execute("PRAGMA table_info(links)")}
+            if "video" in cols:
+                missing += [f"images/{name}" for (name,) in con.execute("SELECT video FROM links")
+                            if name and f"images/{name}" not in missing
+                            and not os.path.isfile(os.path.join(tmp, "images", name))]
+            if con.execute("SELECT 1 FROM sqlite_master WHERE name = 'parts'").fetchone():
+                missing += [f"models/{f}" for (f,) in con.execute("SELECT file FROM parts")
+                            if f"models/{f}" not in missing and not os.path.isfile(os.path.join(tmp, "models", f))]
+            assert not missing, f"fehlende Dateien: {missing}"
+            users = con.execute("SELECT COUNT(*) FROM users").fetchone()[0] if con.execute(
+                "SELECT 1 FROM sqlite_master WHERE name = 'users'").fetchone() else 0
+            return f"OK: {len(rows)} Aufträge, {users} Freunde, alle Dateien vorhanden"
+        finally:
+            con.close()
 
 
 if __name__ == "__main__":

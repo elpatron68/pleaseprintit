@@ -204,4 +204,80 @@ C._open = counting
 assert C.cached_slots("") == {"ok": False, "slots": []}
 assert C.cached_slots("weg")["ok"] is False and opens == ["weg"]
 C._open = real_open
+
+# Zeitraffer: passender G-code, neuester Treffer, ungültige Einträge fallen weg
+JOB = "auftrag-1-teil.gcode"
+OLD = {"gcodename": JOB, "videoname": "10.mp4", "size": 20, "starttime": 10}
+NEW = {"gcodename": JOB, "videoname": "30.mp4", "size": 20, "starttime": 30}
+OTHER = {"gcodename": "fremd.gcode", "videoname": "99.mp4", "size": 20, "starttime": 99}
+LEAF = {"name": "/mnt/UDISK/printer_data/gcodes/" + JOB, "videoname": "20.mp4", "size": 20, "starttime": 20}
+assert C.pick_video([OLD, LEAF, NEW, OTHER], JOB)["videoname"] == "30.mp4"
+assert C.pick_video([LEAF], JOB)["videoname"] == "20.mp4"
+assert C.pick_video([OTHER], JOB) is None
+assert C.pick_video([{"gcodename": JOB, "videoname": "ordner/10.mp4", "size": 20, "starttime": 1}], JOB) is None
+assert C.pick_video([{"gcodename": JOB, "videoname": "10.mp4", "size": 0, "starttime": 1}], JOB) is None
+assert C.pick_video([{"gcodename": JOB, "videoname": "10.mp4", "starttime": 1}], JOB) is None
+assert C.pick_video([{"gcodename": JOB, "videoname": "10.mp4", "size": C.MAX_VIDEO + 1, "starttime": 1}], JOB) is None
+assert C.pick_video("kein liste", JOB) is None
+
+MP4 = b"\x00\x00\x00\x18ftypisom" + b"\x00" * 8
+
+
+class _Body:
+    def __init__(self, data, status=200):
+        self.data, self.status = data, status
+
+    def read(self, n):
+        return self.data[:n]
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+
+opened = []
+
+
+def fake_open(url, timeout):
+    opened.append((url, timeout))
+    if url.endswith("/302.mp4"):
+        raise urllib.error.HTTPError(url, 302, "weg", hdrs=None, fp=None)
+    if url.endswith("/10.mp4"):
+        return _Body(MP4)
+    if url.endswith("/12.mp4"):
+        return _Body(b"\x00" * 32 + b"ftyp" + b"x" * 40)
+    return _Body(b"kein video")
+
+
+import urllib.error  # noqa: E402
+real_video_open, real_max = C._video_open, C.MAX_VIDEO
+C._video_open = fake_open
+try:
+    assert C.fetch_video("printer.local", "10.mp4") == MP4
+    assert opened[-1] == ("http://printer.local/downloads/video/10.mp4", C.VIDEO_TIMEOUT)
+    assert C.fetch_video("printer.local", "11.mp4") is None
+    assert C.fetch_video("printer.local", "nein.mp4") is None
+    assert C.fetch_video("printer.local", "../10.mp4") is None
+    assert C.fetch_video("boese/host", "10.mp4") is None
+    assert C.fetch_video("printer.local", "302.mp4") is None
+    C.MAX_VIDEO = 8
+    assert C.fetch_video("printer.local", "12.mp4") is None
+finally:
+    C._video_open = real_video_open
+    C.MAX_VIDEO = real_max
+
+
+def video_reply(text):
+    if "reqElapseVideoList" in text:
+        return [json.dumps({"elapseVideoList": [OLD, OTHER]})]
+    return []
+
+
+use(video_reply)
+try:
+    assert C.videos("printer.local")[0]["videoname"] == "10.mp4"
+finally:
+    C._open = real_open
 print("OK")

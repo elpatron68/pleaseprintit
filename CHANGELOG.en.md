@@ -11,6 +11,7 @@ All notable changes to PleasePrintit. Versions follow [Semantic Versioning](http
 - **CFS slot when starting:** When you send a file you choose the slot (1A–1D) or the spool holder. A G-code with several colours gets one slot per colour. The mapping applies to that print only.
 - **Edit and delete your own requests:** While a request is still new, the friend can change the title, quantity, filament and the model, or delete the request. Once it is planned, it stays. The workshop gets a notice.
 - **Picture from the K2 camera:** With go2rtc’s JPEG address set, the app saves a still as soon as the printer reports the sent job finished. The request stays “planned”. The person who ordered sees the picture on the request, and it is attached to the “Printed” mail. While that file is printing, the workshop and the person who ordered see a live view.
+- **Timelapse from the printer:** When the printer reports the sent job finished, the app fetches the matching MP4 and shows it on the request. The workshop and the person who ordered can play it. The “Printed” mail still only carries the still.
 
 ### Fixed
 - **CFS slot after choosing the file:** After the G-code was read, the slot picker disappeared. The copy of the template kept the hidden list’s id and was hidden with it.

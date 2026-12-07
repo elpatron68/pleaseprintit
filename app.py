@@ -129,8 +129,9 @@ def db():
                      ("color_hex", "TEXT"), ("dims", "TEXT"), ("reason", "TEXT"), ("volume", "REAL"),
                      ("qty", "INTEGER NOT NULL DEFAULT 1"), ("successor", "INTEGER"), ("archived", "TEXT"),
                      ("note", "TEXT"), ("photo", "TEXT"), ("price", "REAL"), ("paid", "INTEGER NOT NULL DEFAULT 0"),
-                     ("deal", "TEXT"), ("tracking", "TEXT"), ("print_file", "TEXT"), ("print_minutes", "INTEGER")):
-        # note: interne Notiz; photo: Bild vom fertigen Druck; price: festgehaltener Preis in €, NULL = wird berechnet
+                     ("deal", "TEXT"), ("tracking", "TEXT"), ("print_file", "TEXT"), ("print_minutes", "INTEGER"),
+                     ("video", "TEXT")):
+        # note: interne Notiz; photo: Bild vom fertigen Druck; video: Zeitraffer-MP4; price: festgehaltener Preis in €, NULL = wird berechnet
         # paid: 1 = bezahlt (Haken der Werkstatt oder vom Guthaben abgebucht)
         # tracking: Sendungsnummer oder Verfolgungs-Link, wird mit der Mail „Unterwegs“ verschickt
         # print_file: Dateiname des zuletzt an den Drucker gesendeten G-codes
@@ -1454,6 +1455,8 @@ def delete_order(link_id):
         gone = discard_parts(parts) + discard_image(e)
         if e["photo"]:
             gone.append(os.path.join(IMAGES, e["photo"]))
+        if e["video"]:
+            gone.append(os.path.join(IMAGES, e["video"]))
         name = g.user["name"]
         notify_workshop(con, e, lambda: _("Auftrag zurückgezogen von {name}", name=name), url=public("index"))
         refund(con, link_id)
@@ -1967,43 +1970,73 @@ def start_print(link_id):
     return redirect(url_for("entry", link_id=link_id, druck="gestartet"))
 
 
+def _store_once(name, column, filename, data):
+    """Datei ablegen und die Spalte setzen, nur solange sie leer ist. column ist photo oder video."""
+    if column == "photo":
+        select = "SELECT id FROM links WHERE print_file = ? AND (photo IS NULL OR photo = '') ORDER BY id LIMIT 1"
+        update = "UPDATE links SET photo = ? WHERE id = ? AND (photo IS NULL OR photo = '')"
+    else:
+        select = "SELECT id FROM links WHERE print_file = ? AND (video IS NULL OR video = '') ORDER BY id LIMIT 1"
+        update = "UPDATE links SET video = ? WHERE id = ? AND (video IS NULL OR video = '')"
+    with WRITE:
+        with db() as con:
+            row = con.execute(select, (name,)).fetchone()
+            if not row:
+                return
+            path = os.path.join(IMAGES, filename(row["id"]))
+            with open(path, "wb") as out:
+                out.write(data)
+            changed = con.execute(update, (os.path.basename(path), row["id"])).rowcount
+            if changed != 1:
+                os.remove(path)
+
+
+def _capture_photo(url, name):
+    data = camera.fetch(url)
+    ext = image_ext(data) if data else None
+    if not ext:
+        return
+    _store_once(name, "photo", lambda row_id: f"{row_id}-foto-{secrets.token_hex(4)}.{ext}", data)
+
+
+def _capture_video(printer, name):
+    host = urlparse(printer).hostname
+    if not host:
+        return
+    picked = creality.pick_video(creality.videos(host), name)
+    if not picked:
+        return
+    data = creality.fetch_video(host, picked.get("videoname"))
+    if not data:
+        return
+    _store_once(name, "video", lambda row_id: f"{row_id}-zeitraffer-{secrets.token_hex(4)}.mp4", data)
+
+
 def capture_due():
-    """Standbild speichern, wenn der Drucker den gesendeten Job als fertig meldet. Der Status bleibt."""
+    """Standbild und Zeitraffer speichern, wenn der Drucker den gesendeten Job als fertig meldet. Der Status bleibt."""
     with db() as con:
         url = text_setting(con, "camera_url")
         printer = text_setting(con, "printer_url")
         key = secret_state(con, "MOONRAKER_API_KEY")[0] if printer else ""
-    if not url or not printer:
+    if not printer:
         return
     seen = moonraker.cached_status(printer, key)
     name = camera.leaf(seen.get("filename"))
     if not seen.get("ok") or seen.get("state") != "complete" or not name:
         return
-    data = camera.fetch(url)
-    if not data:
-        return
-    ext = image_ext(data)
-    if not ext:
-        return
-    with WRITE:
-        with db() as con:
-            row = con.execute("SELECT id FROM links WHERE print_file = ? AND (photo IS NULL OR photo = '')",
-                              (name,)).fetchone()
-            if not row:
-                return
-            photo = f"{row['id']}-foto-{secrets.token_hex(4)}.{ext}"
-            path = os.path.join(IMAGES, photo)
-            with open(path, "wb") as out:
-                out.write(data)
-            changed = con.execute(
-                "UPDATE links SET photo = ? WHERE id = ? AND (photo IS NULL OR photo = '')",
-                (photo, row["id"])).rowcount
-            if changed != 1:
-                os.remove(path)
+    if url:
+        try:
+            _capture_photo(url, name)
+        except Exception:
+            app.logger.exception("Kamera-Standbild fehlgeschlagen")
+    try:
+        _capture_video(printer, name)
+    except Exception:
+        app.logger.exception("Zeitraffer fehlgeschlagen")
 
 
 def run_camera():
-    """Im Web-Worker: fertige Drucke fotografieren. Tests rufen capture_due direkt auf."""
+    """Im Web-Worker: fertige Drucke fotografieren und den Zeitraffer holen. Tests rufen capture_due direkt auf."""
     while True:
         try:
             capture_due()
@@ -2032,6 +2065,17 @@ def order_camera(link_id):
     resp = app.response_class(data, mimetype="image/jpeg" if ext == "jpg" else f"image/{ext}")
     resp.headers["Cache-Control"] = "no-store"
     return resp
+
+
+@app.get("/video/<name>")
+def order_video(name):
+    """Gespeicherter Zeitraffer. Dieselbe Berechtigung wie das Foto."""
+    with db() as con:
+        e = con.execute("SELECT id FROM links WHERE video = ?", (name,)).fetchone()
+        if not e:
+            abort(404)
+        get_entry(con, e["id"])
+    return send_from_directory(IMAGES, name)
 
 
 @app.post("/entry/<int:link_id>/model")

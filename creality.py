@@ -15,6 +15,8 @@ import socket
 import struct
 import threading
 import time
+import urllib.error
+import urllib.request
 
 import moonraker
 
@@ -25,6 +27,10 @@ CONNECT_TIMEOUT = 5
 SLOT_WAIT = 4
 BEGIN_WAIT = 3
 CACHE_S = 15
+VIDEO_WAIT = 6
+VIDEO_TIMEOUT = 30
+MAX_VIDEO = 100_000_000
+_VIDEO_NAME = re.compile(r"^[0-9]+\.mp4$")
 _LETTERS = "ABCD"
 _COLOUR = re.compile(r"^;\s*filament_colour\s*=\s*(.+)$", re.I)
 _TYPE = re.compile(r"^;\s*filament_type\s*=\s*(.+)$", re.I)
@@ -320,6 +326,73 @@ def forget():
 def _failed(body):
     err = body.get("err")
     return isinstance(err, dict) and err.get("errcode") not in (0, None, "0", "")
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *a, **k):
+        return None
+
+
+_video_open = urllib.request.build_opener(_NoRedirect).open
+
+
+def _gcode_name(entry):
+    """gcodename, sonst das letzte Pfadstück von name."""
+    gcode = entry.get("gcodename")
+    if isinstance(gcode, str) and gcode.strip():
+        return gcode.strip()
+    name = entry.get("name")
+    if isinstance(name, str):
+        return name.replace("\\", "/").rsplit("/", 1)[-1]
+    return ""
+
+
+def pick_video(entries, print_file):
+    """Neuester Eintrag, dessen G-code genau print_file ist. Sonst None."""
+    best, best_start = None, -1
+    if not print_file:
+        return None
+    for entry in entries if isinstance(entries, list) else []:
+        if not isinstance(entry, dict) or _gcode_name(entry) != print_file:
+            continue
+        video = entry.get("videoname")
+        size = entry.get("size")
+        if not isinstance(video, str) or not _VIDEO_NAME.fullmatch(video):
+            continue
+        if isinstance(size, bool) or not isinstance(size, int) or size <= 0 or size > MAX_VIDEO:
+            continue
+        start = entry.get("starttime")
+        if isinstance(start, bool) or not isinstance(start, (int, float)):
+            start = 0
+        if best is None or start >= best_start:
+            best, best_start = entry, start
+    return best
+
+
+def videos(host):
+    """elapseVideoList vom Drucker. Wirft PrinterError, wenn er nicht antwortet."""
+    seen = talk(host, [{"method": "get", "params": {"reqElapseVideoList": 1}}],
+                lambda body: isinstance(body.get("elapseVideoList"), list), VIDEO_WAIT)
+    raw = seen.get("elapseVideoList")
+    return raw if isinstance(raw, list) else []
+
+
+def fetch_video(host, videoname):
+    """MP4 von Port 80 oder None. Keine Weiterleitung, höchstens MAX_VIDEO Bytes."""
+    if (not isinstance(host, str) or not host or "/" in host or "@" in host
+            or not _VIDEO_NAME.fullmatch(videoname or "")):
+        return None
+    url = f"http://{host}/downloads/video/{videoname}"
+    try:
+        with _video_open(url, timeout=VIDEO_TIMEOUT) as res:
+            if getattr(res, "status", 200) != 200:
+                return None
+            data = res.read(MAX_VIDEO + 1)
+    except (OSError, urllib.error.HTTPError, urllib.error.URLError):
+        return None
+    if not data or len(data) > MAX_VIDEO or b"ftyp" not in data[:32]:
+        return None
+    return data
 
 
 def begin(host, path, tools, chosen, known):

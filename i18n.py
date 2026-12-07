@@ -471,6 +471,7 @@ T = {
         ("That doesn’t look like a camera address, e.g. http://192.168.1.5:1984/api/frame.jpeg?src=k2.",
          "Ça ne ressemble pas à une adresse de caméra, p. ex. http://192.168.1.5:1984/api/frame.jpeg?src=k2."),
     "Livebild vom Drucker": ("Live view from the printer", "Image en direct de l’imprimante"),
+    "Zeitraffer": ("Timelapse", "Accéléré"),
     "API-Schlüssel (optional)": ("API key (optional)", "Clé API (facultative)"),
     "Verbindung prüfen": ("Check connection", "Vérifier la connexion"),
     "Erreichbar, Moonraker {version}.": ("Reachable, Moonraker {version}.", "Joignable, Moonraker {version}."),

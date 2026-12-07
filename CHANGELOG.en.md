@@ -6,12 +6,9 @@ All notable changes to PleasePrintit. Versions follow [Semantic Versioning](http
 
 ## [Unreleased]
 
-### Fixed
-- **Models placed at an angle:** The size check rotated the bounding box instead of the vertices. A part that fits on the bed diagonally in the slicer was therefore treated as too big. The check now measures the vertices.
+## [1.14.2] – 2026-12-07
 
-## [1.14.1] – 2026-12-07
-
-Combines all releases of this day (1.14.0 and 1.14.1).
+Combines all releases of this day (1.14.0 to 1.14.2).
 
 ### Added
 - **Edit and delete your own requests:** While a request is “new”, the friend can change the title, quantity and filament, or delete it along with its files. The workshop gets notified. Once the workshop has named a price, only deleting is possible; paid requests cannot be deleted.
@@ -26,6 +23,9 @@ Combines all releases of this day (1.14.0 and 1.14.1).
 ### Changed
 - **Printer address check** without a regular expression (code scanning hint).
 - **Spoolman remembers the filament ID:** Renaming in Spoolman renames the colour instead of adding a second one. Colours whose filament disappears from Spoolman entirely are hidden from friends. Colours you added by hand stay as they are.
+
+### Fixed
+- **Models placed at an angle:** The size check rotated the bounding box instead of the vertices. A part that fits on the bed diagonally in the slicer was therefore treated as too big. The check now measures the vertices. Thanks to elpatron68 for finding and fixing this (#31)!
 
 ### Contributions
 - Creality K2 (#27) and the MakerWorld preview (#28) are by elpatron68, as are the idea for editing and deleting (#25) and the plan for assigning requests (#26), thank you! The Spoolman improvements build on the thorough test by maume86 (#29), thank you!
@@ -229,8 +229,8 @@ First self-hosting release.
 - Tests, compose validation and a Docker test run via GitHub Actions, Dependabot for dependencies.
 - MIT license, `SECURITY.md`, issue templates and `AGENTS.md`.
 
-[Unreleased]: https://github.com/neodk2004/pleaseprintit/compare/v1.14.1...HEAD
-[1.14.1]: https://github.com/neodk2004/pleaseprintit/compare/v1.13.0...v1.14.1
+[Unreleased]: https://github.com/neodk2004/pleaseprintit/compare/v1.14.2...HEAD
+[1.14.2]: https://github.com/neodk2004/pleaseprintit/compare/v1.13.0...v1.14.2
 [1.13.0]: https://github.com/neodk2004/pleaseprintit/compare/v1.11.3...v1.13.0
 [1.11.3]: https://github.com/neodk2004/pleaseprintit/compare/v1.9.0...v1.11.3
 [1.9.0]: https://github.com/neodk2004/pleaseprintit/compare/v1.8.0...v1.9.0

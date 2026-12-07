@@ -6,12 +6,9 @@ Alle wichtigen Änderungen an PleasePrintit. Versionen folgen [Semantic Versioni
 
 ## [Unreleased]
 
-### Behoben
-- **Schräg liegende Modelle:** Die Maßprüfung hat die umschließende Box gedreht statt der Eckpunkte. Ein Teil, das im Slicer diagonal aufs Bett passt, galt dadurch als zu groß. Gemessen werden jetzt die Eckpunkte.
+## [1.14.2] – 2026-12-07
 
-## [1.14.1] – 2026-12-07
-
-Fasst alle Veröffentlichungen dieses Tages zusammen (1.14.0 und 1.14.1).
+Fasst alle Veröffentlichungen dieses Tages zusammen (1.14.0 bis 1.14.2).
 
 ### Neu
 - **Eigene Aufträge ändern und löschen:** Solange ein Auftrag „neu“ ist, ändert der Freund Titel, Stückzahl und Filament oder löscht ihn samt Dateien. Die Werkstatt bekommt eine Meldung. Hat die Werkstatt schon einen Preis genannt, geht nur noch Löschen; bezahlte Aufträge lassen sich nicht löschen.
@@ -26,6 +23,9 @@ Fasst alle Veröffentlichungen dieses Tages zusammen (1.14.0 und 1.14.1).
 ### Geändert
 - **Prüfung der Drucker-Adresse** ohne regulären Ausdruck (Hinweis aus dem Code-Scanning).
 - **Spoolman merkt sich die Filament-ID:** Ein Umbenennen in Spoolman benennt die Farbe um, statt eine zweite anzulegen. Farben, deren Filament ganz aus Spoolman verschwindet, sehen Freunde nicht mehr. Von Hand angelegte Farben bleiben, wie sie sind.
+
+### Behoben
+- **Schräg liegende Modelle:** Die Maßprüfung hat die umschließende Box gedreht statt der Eckpunkte. Ein Teil, das im Slicer diagonal aufs Bett passt, galt dadurch als zu groß. Gemessen werden jetzt die Eckpunkte. Danke an elpatron68 für Fehlersuche und Lösung (#31)!
 
 ### Beitrag
 - Creality K2 (#27) und MakerWorld-Vorschau (#28) stammen von elpatron68, die Idee zum Ändern und Löschen (#25) und der Plan zum Zuteilen (#26) ebenfalls, danke! Die Spoolman-Verbesserungen gehen auf den gründlichen Test von maume86 zurück (#29), danke!
@@ -229,8 +229,8 @@ Erste Version zum Selbsthosten.
 - Tests, Compose-Prüfung und Docker-Probestart per GitHub Actions, Dependabot für Abhängigkeiten.
 - MIT-Lizenz, `SECURITY.md`, Issue-Vorlagen und `AGENTS.md`.
 
-[Unreleased]: https://github.com/neodk2004/pleaseprintit/compare/v1.14.1...HEAD
-[1.14.1]: https://github.com/neodk2004/pleaseprintit/compare/v1.13.0...v1.14.1
+[Unreleased]: https://github.com/neodk2004/pleaseprintit/compare/v1.14.2...HEAD
+[1.14.2]: https://github.com/neodk2004/pleaseprintit/compare/v1.13.0...v1.14.2
 [1.13.0]: https://github.com/neodk2004/pleaseprintit/compare/v1.11.3...v1.13.0
 [1.11.3]: https://github.com/neodk2004/pleaseprintit/compare/v1.9.0...v1.11.3
 [1.9.0]: https://github.com/neodk2004/pleaseprintit/compare/v1.8.0...v1.9.0

@@ -177,6 +177,9 @@
     {% if e.photo %}<figure class="card photo" style="margin-top:var(--s4)">
       <img src="{{ url_for('image', name=e.photo) }}" alt="{{ _('Foto vom fertigen Druck') }}" loading="lazy">
       <figcaption class="hint">{{ icon('image') }} {{ _('Foto vom fertigen Druck') }}</figcaption></figure>{% endif %}
+    {% if e.video %}<figure class="card photo" style="margin-top:var(--s4)">
+      <video controls preload="metadata" src="{{ url_for('order_video', name=e.video) }}"></video>
+      <figcaption class="hint">{{ icon('image') }} {{ _('Zeitraffer') }}</figcaption></figure>{% endif %}
 
     {% if g.admin and e.status == 'geplant' %}
     <section class="card" id="drucker" style="margin-top:var(--s4)">

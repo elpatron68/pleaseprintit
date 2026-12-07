@@ -11,6 +11,7 @@ Alle wichtigen Änderungen an PleasePrintit. Versionen folgen [Semantic Versioni
 - **CFS-Fach beim Start:** Beim Senden wählst du das Fach (1A–1D) oder den Spulenhalter. Enthält das G-code mehrere Farben, kommt je Farbe ein Fach. Die Zuordnung gilt nur für diesen Druck.
 - **Eigene Aufträge ändern und löschen:** Solange ein Auftrag neu ist, kann der Freund Titel, Stückzahl, Filament und das Modell ändern oder den Auftrag löschen. Ab „geplant“ bleibt er liegen. Die Werkstatt bekommt eine Meldung.
 - **Bild von der K2-Kamera:** Ist die JPEG-Adresse von go2rtc eingetragen, speichert die App ein Standbild, sobald der Drucker den gesendeten Job als fertig meldet. Der Auftrag bleibt „geplant“. Das Bild sieht der Auftraggeber im Auftrag, und es geht mit der Mail „Gedruckt“ mit. Solange genau diese Datei druckt, sehen Werkstatt und Auftraggeber ein Livebild.
+- **Zeitraffer vom Drucker:** Meldet der Drucker den gesendeten Auftrag als fertig, holt die App die passende MP4 und zeigt sie im Auftrag. Werkstatt und Auftraggeber können sie abspielen. Die Mail „Gedruckt“ bleibt beim Standbild.
 
 ### Behoben
 - **CFS-Fach nach der Dateiauswahl:** Nach dem Einlesen des G-codes war die Fachauswahl weg. Die Kopie der Vorlage behielt die Kennung der versteckten Liste und wurde mit ausgeblendet.

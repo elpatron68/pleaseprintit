@@ -1639,17 +1639,20 @@ with patch.object(A.moonraker, "cached_status", return_value=printer("cancelled"
     A.capture_due()
 assert sql("SELECT photo FROM links WHERE id = ?", k2_id)[0][0] is None
 with patch.object(A.moonraker, "cached_status", return_value=printer("complete", job)), \
-        patch.object(A.camera, "fetch", return_value=b"kein bild"):
+        patch.object(A.camera, "fetch", return_value=b"kein bild"), \
+        patch.object(A.creality, "videos", return_value=[]):
     A.capture_due()
 assert sql("SELECT photo FROM links WHERE id = ?", k2_id)[0][0] is None
 with patch.object(A.moonraker, "cached_status", return_value=printer("complete", "ordner/" + job)), \
-        patch.object(A.camera, "fetch", return_value=JPEG):
+        patch.object(A.camera, "fetch", return_value=JPEG), \
+        patch.object(A.creality, "videos", return_value=[]):
     A.capture_due()
 shot = sql("SELECT photo, status FROM links WHERE id = ?", k2_id)[0]
 assert shot[1] == "geplant" and shot[0] and open(os.path.join(A.IMAGES, shot[0]), "rb").read() == JPEG
 kept = shot[0]
 with patch.object(A.moonraker, "cached_status", return_value=printer("complete", job)), \
-        patch.object(A.camera, "fetch", return_value=JPEG + b"x"):
+        patch.object(A.camera, "fetch", return_value=JPEG + b"x"), \
+        patch.object(A.creality, "videos", return_value=[]):
     A.capture_due()
 assert sql("SELECT photo FROM links WHERE id = ?", k2_id)[0][0] == kept
 login(anna, "anna", "annapasswort")
@@ -1665,6 +1668,57 @@ with patch.object(A.moonraker, "cached_status", return_value=printer("printing",
         patch.object(A.camera, "fetch", return_value=JPEG):
     assert anna.get(f"/entry/{k2_id}/camera").status_code == 404
     assert b'id="live"' not in anna.get(f"/entry/{k2_id}").data
+MP4 = b"\x00\x00\x00\x18ftypisom" + b"\x00" * 8
+clip = {"gcodename": job, "videoname": "1796.mp4", "size": len(MP4), "starttime": 5}
+with patch.object(A.moonraker, "cached_status", return_value=printer("complete", job)), \
+        patch.object(A.camera, "fetch", return_value=JPEG), \
+        patch.object(A.creality, "videos", return_value=[clip]), \
+        patch.object(A.creality, "fetch_video", return_value=MP4):
+    A.capture_due()
+row = sql("SELECT photo, video, status FROM links WHERE id = ?", k2_id)[0]
+assert row[0] == kept and row[2] == "geplant" and row[1] and row[1].endswith(".mp4")
+assert open(os.path.join(A.IMAGES, row[1]), "rb").read() == MP4
+video_name = row[1]
+with patch.object(A.moonraker, "cached_status", return_value=printer("complete", job)), \
+        patch.object(A.camera, "fetch", return_value=JPEG), \
+        patch.object(A.creality, "videos", return_value=[clip]), \
+        patch.object(A.creality, "fetch_video", return_value=MP4 + b"x"):
+    A.capture_due()
+assert sql("SELECT video FROM links WHERE id = ?", k2_id)[0][0] == video_name
+os.remove(os.path.join(A.IMAGES, video_name))
+sql("UPDATE links SET video = NULL WHERE id = ?", k2_id)
+with patch.object(A.moonraker, "cached_status", return_value=printer("cancelled", job)), \
+        patch.object(A.creality, "videos", return_value=[clip]), \
+        patch.object(A.creality, "fetch_video", return_value=MP4):
+    A.capture_due()
+assert sql("SELECT video FROM links WHERE id = ?", k2_id)[0][0] is None
+with patch.object(A.moonraker, "cached_status", return_value=printer("complete", job)), \
+        patch.object(A.creality, "videos", return_value=[clip]), \
+        patch.object(A.creality, "fetch_video", return_value=None):
+    A.capture_due()
+assert sql("SELECT video FROM links WHERE id = ?", k2_id)[0][0] is None
+assert not any(name.startswith(f"{k2_id}-zeitraffer-") for name in os.listdir(A.IMAGES))
+assert admin.post("/settings/printer", data={"printer_url": "http://192.168.1.50:4408",
+    "camera_url": ""}).status_code == 302
+with patch.object(A.moonraker, "cached_status", return_value=printer("complete", job)), \
+        patch.object(A.creality, "videos", return_value=[dict(clip, size=A.creality.MAX_VIDEO + 1)]), \
+        patch.object(A.creality, "fetch_video", return_value=MP4) as too_big:
+    A.capture_due()
+assert too_big.call_count == 0 and sql("SELECT video FROM links WHERE id = ?", k2_id)[0][0] is None
+with patch.object(A.moonraker, "cached_status", return_value=printer("complete", job)), \
+        patch.object(A.creality, "videos", return_value=[clip]), \
+        patch.object(A.creality, "fetch_video", return_value=MP4):
+    A.capture_due()
+video_name = sql("SELECT photo, video FROM links WHERE id = ?", k2_id)[0]
+assert video_name[0] == kept and video_name[1]
+video_name = video_name[1]
+with patch.object(A.moonraker, "cached_status", return_value=printer("complete", job)), \
+        patch.object(A.creality, "cached_slots", return_value={"ok": False, "slots": []}):
+    page = admin.get(f"/entry/{k2_id}").data
+    assert b"<video" in page and b"Zeitraffer" in page
+    assert admin.get(f"/video/{video_name}").data == MP4
+    assert anna.get(f"/video/{video_name}").data == MP4
+    assert ben.get(f"/video/{video_name}").status_code == 404
 os.environ["SMTP_HOST"] = "smtp.example.org"
 mails = []
 A.mail.send = A.mail.send_now = lambda m: mails.append(m)

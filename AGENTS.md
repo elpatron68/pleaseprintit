@@ -31,7 +31,7 @@ PleasePrintit is a small, self-hosted **3D print request queue** for a private c
 
 ```sh
 pip install -r requirements.txt
-python test_app.py && python test_models.py && python test_preview.py && python test_i18n.py && python test_moonraker.py && python test_creality.py   # each prints OK
+python test_app.py && python test_models.py && python test_preview.py && python test_i18n.py && python test_moonraker.py && python test_creality.py && python test_backup.py   # each prints OK
 docker compose up -d --build                                            # run locally on :8080
 ```
 

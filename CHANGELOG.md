@@ -15,6 +15,7 @@ Alle wichtigen Änderungen an PleasePrintit. Versionen folgen [Semantic Versioni
 - **Zeitraffer vom Drucker:** Meldet der Drucker den gesendeten Auftrag als fertig, holt die App die passende MP4 und zeigt sie im Auftrag. Werkstatt und Auftraggeber können sie abspielen. Die Mail „Gedruckt“ bleibt beim Standbild.
 
 ### Behoben
+- **Schräg liegende Modelle:** Die Maßprüfung hat die umschließende Box gedreht statt der Eckpunkte. Ein Teil, das im Slicer diagonal aufs Bett passt, galt dadurch als zu groß. Gemessen werden jetzt die Eckpunkte.
 - **CFS-Fach nach dem Senden:** Nach dem Start stand wieder Fach 1A. Die zuletzt gesendete Zuordnung bleibt am Auftrag und ist beim nächsten Senden vorausgewählt.
 - **CFS-Fach nach der Dateiauswahl:** Nach dem Einlesen des G-codes war die Fachauswahl weg. Die Kopie der Vorlage behielt die Kennung der versteckten Liste und wurde mit ausgeblendet.
 - **Vorschaubilder von MakerWorld:** Die Modellseite selbst lässt sich nicht abrufen. Titel und Bild kommen jetzt über die Modell-Schnittstelle, ohne Zugang. Bei schon eingereichten Aufträgen ohne Bild holt die App es beim nächsten Öffnen der Warteschlange nach; Titel, die ein Freund selbst eingetragen hat, bleiben.

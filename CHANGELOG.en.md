@@ -14,6 +14,7 @@ All notable changes to PleasePrintit. Versions follow [Semantic Versioning](http
 - **Timelapse from the printer:** When the printer reports the sent job finished, the app fetches the matching MP4 and shows it on the request. The workshop and the person who ordered can play it. The “Printed” mail still only carries the still.
 
 ### Fixed
+- **CFS slot after sending:** After a start the picker showed slot 1A again. The mapping last sent stays on the request and is preselected the next time you send.
 - **CFS slot after choosing the file:** After the G-code was read, the slot picker disappeared. The copy of the template kept the hidden list’s id and was hidden with it.
 - **MakerWorld preview images:** The model page itself cannot be fetched. Title and image now come from the model API, with no access token. For requests already submitted without an image, the app fetches it the next time the queue is opened; titles a friend entered stay as they are.
 - **The CFS slot stays as you chose it:** While a large G-code file was still being read, the page reset the slot to the colour in the G-code. A chosen 1D became 1A again, and the printer used slot A. A slot you pick yourself now stays.

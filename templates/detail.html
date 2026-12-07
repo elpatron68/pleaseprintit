@@ -190,11 +190,11 @@
       <form method="post" action="{{ url_for('start_print', link_id=e.id) }}" enctype="multipart/form-data">
         <label>{{ _('G-code-Datei') }} <input type="file" name="gcode" accept=".gcode,application/octet-stream" required></label>
         {% if cfs and cfs.ok %}
-        <div id="cfs-map" data-one="{{ _('Fach') }}" data-tool="{{ _('Werkzeug {n}', n='__N__') }}" data-type="{{ _('im G-code: {type}', type='__T__') }}" data-want="{{ e.color_hex or '' }}">
+        <div id="cfs-map" data-one="{{ _('Fach') }}" data-tool="{{ _('Werkzeug {n}', n='__N__') }}" data-type="{{ _('im G-code: {type}', type='__T__') }}" data-want="{{ e.color_hex or '' }}" data-slots="{{ e.print_slots or '' }}">
           <select id="cfs-proto" hidden>{% for s in cfs.slots %}<option value="{{ s.slot }}"{% if s.color %} data-color="{{ s.color }}"{% endif %}>{{ s.slot }}{% if s.type %} · {{ s.type }}{% endif %}{% if s.name %} · {{ s.name }}{% endif %}{% if s.percent is not none %} · {{ s.percent }} %{% endif %}</option>{% endfor %}<option value="ext">{{ _('Spulenhalter') }}</option></select>
           <div id="cfs-rows">
             <label class="cfs-line"><span class="swatch{% if not e.color_hex %} random{% endif %}"{% if e.color_hex %} style="background:{{ e.color_hex }}"{% endif %}></span><span class="cfs-label">{{ _('Fach') }}</span>
-              <select name="slot-1" required>{% for s in cfs.slots %}<option value="{{ s.slot }}"{% if s.color %} data-color="{{ s.color }}"{% endif %}{% if e.color_hex and s.color == e.color_hex|upper %} selected{% endif %}>{{ s.slot }}{% if s.type %} · {{ s.type }}{% endif %}{% if s.name %} · {{ s.name }}{% endif %}{% if s.percent is not none %} · {{ s.percent }} %{% endif %}</option>{% endfor %}<option value="ext">{{ _('Spulenhalter') }}</option></select></label>
+              <select name="slot-1" required>{% set choice = saved_slot(e, 1) %}{% for s in cfs.slots %}<option value="{{ s.slot }}"{% if s.color %} data-color="{{ s.color }}"{% endif %}{% if choice == s.slot or (not choice and e.color_hex and s.color == e.color_hex|upper) %} selected{% endif %}>{{ s.slot }}{% if s.type %} · {{ s.type }}{% endif %}{% if s.name %} · {{ s.name }}{% endif %}{% if s.percent is not none %} · {{ s.percent }} %{% endif %}</option>{% endfor %}<option value="ext"{% if choice == "ext" %} selected{% endif %}>{{ _('Spulenhalter') }}</option></select></label>
           </div>
         </div>
         <p class="hint">{{ _('Fach im CFS. Die Zuordnung gilt nur für diesen Druck.') }}</p>

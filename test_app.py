@@ -1590,6 +1590,7 @@ with patch.object(A.moonraker, "upload") as uploaded, patch.object(A.moonraker, 
     sent = admin.post(f"/entry/{k2_id}/print", data=gcode_form(**{"slot-1": "1D"}),
                       content_type="multipart/form-data")
     assert sent.status_code == 302 and sent.headers["Location"].endswith(f"/entry/{k2_id}?druck=gestartet")
+    assert sql("SELECT print_slots FROM links WHERE id = ?", k2_id)[0][0] == "1=1D"
     assert uploaded.call_args[0][2] == f"auftrag-{k2_id}-teil.gcode"
     assert uploaded.call_args[0][1] == "geheim" and uploaded.call_args[0][3] == b"G1 X0\n"
     assert began.call_args[0][1] == f"/mnt/UDISK/printer_data/gcodes/auftrag-{k2_id}-teil.gcode"
@@ -1597,14 +1598,17 @@ with patch.object(A.moonraker, "upload") as uploaded, patch.object(A.moonraker, 
     both = admin.post(f"/entry/{k2_id}/print", data=gcode_form(data=two, **{"slot-1": "1A", "slot-2": "1D"}),
                       content_type="multipart/form-data")
     assert both.status_code == 302 and began.call_args[0][3] == {1: "1A", 2: "1D"}
+    assert sql("SELECT print_slots FROM links WHERE id = ?", k2_id)[0][0] == "1=1A,2=1D"
     holder = admin.post(f"/entry/{k2_id}/print", data=gcode_form(**{"slot-1": "ext"}),
                         content_type="multipart/form-data")
     assert holder.status_code == 302 and began.call_args[0][3] == {1: "ext"} and began.call_args[0][4] == {}
+    assert sql("SELECT print_slots FROM links WHERE id = ?", k2_id)[0][0] == "1=ext"
     assert listed.call_count == 2
     assert sql("SELECT print_file FROM links WHERE id = ?", k2_id)[0][0] == f"auftrag-{k2_id}-teil.gcode"
     done = admin.get(f"/entry/{k2_id}?druck=gestartet").data.decode()
 assert "Druck gestartet." in done and "An den Drucker senden" in done and "geplant" in done
 assert "1D" in done and "Spulenhalter" in done and "Orange" in done
+assert 'value="ext" selected' in done
 assert "Drucker bereit." in done
 assert "An den Drucker senden" not in anna.get(f"/entry/{k2_id}").data.decode()
 with patch.object(A.moonraker, "cached_status", return_value={

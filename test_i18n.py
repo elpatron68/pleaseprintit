@@ -53,7 +53,7 @@ con = sqlite3.connect(A.DB)
 tok = con.execute("SELECT token FROM invites WHERE used_by IS NULL").fetchone()[0]
 lea = A.app.test_client()
 lea.post("/lang", data={"lang": "en", "next": "/"})
-assert lea.post(f"/invite/{tok}", data={"name": "lea", "password": "leapasswort"}).status_code == 302
+assert lea.post(f"/invite/{tok}", data={"name": "lea", "password": "leapasswort", "rules_ok": "1"}).status_code == 302
 assert con.execute("SELECT lang FROM users WHERE name = 'lea'").fetchone()[0] == "en", "Sprache bei Anmeldung"
 lea.post("/lang", data={"lang": "fr", "next": "/me"})
 assert con.execute("SELECT lang FROM users WHERE name = 'lea'").fetchone()[0] == "fr", "Umschalter speichert im Konto"

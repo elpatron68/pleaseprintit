@@ -77,6 +77,16 @@
     {%- if low_stock %}<small class="chip-stock-label">{{ _('Niedriger Bestand') }}</small>{% endif %}</span></label>{% endfor %}
 </div></div>{% endfor %}{% endmacro %}
 
+{# Hausregeln: Blöcke aus rules_blocks, normal escaped, kein HTML aus dem Text #}
+{% macro rules_body(rules) %}
+{%- for kind, body in rules %}
+  {%- if kind == 'h' %}<h2>{{ body }}</h2>
+  {%- elif kind == 'p' %}<p>{{ body }}</p>
+  {%- else %}<ul>{% for item in body %}<li>{{ item }}</li>{% endfor %}</ul>
+  {%- endif %}
+{%- endfor %}
+{% endmacro %}
+
 {# Zustand des angebundenen Druckers; configured=false blendet die Zeile aus #}
 {% macro printer_state(machine) %}{% if machine and machine.configured %}<p class="queue-place">{{ icon('ruler') }}
   {%- if not machine.ok %} {{ _('Drucker nicht erreichbar.') }}

@@ -88,6 +88,20 @@
 </section>
 
 <section class="card rise" style="--i:1">
+  <h3>{{ icon('info') }} {{ _('Hausregeln') }}</h3>
+  <p class="hint" style="margin-bottom:var(--s3)">{{ _('Auf der Einladungsseite, mit Pflicht-Haken, und danach im Menü. {name} wird zum Namen der Werkstatt. Eine leere Sprache fällt auf eine andere zurück. Sind alle drei leer, gibt es keine Hausregeln.') }}</p>
+  <form method="post" action="{{ url_for('save_rules') }}">
+    {% for code, label in languages.items() %}
+    <div class="field"><label for="rules-{{ code }}">{{ label }}</label>
+      <textarea id="rules-{{ code }}" name="rules_{{ code }}" rows="10" maxlength="10000">{{ rules[code] }}</textarea></div>
+    {% endfor %}
+    {% if not rules_saved %}<p class="hint">{{ _('Noch nicht gespeichert – oben steht die Vorlage. Freunde sehen sie schon.') }}</p>{% endif %}
+    {% if has_rules %}<p class="hint"><a href="{{ url_for('rules_page') }}" target="_blank">{{ _('Hausregeln ansehen') }} {{ icon('external') }}</a></p>{% endif %}
+    <button class="btn btn-primary">{{ _('Speichern') }}</button>
+  </form>
+</section>
+
+<section class="card rise" style="--i:1">
   <h3>{{ icon('coin') }} {{ _('Währung') }}</h3>
   <p class="hint" style="margin-bottom:var(--s3)">{{ _('Für Preise, Guthaben und Mails. Gespeicherte Auftragsbeträge und manuelle Preise werden nicht umgerechnet. Bambuddy-Preise werden beim nächsten Abgleich neu übernommen.') }}</p>
   <form class="row" method="post" action="{{ url_for('save_currency') }}">

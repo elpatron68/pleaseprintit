@@ -49,11 +49,11 @@ t = token()
 anna, ben = client(), client()
 assert anna.post(f"/invite/{t}", data={"name": "admin", "password": "12345678"}).status_code == 400
 assert anna.post(f"/invite/{t}", data={"name": "anna", "password": "kurz"}).status_code == 400
-assert anna.post(f"/invite/{t}", data={"name": "anna", "password": "annapasswort"}).status_code == 302
+assert anna.post(f"/invite/{t}", data={"name": "anna", "password": "annapasswort", "rules_ok": "1"}).status_code == 302
 assert ben.post(f"/invite/{t}", data={"name": "ben", "password": "benpasswort"}).status_code == 404, "Einladung doppelt nutzbar"
 admin.post("/users/invite")
 assert ben.post(f"/invite/{token()}", data={"name": "ANNA", "password": "benpasswort"}).status_code == 400, "Name doppelt"
-assert ben.post(f"/invite/{token()}", data={"name": "ben", "password": "benpasswort"}).status_code == 302
+assert ben.post(f"/invite/{token()}", data={"name": "ben", "password": "benpasswort", "rules_ok": "1"}).status_code == 302
 
 # Passwort gehasht gespeichert
 pw = sqlite3.connect(A.DB).execute("SELECT pw FROM users WHERE name = 'anna'").fetchone()[0]
@@ -667,7 +667,7 @@ assert "Der Freund liest" in admin.get(f"/entry/{aid}").data.decode()
 from datetime import datetime, timedelta  # noqa: E402
 admin.post("/users/invite")
 carl = client()
-carl.post(f"/invite/{token()}", data={"name": "carl", "password": "carlpasswort"})
+carl.post(f"/invite/{token()}", data={"name": "carl", "password": "carlpasswort", "rules_ok": "1"})
 cid_ = int(carl.post("/orders", data={"url": "http://127.0.0.1/c1", "choice": f"r:{pid}", "qty": "2"})
            .headers["Location"].rsplit("/", 1)[1])
 admin.post(f"/entry/{cid_}/status", data={"status": "gedruckt"})
@@ -770,7 +770,7 @@ for path, data, tab in (("/settings/bed", {"fill": "50"}, "drucker"), ("/setting
 admin.post(f"/settings/filaments/{pid}/price", data={"price_kg": "20", "density": "1.27"})
 admin.post("/users/invite")
 dora = client()
-assert dora.post(f"/invite/{token()}", data={"name": "dora", "password": "dorapasswort"}).status_code == 302
+assert dora.post(f"/invite/{token()}", data={"name": "dora", "password": "dorapasswort", "rules_ok": "1"}).status_code == 302
 
 
 def sql(q, *a):
@@ -1206,7 +1206,7 @@ once, gate, codes = token(), threading.Barrier(2), []
 def redeem(name):
     c = client()
     gate.wait()
-    codes.append(c.post(f"/invite/{once}", data={"name": name, "password": "geheim123"}).status_code)
+    codes.append(c.post(f"/invite/{once}", data={"name": name, "password": "geheim123", "rules_ok": "1"}).status_code)
 
 
 pair = [threading.Thread(target=redeem, args=(n,)) for n in ("zwilling1", "zwilling2")]
@@ -1870,6 +1870,45 @@ admin.post(f"/entry/{k2_id}/status", data={"status": "gedruckt"})
 mail_photo = [p for p in mails[-1].iter_attachments()]
 assert len(mail_photo) == 1 and mail_photo[0].get_content_type() == "image/jpeg"
 del os.environ["SMTP_HOST"]
+
+# Hausregeln: Vorlage, Pflicht-Haken, Sprache, Ausschalten
+assert A.rules_blocks("# Titel\n\n§1 Text\n  - eins\n  - zwei\nDanach") == [
+    ("h", "Titel"), ("p", "§1 Text"), ("ul", ["eins", "zwei"]), ("p", "Danach")]
+admin.post("/users/invite")
+guest = client()
+shown = guest.get(f"/invite/{token()}").data.decode()
+assert "Selbstkostenpreise" in shown and 'name="rules_ok"' in shown and "<h2>" in shown
+assert guest.post(f"/invite/{token()}", data={"name": "ohne", "password": "ohnepasswort"}).status_code == 400
+assert sql("SELECT 1 FROM users WHERE name = 'ohne'") == []
+assert guest.post(f"/invite/{token()}", data={"name": "ohne", "password": "ohnepasswort", "rules_ok": "1"}).status_code == 302
+ohne = client()
+login(ohne, "ohne", "ohnepasswort")
+assert 'href="/hausregeln"' in ohne.get("/").data.decode()
+assert "Selbstkostenpreise" in ohne.get("/hausregeln").data.decode()
+assert anon.get("/hausregeln").status_code == 302
+design = sql("SELECT value FROM settings WHERE key = 'design'")
+design = design[0][0] if design else "werkstatt"
+admin.post("/settings/look", data={"design": design, "shop_name": "Lab <Nord>"})
+assert admin.post("/settings/rules", data={
+    "rules_de": "# Hallo {name}\n- <b>fett</b>\nEin Absatz",
+    "rules_en": "English rules line",
+    "rules_fr": "",
+}).headers["Location"].endswith("/settings?tab=werkstatt")
+custom = ohne.get("/hausregeln").data.decode()
+assert "Hallo Lab &lt;Nord&gt;" in custom and "&lt;b&gt;fett&lt;/b&gt;" in custom and "<b>fett</b>" not in custom
+ohne.post("/lang", data={"lang": "en", "next": "/hausregeln"})
+assert "English rules line" in ohne.get("/hausregeln").data.decode()
+assert "nur in ihrer Sprache" not in ohne.get("/hausregeln").data.decode()
+ohne.post("/lang", data={"lang": "fr", "next": "/hausregeln"})
+fr = ohne.get("/hausregeln").data.decode()
+assert "Hallo Lab &lt;Nord&gt;" in fr and "n’existe que dans sa langue" in fr
+assert ohne.post("/settings/rules", data={"rules_de": "nein"}).status_code == 403
+admin.post("/settings/rules", data={"rules_de": "", "rules_en": "", "rules_fr": ""})
+admin.post("/users/invite")
+assert 'name="rules_ok"' not in client().get(f"/invite/{token()}").data.decode()
+assert 'href="/hausregeln"' not in ohne.get("/").data.decode()
+assert client().post(f"/invite/{token()}", data={"name": "frei", "password": "freipasswort"}).status_code == 302
+admin.post("/settings/look", data={"design": design, "shop_name": ""})
 print("OK")
 
 # CSRF: eingeloggt ohne Token → 400, mit Token aus der Seite → geht; Formulare und Meta-Tag tragen den Token

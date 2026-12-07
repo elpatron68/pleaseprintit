@@ -30,6 +30,7 @@
     <a href="{{ url_for('users') }}" aria-label="{{ _('Freunde') }}"{% if ep == 'users' %} aria-current="page"{% endif %}>{{ icon('users') }}<span class="label">{{ _('Freunde') }}</span></a>
     <a href="{{ url_for('settings') }}" aria-label="{{ _('Einstellungen') }}"{% if ep == 'settings' %} aria-current="page"{% endif %}>{{ icon('sliders') }}<span class="label">{{ _('Einstellungen') }}</span></a>
     {% else %}
+    {% if has_rules %}<a href="{{ url_for('rules_page') }}" aria-label="{{ _('Hausregeln') }}"{% if ep == 'rules_page' %} aria-current="page"{% endif %}>{{ icon('info') }}<span class="label">{{ _('Hausregeln') }}</span></a>{% endif %}
     <a href="{{ url_for('profile') }}" aria-label="{{ _('Profil') }}"{% if ep == 'profile' %} aria-current="page"{% endif %}>{{ icon('user') }}<span class="label">{{ _('Profil') }}</span></a>
     {% endif %}
     <button type="button" data-theme-toggle aria-label="{{ _('Hell/Dunkel umschalten') }}">{{ icon('moon') }}</button>

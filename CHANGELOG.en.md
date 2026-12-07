@@ -10,6 +10,9 @@ All notable changes to PleasePrintit. Versions follow [Semantic Versioning](http
 - **Pickup:** After “Printed”, the workshop can suggest two to four pickup times instead of shipping. The friend picks one, and the workshop then marks the request as picked up.
 - **House rules:** Under Settings → Workshop you keep the house rules in German, English and French. New friends read them on the invite page and tick them off; afterwards they are in the menu.
 
+### Fixed
+- **Models placed at an angle:** The size check rotated the bounding box instead of the vertices. A part that fits on the bed diagonally in the slicer was therefore treated as too big. The check now measures the vertices.
+
 ## [1.14.0] – 2026-12-07
 
 ### Added

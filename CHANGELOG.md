@@ -10,6 +10,9 @@ Alle wichtigen Änderungen an PleasePrintit. Versionen folgen [Semantic Versioni
 - **Abholung:** Nach „Gedruckt“ kann die Werkstatt statt des Versands zwei bis vier Abholzeiten vorschlagen. Der Freund wählt eine, die Werkstatt markiert den Auftrag danach als abgeholt.
 - **Hausregeln:** Unter Einstellungen → Werkstatt pflegst du die Hausregeln auf Deutsch, Englisch und Französisch. Neue Freunde lesen sie auf der Einladungsseite und haken sie an, danach stehen sie im Menü.
 
+### Behoben
+- **Schräg liegende Modelle:** Die Maßprüfung hat die umschließende Box gedreht statt der Eckpunkte. Ein Teil, das im Slicer diagonal aufs Bett passt, galt dadurch als zu groß. Gemessen werden jetzt die Eckpunkte.
+
 ## [1.14.0] – 2026-12-07
 
 ### Neu

@@ -41,9 +41,10 @@ export async function parseModel(buffer, kind) {
   return group;
 }
 
-/** Maße [x, y, z] in mm, in den Koordinaten der Datei (3D-Druck: Z ist oben). */
+/** Maße [x, y, z] in mm, in den Koordinaten der Datei (3D-Druck: Z ist oben).
+ * precise: sonst wird nur die lokale Box gedreht. Ein schräg liegendes Teil wirkt dann größer, als es ist. */
 export function measure(object) {
-  const s = new THREE.Box3().setFromObject(object).getSize(new THREE.Vector3());
+  const s = new THREE.Box3().setFromObject(object, true).getSize(new THREE.Vector3());
   return [s.x, s.y, s.z];
 }
 

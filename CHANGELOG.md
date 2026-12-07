@@ -6,6 +6,9 @@ Alle wichtigen Änderungen an PleasePrintit. Versionen folgen [Semantic Versioni
 
 ## [Unreleased]
 
+### Behoben
+- **Schräg liegende Modelle:** Die Maßprüfung hat die umschließende Box gedreht statt der Eckpunkte. Ein Teil, das im Slicer diagonal aufs Bett passt, galt dadurch als zu groß. Gemessen werden jetzt die Eckpunkte.
+
 ## [1.14.1] – 2026-12-07
 
 Fasst alle Veröffentlichungen dieses Tages zusammen (1.14.0 und 1.14.1).

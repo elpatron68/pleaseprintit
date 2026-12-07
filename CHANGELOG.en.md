@@ -6,6 +6,9 @@ All notable changes to PleasePrintit. Versions follow [Semantic Versioning](http
 
 ## [Unreleased]
 
+### Fixed
+- **Models placed at an angle:** The size check rotated the bounding box instead of the vertices. A part that fits on the bed diagonally in the slicer was therefore treated as too big. The check now measures the vertices.
+
 ## [1.14.1] – 2026-12-07
 
 Combines all releases of this day (1.14.0 and 1.14.1).

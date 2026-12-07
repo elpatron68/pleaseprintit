@@ -21,6 +21,7 @@ Combines all releases of this day (1.14.0 and 1.14.1).
 - **Assign a workshop request to a friend:** a request you created yourself can be handed to an active friend once, under “From” on the request. They see it among their requests and get an e-mail. In credit mode a “planned” or finished request is charged right away if the balance is enough; otherwise it stays open.
 
 ### Changed
+- **Printer address check** without a regular expression (code scanning hint).
 - **Spoolman remembers the filament ID:** Renaming in Spoolman renames the colour instead of adding a second one. Colours whose filament disappears from Spoolman entirely are hidden from friends. Colours you added by hand stay as they are.
 
 ### Contributions

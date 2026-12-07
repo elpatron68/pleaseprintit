@@ -21,6 +21,7 @@ Fasst alle Veröffentlichungen dieses Tages zusammen (1.14.0 und 1.14.1).
 - **Werkstatt-Auftrag einem Freund zuteilen:** Einen selbst angelegten Auftrag gibst du im Auftrag unter „Von“ einmalig einem aktiven Freund. Er sieht ihn danach unter seinen Aufträgen und bekommt eine Mail. Im Guthaben-Modus wird bei „geplant“ oder fertigen Aufträgen sofort abgebucht, wenn das Guthaben reicht; sonst bleibt der Auftrag offen.
 
 ### Geändert
+- **Prüfung der Drucker-Adresse** ohne regulären Ausdruck (Hinweis aus dem Code-Scanning).
 - **Spoolman merkt sich die Filament-ID:** Ein Umbenennen in Spoolman benennt die Farbe um, statt eine zweite anzulegen. Farben, deren Filament ganz aus Spoolman verschwindet, sehen Freunde nicht mehr. Von Hand angelegte Farben bleiben, wie sie sind.
 
 ### Beitrag

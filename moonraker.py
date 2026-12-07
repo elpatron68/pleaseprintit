@@ -38,6 +38,7 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 
 _open = urllib.request.build_opener(_NoRedirect).open
 _cache = {}
+_PATH_CHARS = set("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._~-")
 _lock = threading.Lock()
 
 
@@ -51,7 +52,7 @@ def base_url(url):
     if p.scheme not in ("http", "https") or not p.hostname or p.username or p.password or p.query or p.fragment:
         return None
     path = p.path.rstrip("/")
-    if path and not re.fullmatch(r"(?:/[A-Za-z0-9._~-]+)+", path):
+    if path and not all(seg and set(seg) <= _PATH_CHARS for seg in path.split("/")[1:]):   # ohne Regex (Code-Scanning)
         return None
     return urlunsplit((p.scheme, p.netloc, path, "", ""))
 

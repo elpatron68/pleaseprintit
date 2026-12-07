@@ -468,6 +468,13 @@ input[type=file]::file-selector-button{font:inherit;font-weight:600;border:1px s
 main{padding-bottom:var(--s5)}
 /* Rechtliches */
 .legal-text{white-space:pre-line;line-height:1.65}
+.rules-box{max-height:50dvh;overflow:auto;margin:0 0 var(--s4);padding:var(--s4);border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.auth .form > div:has(.rules-box){max-width:40rem}
+.rules-box h2,.rules-text h2{font-size:1.15rem;margin:0 0 var(--s3)}
+.rules-box :is(p,ul),.rules-text :is(p,ul){margin:.35rem 0}
+.rules-box ul,.rules-text ul{padding-left:1.2rem}
+.rules-text{line-height:1.65}
+.rules-ok{display:flex;gap:.6rem;align-items:flex-start;margin:0 0 var(--s4);font-weight:600}
 .legal-links{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;justify-content:center;margin-top:var(--s6);font-size:.82rem;color:var(--ink-3)}
 .legal-links a,.site-foot a{color:var(--ink-2);text-decoration:none}
 .legal-links a:hover,.site-foot a:hover{color:var(--signal);text-decoration:underline}

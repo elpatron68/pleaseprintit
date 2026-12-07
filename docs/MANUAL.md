@@ -43,7 +43,7 @@ The app then runs at `http://<your-machine>:8080`. Sign in with the name **admin
 
 ## 2. First steps as admin
 
-1. **Settings → Workshop:** your workshop's name, design, currency. **Settings → Printer:** your print bed (for the “does it fit?” check).
+1. **Settings → Workshop:** your workshop's name, design, currency and the house rules (German, English, French). **Settings → Printer:** your print bed (for the “does it fit?” check).
 2. **Add your filaments:** what you have in stock, with colours and price per kg. Friends choose from these; without a price there is no cost estimate.
 3. **Fill in the legal notice** if the app is reachable from the internet.
 4. Optional: status emails and push notifications (**Settings → Notifications**), previews for Thingiverse and Cults3D (**Preview & slicer**), slicer buttons.
@@ -62,7 +62,7 @@ The app then runs at `http://<your-machine>:8080`. Sign in with the name **admin
 
 <p align="center"><img src="friends.en.png" alt="Friends page with one open invitation and three friends" width="80%"></p>
 
-2. The link is valid for **7 days and works once**. Your friend picks a name (3–30 characters) and a password (at least 8 characters).
+2. The link is valid for **7 days and works once**. Your friend reads the house rules, ticks them off, and picks a name (3–30 characters) and a password (at least 8 characters).
 
 <p align="center"><img src="invite.en.png" alt="Welcome page for friends with fields for name and password" width="80%"></p>
 

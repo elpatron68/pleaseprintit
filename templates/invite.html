@@ -1,11 +1,16 @@
 {% extends "_auth.html" %}
-{% from "_macros.html" import icon with context %}
+{% from "_macros.html" import icon, rules_body with context %}
 {% block form %}
 <p class="eyebrow">{{ _('Einladung') }}</p>
 <h2 style="margin:.3rem 0 var(--s2)">{{ _('Willkommen!') }}</h2>
-<p class="muted" style="margin-bottom:var(--s5)">{{ _('Wähle einen Namen und ein Passwort, dann kannst du Druckwünsche einreichen.') }}</p>
+{% if rules %}
+<div class="rules-box" tabindex="0">{{ rules_body(rules) }}</div>
+{% if rules_fallback %}<p class="hint">{{ _('Dieser Text wird von der Werkstatt gepflegt und steht nur in ihrer Sprache zur Verfügung.') }}</p>{% endif %}
+{% endif %}
+<p class="muted" style="margin-bottom:var(--s4)">{{ _('Wähle einen Namen und ein Passwort, dann kannst du Druckwünsche einreichen.') }}</p>
 {% if error %}<p class="err" role="alert">{{ icon('info') }}{{ error }}</p>{% endif %}
 <form method="post">
+  {% if rules %}<label class="rules-ok"><input type="checkbox" name="rules_ok" value="1" required{% if request.form.rules_ok %} checked{% endif %}> {{ _('Ich habe die Hausregeln gelesen.') }}</label>{% endif %}
   <div class="field"><label for="name">{{ _('Name') }}</label>
     <input id="name" name="name" required minlength="3" maxlength="30" pattern="[A-Za-z0-9_.\-]+"
       autocomplete="username" autocapitalize="none" value="{{ request.form.name }}">

@@ -6,6 +6,9 @@ All notable changes to PleasePrintit. Versions follow [Semantic Versioning](http
 
 ## [Unreleased]
 
+### Added
+- **Pickup:** After “Printed”, the workshop can suggest two to four pickup times instead of shipping. The friend picks one, and the workshop then marks the request as picked up.
+
 ## [1.14.0] – 2026-12-07
 
 ### Added

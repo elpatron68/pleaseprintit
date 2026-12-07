@@ -6,6 +6,9 @@ Alle wichtigen Änderungen an PleasePrintit. Versionen folgen [Semantic Versioni
 
 ## [Unreleased]
 
+### Neu
+- **Abholung:** Nach „Gedruckt“ kann die Werkstatt statt des Versands zwei bis vier Abholzeiten vorschlagen. Der Freund wählt eine, die Werkstatt markiert den Auftrag danach als abgeholt.
+
 ## [1.14.0] – 2026-12-07
 
 ### Neu

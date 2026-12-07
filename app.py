@@ -57,9 +57,9 @@ MODELS = os.path.join(os.path.dirname(DB), "models")
 os.makedirs(IMAGES, exist_ok=True)
 os.makedirs(MODELS, exist_ok=True)
 
-STATUSES = ("neu", "geplant", "gedruckt", "unterwegs", "zugestellt", "abgelehnt")
+STATUSES = ("neu", "geplant", "gedruckt", "abholung", "abgeholt", "unterwegs", "zugestellt", "abgelehnt")
 DEAL_OPEN = ("offer", "counter")   # Preis noch nicht abgemacht: nicht abbuchen, nicht drucken
-PRINTED = ("gedruckt", "unterwegs", "zugestellt")   # fertig gedruckt, ob abgeholt oder verschickt
+PRINTED = ("gedruckt", "abholung", "abgeholt", "unterwegs", "zugestellt")   # fertig gedruckt, ob abgeholt oder verschickt
 MAX_OPEN = 50                      # Standard: offene Aufträge (neu/geplant) pro Freund, einstellbar in Einstellungen → Werkstatt
 MAX_STORAGE = 500 * 1024 * 1024    # Speicher für 3D-Dateien pro Freund
 INVITE_DAYS = 7
@@ -67,6 +67,8 @@ INVITE_LEN = 5
 INVITE_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"   # ohne Verwechsler 0/o, 1/l/i
 NAME_RE = re.compile(r"^[A-Za-z0-9_.-]{3,30}$")
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+TIME_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
+WINDOW_DAYS = 120   # Abholzeiten höchstens so viele Tage im Voraus
 
 
 def db():
@@ -89,6 +91,8 @@ def db():
             PRIMARY KEY (filament, color));
         CREATE TABLE IF NOT EXISTS comments (id INTEGER PRIMARY KEY, link_id INTEGER NOT NULL,
             user_id INTEGER, text TEXT NOT NULL, at TEXT NOT NULL);   -- user_id NULL = Werkstatt
+        CREATE TABLE IF NOT EXISTS windows (id INTEGER PRIMARY KEY, link_id INTEGER NOT NULL,
+            day TEXT NOT NULL, start TEXT NOT NULL, end TEXT NOT NULL, chosen INTEGER NOT NULL DEFAULT 0);   -- Abholzeiten
         CREATE TABLE IF NOT EXISTS ledger (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, amount REAL NOT NULL,
             link_id INTEGER, note TEXT, at TEXT NOT NULL);   -- Guthaben-Konto: Summe der Beträge = Kontostand
     """)
@@ -190,7 +194,7 @@ def auto_archive(con):
     """Erledigte Aufträge (gedruckt/abgelehnt) wandern nach der Frist ins Archiv; 0 Tage = nur per Knopf.
     ponytail: läuft beim Aufruf der Warteschlange statt per Zeitplan, für einen Freundeskreis schnell genug."""
     if days := int(setting(con, "archive_days", ARCHIVE_DAYS)):
-        con.execute(f"UPDATE links SET archived = ? WHERE archived IS NULL AND status IN ('gedruckt', 'zugestellt', 'abgelehnt') "
+        con.execute(f"UPDATE links SET archived = ? WHERE archived IS NULL AND status IN ('gedruckt', 'abgeholt', 'zugestellt', 'abgelehnt') "
                     f"AND (SELECT MAX({iso('at')}) FROM status_log WHERE link_id = links.id) "
                     "<= date('now', 'localtime', ?)", (now(con), f"-{days} days"))
 
@@ -223,7 +227,10 @@ def flow(con, e):
         return steps + [(_("Abgelehnt"), at.get("abgelehnt"), "stop")]
     steps.append((_("Geplant"), at.get("geplant"), "done" if s in ("geplant",) + PRINTED else "off"))
     steps.append((_("Gedruckt"), at.get("gedruckt"), "done" if s in PRINTED else "off"))
-    if s in ("unterwegs", "zugestellt"):   # Versand-Schritte nur, wenn der Auftrag verschickt wird (Abholen bleibt wie bisher)
+    if s in ("abholung", "abgeholt"):   # Abholen: Zeiten vorschlagen, Freund wählt, Werkstatt hakt ab
+        steps.append((_("Abholung"), at.get("abholung"), "done"))
+        steps.append((_("Abgeholt"), at.get("abgeholt"), "done" if s == "abgeholt" else "off"))
+    elif s in ("unterwegs", "zugestellt"):   # Versand-Schritte nur, wenn der Auftrag verschickt wird
         steps.append((_("Unterwegs"), at.get("unterwegs"), "done"))
         steps.append((_("Zugestellt"), at.get("zugestellt"), "done" if s == "zugestellt" else "off"))
     return steps
@@ -332,7 +339,7 @@ def estimate(con, e):
 def printed(con, user_id):
     """(Stück, Gramm, Euro oder None) aller gedruckten Aufträge einer Person – für „Für dich gedruckt“."""
     n, grams, eur = 0, 0.0, None
-    for e in con.execute("SELECT * FROM links WHERE user_id = ? AND status IN ('gedruckt', 'unterwegs', 'zugestellt')", (user_id,)).fetchall():
+    for e in con.execute("SELECT * FROM links WHERE user_id = ? AND status IN ('gedruckt', 'abholung', 'abgeholt', 'unterwegs', 'zugestellt')", (user_id,)).fetchall():
         n += e["qty"] or 1
         if c := estimate(con, e):
             grams += c[0]
@@ -646,7 +653,7 @@ MAX_VOLUME = 1_000_000   # cm³ = 1 m³; mehr kann kein Hobbydrucker
 PUBLIC = {"index", "login", "static", "invite", "legal", "robots", "forgot", "reset", "set_lang", "slicer_file"}
 PAGES = {"entry", "new", "profile", "users", "settings", "stats_page"}   # ohne Anmeldung → Login, danach zurück
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
-ADMIN_ONLY = {"save_previews", "save_currency", "save_cost_estimate", "save_print_time", "save_look", "set_status", "attach_model", "price_parts", "delete_part", "users", "create_invite", "toggle_user", "settings", "save_bed",
+ADMIN_ONLY = {"save_previews", "save_currency", "save_cost_estimate", "save_print_time", "save_look", "set_status", "propose_windows", "attach_model", "price_parts", "delete_part", "users", "create_invite", "toggle_user", "settings", "save_bed",
               "add_filament", "delete_filament", "add_color", "delete_color", "save_filament_price",
               "save_legal", "create_reset", "archive", "stats_page", "save_tip", "save_slicers", "save_notify", "save_ntfy", "test_ntfy",
               "save_printer", "test_printer", "start_print",
@@ -925,7 +932,7 @@ def helpers():
             "mail_look": {**MAIL_LOOK[design], "shop": shop_name or "PleasePrintit"}, **{"domain": domain, "kind": kind, "statuses": STATUSES, "fmt_dims": fmt_dims, "reasons": REASONS,
             "reason_text": reason_text, "reason_short": reason_short, "_": _, "status_label": status_label,
             "color_name": color_name, "num": num, "dec": dec, "money": money, "PRINTED": PRINTED, "cur": cur, "cur_code": cur_code, "currencies": CURRENCIES, "languages": i18n.LANGS,
-            "js_texts": lambda: i18n.js_texts(g.lang), "saved_slot": saved_slot,
+            "js_texts": lambda: i18n.js_texts(g.lang), "saved_slot": saved_slot, "window_label": window_label,
             "year": time.localtime().tm_year, "public": public, "max_qty": MAX_QTY}}
 
 
@@ -1333,7 +1340,7 @@ def entry(link_id):
                     cost=cost, shown_cost=shown_cost, estimate_mode=estimate_mode,
                     advanced=rates is not None, waiting_for_time=waiting_for_time,
                     print_time=print_time_text(print_minutes), print_time_override=print_time_text(e["print_minutes"]),
-                    flow=flow(con, e), options=filament_options(con), pay=pay_info(con, e),
+                    flow=flow(con, e), windows=windows_of(con, link_id), options=filament_options(con), pay=pay_info(con, e),
                     can_resubmit=can_resubmit(e), can_edit=can_edit(e), tip=text_setting(con, "tip_url"),
                     slicers=slicer_links(con, e, parts) if g.admin else [],
                     parts=parts, part=part, comments=comments)
@@ -1420,7 +1427,7 @@ def cancel_order(link_id):
         for img in (e["image"], e["photo"], e["video"]):
             if img and os.path.exists(os.path.join(IMAGES, img)):
                 os.remove(os.path.join(IMAGES, img))
-        for table in ("parts", "comments", "status_log"):
+        for table in ("parts", "comments", "status_log", "windows"):
             con.execute(f"DELETE FROM {table} WHERE link_id = ?", (link_id,))
         con.execute("DELETE FROM links WHERE id = ?", (link_id,))
     return redirect(url_for("index"))
@@ -1516,12 +1523,100 @@ def save_photo(link_id):
     return redirect(url_for("entry", link_id=link_id))
 
 
+def windows_of(con, link_id):
+    return con.execute("SELECT * FROM windows WHERE link_id = ? ORDER BY day, start, id", (link_id,)).fetchall()
+
+
+def window_label(w):
+    """'JJJJ-MM-TT' und 'HH:MM' → 'TT.MM.JJJJ, HH:MM–HH:MM'."""
+    y, m, d = w["day"].split("-")
+    return f"{d}.{m}.{y}, {w['start']}–{w['end']}"
+
+
+def parse_windows():
+    """2 bis 4 volle Zeilen aus dem Formular. Leere Zeilen fallen weg, sonst 400."""
+    days, starts, ends = (request.form.getlist(k) for k in ("day", "start", "end"))
+    rows, today = [], date.today()
+    for i in range(max(len(days), len(starts), len(ends))):
+        day = (days[i] if i < len(days) else "").strip()
+        start = (starts[i] if i < len(starts) else "").strip()
+        end = (ends[i] if i < len(ends) else "").strip()
+        if not day and not start and not end:
+            continue
+        try:
+            when = date.fromisoformat(day) if DATE_RE.match(day) else None
+        except ValueError:
+            when = None
+        if when is None or not TIME_RE.match(start) or not TIME_RE.match(end):
+            abort(400, _("Bitte ein gültiges Datum und eine Uhrzeit eintragen."))
+        if when < today:
+            abort(400, _("Das Datum liegt in der Vergangenheit."))
+        if (when - today).days > WINDOW_DAYS:
+            abort(400, _("Das Datum liegt zu weit in der Zukunft."))
+        if end <= start:
+            abort(400, _("Das Ende muss nach dem Anfang liegen."))
+        rows.append((day, start, end))
+    if not 2 <= len(rows) <= 4:
+        abort(400, _("Bitte zwei bis vier Zeitfenster eintragen."))
+    if len(rows) != len(set(rows)):
+        abort(400, _("Jedes Zeitfenster nur einmal."))
+    return rows
+
+
+@app.post("/entry/<int:link_id>/windows")
+def propose_windows(link_id):
+    """Werkstatt schlägt 2 bis 4 Abholzeiten vor. Aus „gedruckt“ wird „abholung“, vorhandene Zeiten werden ersetzt."""
+    rows = parse_windows()
+    with db() as con:
+        e = get_entry(con, link_id)
+        if not e["user_id"]:
+            abort(400, _("Abholung geht nur bei einem Auftrag mit Freund."))
+        if e["status"] not in ("gedruckt", "abholung"):
+            abort(400, _("Zeiten lassen sich jetzt nicht vorschlagen."))
+        if e["status"] == "gedruckt" and e["deal"] in DEAL_OPEN:
+            abort(400, _("Der Preis ist noch nicht abgemacht."))
+        con.execute("DELETE FROM windows WHERE link_id = ?", (link_id,))
+        con.executemany("INSERT INTO windows (link_id, day, start, end) VALUES (?, ?, ?, ?)",
+                        [(link_id, day, start, end) for day, start, end in rows])
+        if e["status"] == "gedruckt":
+            con.execute("UPDATE links SET status = 'abholung', archived = NULL WHERE id = ?", (link_id,))
+            log_status(con, link_id, "abholung")
+            settle(con, link_id)
+            if needs_pay(con, get_entry(con, link_id)):   # abort macht die neuen Zeiten rückgängig
+                abort(400, _("Noch nicht bezahlt: Erst die Zahlung bestätigen, das Guthaben aufladen oder einen Preis festlegen."))
+        notify(con, get_entry(con, link_id))
+    return redirect(url_for("entry", link_id=link_id))
+
+
+@app.post("/entry/<int:link_id>/window")
+def choose_window(link_id):
+    """Der Auftraggeber wählt eines der vorgeschlagenen Fenster. Die Werkstatt bekommt Mail und ntfy."""
+    if g.admin:
+        abort(403)
+    with db() as con:
+        e = get_entry(con, link_id)
+        if e["status"] != "abholung":
+            abort(400, _("Diese Aktion ist hier nicht möglich."))
+        row = con.execute("SELECT * FROM windows WHERE id = ? AND link_id = ?",
+                          (request.form.get("window", ""), link_id)).fetchone()
+        if not row:
+            abort(400, _("Diese Aktion ist hier nicht möglich."))
+        if not row["chosen"]:
+            con.execute("UPDATE windows SET chosen = 0 WHERE link_id = ?", (link_id,))
+            con.execute("UPDATE windows SET chosen = 1 WHERE id = ?", (row["id"],))
+            when, name = window_label(row), g.user["name"]
+            notify_workshop(con, e, lambda: _("{name} hat einen Abholtermin gewählt.", name=name), comment=when)
+    return redirect(url_for("entry", link_id=link_id))
+
+
 @app.post("/entry/<int:link_id>/status")
 def set_status(link_id):
     # Status kommt vom Status-Knopf oder (bei den Ablehnungs-Knöpfen) aus der Adresse
     status = request.form.get("status") or request.args.get("status")
     if status not in STATUSES:
         abort(400)
+    if status == "abholung":   # nur über das Formular, dort liegen die Zeiten
+        abort(400, _("Bitte die Zeiten über das Formular vorschlagen."))
     reason = ""
     if status == "abgelehnt":
         reason = request.form.get("reason", "").strip()
@@ -1531,6 +1626,9 @@ def set_status(link_id):
         old = get_entry(con, link_id)
         if old["deal"] in DEAL_OPEN and status in ("geplant",) + PRINTED:
             abort(400, _("Der Preis ist noch nicht abgemacht."))
+        if old["status"] == "abholung" and status == "abgeholt" and not con.execute(
+                "SELECT 1 FROM windows WHERE link_id = ? AND chosen = 1", (link_id,)).fetchone():
+            abort(400, _("Der Freund hat noch keinen Termin gewählt."))
         con.execute("UPDATE links SET status = ?, reason = ? WHERE id = ?", (status, reason or None, link_id))
         if status in ("unterwegs", "zugestellt") and "tracking" in request.form:   # vor der Mail speichern
             con.execute("UPDATE links SET tracking = ? WHERE id = ?", (request.form["tracking"].strip()[:200] or None, link_id))
@@ -1540,6 +1638,8 @@ def set_status(link_id):
             settle(con, link_id)
             if status in ("geplant",) + PRINTED and needs_pay(con, get_entry(con, link_id)):   # abort macht alles rückgängig
                 abort(400, _("Noch nicht bezahlt: Erst die Zahlung bestätigen, das Guthaben aufladen oder einen Preis festlegen."))
+        if old["status"] in ("abholung", "abgeholt") and status not in ("abholung", "abgeholt"):
+            con.execute("DELETE FROM windows WHERE link_id = ?", (link_id,))
         if old["status"] != status:
             con.execute("UPDATE links SET archived = NULL WHERE id = ?", (link_id,))   # Frist beginnt neu
             log_status(con, link_id, status)
@@ -1557,7 +1657,7 @@ def status_mail(con, e, to, lang):
         cost = estimate(con, e)
         mode, rates = order_estimate_settings(con)
         shown_cost = order_cost_estimate(con, e, cost, mode, rates)[0]
-        ctx = {"e": e, "flow": flow(con, e), "cost": cost, "shown_cost": shown_cost,
+        ctx = {"e": e, "flow": flow(con, e), "windows": windows_of(con, e["id"]), "cost": cost, "shown_cost": shown_cost,
                "url": public("entry", link_id=e["id"]), "profile_url": public("profile")}
         msg = build_mail(to, f"#{e['id']:04d} {title}: {status_label(e['status'])}",
                          render_template("mail_status.txt", **ctx),

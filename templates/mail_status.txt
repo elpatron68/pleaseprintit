@@ -4,7 +4,9 @@
 {{ _('Status') }}: {{ status_label(e.status) }}
 {{ _('Stückzahl') }}: {{ e.qty or 1 }}
 {% if e.tracking and e.status in ('unterwegs', 'zugestellt') %}{{ _('Sendungsverfolgung') }}: {{ e.tracking }}
-{% endif %}{% if e.status == 'abgelehnt' and e.reason %}
+{% endif %}{% if e.status == 'abholung' and windows %}{{ _('Abholzeiten') }}: {% for w in windows %}{{ window_label(w) }}{{ '; ' if not loop.last }}{% endfor %}
+{% endif %}{% if e.status == 'abgeholt' %}{% for w in windows if w.chosen %}{{ _('Abholtermin') }}: {{ window_label(w) }}
+{% endfor %}{% endif %}{% if e.status == 'abgelehnt' and e.reason %}
 {{ _('Warum?') }} {{ reason_text(e.reason) }}
 {% endif %}
 {{ _('Ablauf') }}: {% for name, at, state in flow %}{{ name }}{{ ' ✓' if state == 'done' else (' ✕' if state == 'stop' else ' –') }}{{ ' → ' if not loop.last }}{% endfor %}

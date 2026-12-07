@@ -1,6 +1,6 @@
-{%- set C = {'neu': ('#1d4ed8', '#e3ecff'), 'geplant': ('#8a5a00', '#fbefc9'), 'gedruckt': ('#127a3a', '#daf3e3'), 'unterwegs': ('#6d28d9', '#ece4ff'), 'zugestellt': ('#0f766e', '#d5f2ee'), 'abgelehnt': ('#b42323', '#fde3e3')} -%}
+{%- set C = {'neu': ('#1d4ed8', '#e3ecff'), 'geplant': ('#8a5a00', '#fbefc9'), 'gedruckt': ('#127a3a', '#daf3e3'), 'abholung': ('#0e7490', '#cffafe'), 'abgeholt': ('#3f6212', '#ecfccb'), 'unterwegs': ('#6d28d9', '#ece4ff'), 'zugestellt': ('#0f766e', '#d5f2ee'), 'abgelehnt': ('#b42323', '#fde3e3')} -%}
 {%- set fg, bg = C[e.status] -%}
-{%- set MSG = {'neu': _('Dein Druckwunsch ist eingegangen.'), 'geplant': _('Dein Druckwunsch ist eingeplant – bald liegt er auf dem Druckbett.'), 'gedruckt': _('Dein Druckwunsch ist fertig gedruckt und kann abgeholt werden.'), 'unterwegs': _('Dein Druck ist unterwegs zu dir.'), 'zugestellt': _('Dein Druck ist angekommen. Viel Freude damit!'), 'abgelehnt': _('Dein Druckwunsch kann leider nicht gedruckt werden.')} -%}
+{%- set MSG = {'neu': _('Dein Druckwunsch ist eingegangen.'), 'geplant': _('Dein Druckwunsch ist eingeplant – bald liegt er auf dem Druckbett.'), 'gedruckt': _('Dein Druckwunsch ist fertig gedruckt.'), 'abholung': _('Die Werkstatt schlägt Abholzeiten vor. Such dir eine aus.'), 'abgeholt': _('Dein Druck ist abgeholt. Viel Freude damit!'), 'unterwegs': _('Dein Druck ist unterwegs zu dir.'), 'zugestellt': _('Dein Druck ist angekommen. Viel Freude damit!'), 'abgelehnt': _('Dein Druckwunsch kann leider nicht gedruckt werden.')} -%}
 {%- set L = mail_look -%}
 {%- set FONT = L.font -%}
 {%- set HEAD = L.head -%}
@@ -51,6 +51,8 @@
     <tr><td style="padding:22px 28px 0;">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:1px dashed {{ L.dash }};font:14px {{ FONT }};">
         {% if e.tracking and e.status in ('unterwegs', 'zugestellt') %}<tr><td style="padding:10px 0 0;color:{{ L.ink2 }};">{{ _('Sendungsverfolgung') }}</td><td align="right" style="padding:10px 0 0;font-family:{{ MONO }};">{% if e.tracking.startswith(('http://', 'https://')) %}<a href="{{ e.tracking }}" rel="noopener noreferrer">{{ e.tracking }}</a>{% else %}{{ e.tracking }}{% endif %}</td></tr>{% endif %}
+        {% if e.status == 'abholung' and windows %}<tr><td style="padding:10px 0 0;color:{{ L.ink2 }};">{{ _('Abholzeiten') }}</td><td align="right" style="padding:10px 0 0;font-family:{{ MONO }};">{% for w in windows %}{{ window_label(w) }}{% if not loop.last %}<br>{% endif %}{% endfor %}</td></tr>{% endif %}
+        {% if e.status == 'abgeholt' %}{% for w in windows if w.chosen %}<tr><td style="padding:10px 0 0;color:{{ L.ink2 }};">{{ _('Abholtermin') }}</td><td align="right" style="padding:10px 0 0;font-family:{{ MONO }};">{{ window_label(w) }}</td></tr>{% endfor %}{% endif %}
         {% if e.filament %}<tr><td style="padding:10px 0 0;color:{{ L.ink2 }};">{{ _('Filament') }}</td><td align="right" style="padding:10px 0 0;">
           <span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:{{ e.color_hex or L.logo }};vertical-align:middle;"></span> {{ e.filament }} · {{ color_name(e.color) }}</td></tr>{% endif %}
         <tr><td style="padding:8px 0 0;color:{{ L.ink2 }};">{{ _('Stückzahl') }}</td><td align="right" style="padding:8px 0 0;font-family:{{ MONO }};">{{ _('{n} Stück', n=e.qty or 1) }}</td></tr>

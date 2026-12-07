@@ -572,6 +572,17 @@ T = {
         ("Not saved yet – the template is shown above. Read it once, adjust it and save.",
          "Pas encore enregistré – le modèle est affiché ci-dessus. Lis-le, adapte-le et enregistre."),
     "Datenschutz ansehen": ("View privacy page", "Voir la page confidentialité"),
+    "Hausregeln": ("House rules", "Règles de la maison"),
+    "Ich habe die Hausregeln gelesen.": ("I have read the house rules.", "J’ai lu les règles de la maison."),
+    "Hausregeln ansehen": ("View house rules", "Voir les règles de la maison"),
+    "Bitte die Hausregeln lesen und bestätigen.": ("Please read the house rules and confirm.",
+                                                   "Lis les règles de la maison et confirme."),
+    "Auf der Einladungsseite, mit Pflicht-Haken, und danach im Menü. {name} wird zum Namen der Werkstatt. Eine leere Sprache fällt auf eine andere zurück. Sind alle drei leer, gibt es keine Hausregeln.":
+        ("On the invite page, with a required tick, and afterwards in the menu. {name} becomes the workshop name. An empty language falls back to another. If all three are empty, there are no house rules.",
+         "Sur la page d’invitation, avec une case obligatoire, puis dans le menu. {name} devient le nom de l’atelier. Une langue vide retombe sur une autre. Si les trois sont vides, il n’y a pas de règles."),
+    "Noch nicht gespeichert – oben steht die Vorlage. Freunde sehen sie schon.":
+        ("Not saved yet – the template is shown above. Friends already see it.",
+         "Pas encore enregistré – le modèle est affiché ci-dessus. Les amis le voient déjà."),
 
     # --- Freunde verwalten ---
     "Werkstatt · Zugänge": ("Workshop · access", "Atelier · accès"),
@@ -1000,6 +1011,109 @@ JS_KEYS = (
     "E-Mail", "Angaben gemäß § 5 DDG", "Kontakt", "Telefon", "Verantwortlich für den Inhalt", "Anschrift wie oben",
     "Privates, nicht-kommerzielles Angebot für einen geschlossenen Freundeskreis.",
 )
+
+# Hausregeln-Vorlage, solange die Werkstatt noch nichts gespeichert hat. {name} = Werkstattname.
+RULES_TEMPLATES = {
+    "de": """# Hausregeln {name}
+
+§1 Es besteht keine kommerzielle Gewinnerzielungs-Absicht, daher gilt:
+  - Alle Preise sind minimal kalkulierte Selbstkostenpreise.
+  - Keine gewerbliche Nutzung der Produkte.
+  - Weiterverkauf mit Gewinnerzielung ist untersagt.
+  - Es gibt keine Rechnungen/Quittungen.
+  - Es gibt keine Garantie.
+  - Es gibt keine Reklamationen oder Erstattungen.
+  - Aus den Beiträgen kauft das Lab neues Filament und anderes Verbrauchsmaterial. Strom und weitere "Nebenkosten" werden nicht berechnet.
+  - Wenn am Ende eines Monats Geld übrig bleibt, wird das an eine gemeinnützige lokale Organisation gespendet.
+  - Tauschhandel nicht ausgeschlossen, ich mag zum Beispiel selbstgemachte Marmelade oder Fruchtsäfte
+
+§2 {name} versteht sich als rein nachbarschaftliches Unterstützungsprojekt.
+
+§3 Im Regelfall werden die Erzeugnisse abgeholt, eine Lieferung per Versand erfolgt nur in begründeten Ausnahmefällen.
+  - Versandkosten sind grundsätzlich im Vorwege zu begleichen.
+  - Versand nur innerhalb Deutschlands.
+  - Versand immer als versichertes DHL-Paket.
+
+§4 Mache dich ein wenig mit den Eigenschaften der unterschiedlichen Materialien (PLA, PETG) vertraut, damit du einschätzen kannst, ob du für dein Modell das richtige Material gewählt hast.
+
+§5 Deine Wunsch-Farbe ist nicht vorhanden? Bestelle einfach eine 1 kg Spule PLA- oder PETG-Filament (1,75mm) und liefere sie ins "Lab". Reste deines Materials bekommst du natürlich mit dem Projekt zurück - oder du spendest sie ans Lab.
+
+§6 Manche 3D-Modelle sind urheberrechtlich geschützt. Falls das der Fall ist, musst du die entsprechende Lizenz besorgen.
+  - Offensichtlich dagegen verstoßende Aufträge werden nicht bearbeitet.
+  - Häufig kannst du Modelle für einen geringen Betrag lizenzieren. Falls du ein geschütztes Modell gedruckt bekommen möchtest, brauche ich das Modell (STL- oder 3MF- Datei) und einen Kaufnachweis.
+
+§7 Das Lab kann deinen Druckauftrag als beliebigen Gründen ablehnen. Meist geschieht dies wegen verletzter Urheberrechte oder aus technischen Gründen.
+
+§8 Bitte kein Zeitdruck. Ich drucke, wenn ich Zeit und Lust dafür habe. Ich mache auch mal Urlaub oder bin mal krank. Oder die Technik streikt und wir warten gemeinsam auf Ersatzteile. Jedenfalls haben wir beide eines: Geduld.
+
+§9 Wir sind einfach aus Prinzip freundlich zueinander. Wer mault, meckert, sich irgendwie verletzend, verachtend, respektlos verhält, kriegt sein Zeug nicht und muss auch nicht wieder kommen.""",
+    "en": """# House rules {name}
+
+§1 There is no intention to make a commercial profit, so:
+  - All prices are minimally calculated cost prices.
+  - No commercial use of the products.
+  - Resale for profit is not allowed.
+  - There are no invoices or receipts.
+  - There is no warranty.
+  - There are no complaints or refunds.
+  - The contributions buy the lab new filament and other consumables. Electricity and other “overheads” are not charged.
+  - If money is left at the end of a month, it is donated to a local non-profit.
+  - Barter is not ruled out. I like homemade jam or fruit juice, for example.
+
+§2 {name} is simply a neighbourhood support project.
+
+§3 As a rule you pick the prints up. Shipping only happens in justified exceptions.
+  - Shipping costs are to be paid in advance.
+  - Shipping only within Germany.
+  - Shipping always as an insured DHL parcel.
+
+§4 Get a little familiar with the properties of the different materials (PLA, PETG), so you can judge whether you picked the right material for your model.
+
+§5 The colour you want is not in stock? Just order a 1 kg spool of PLA or PETG filament (1.75 mm) and bring it to the “lab”. Leftovers of your material come back with the project, of course – or you donate them to the lab.
+
+§6 Some 3D models are protected by copyright. If that is the case, you have to get the matching licence.
+  - Requests that clearly go against this are not processed.
+  - You can often license a model for a small fee. If you want a protected model printed, I need the model (STL or 3MF file) and proof of purchase.
+
+§7 The lab may decline your print request for any reason. That usually happens because of copyright or for technical reasons.
+
+§8 Please don't rush me. I print when I have the time and feel like it. I also take holidays, or I am ill. Or the machine breaks and we wait together for spare parts. Either way, we both have one thing: patience.
+
+§9 We are kind to each other, on principle. Anyone who moans, complains, or behaves in a hurtful, contemptuous or disrespectful way does not get their stuff, and does not need to come back.""",
+    "fr": """# Règles de la maison {name}
+
+§1 Il n'y a aucune intention de faire un bénéfice commercial, donc :
+  - Tous les prix sont des prix de revient calculés au plus juste.
+  - Pas d'usage commercial des objets.
+  - La revente dans un but lucratif est interdite.
+  - Il n'y a ni facture ni reçu.
+  - Il n'y a pas de garantie.
+  - Il n'y a ni réclamation ni remboursement.
+  - Avec les contributions, le lab achète du filament neuf et d'autres consommables. L'électricité et les autres « frais annexes » ne sont pas facturés.
+  - S'il reste de l'argent à la fin d'un mois, il est donné à une organisation locale d'utilité publique.
+  - Le troc n'est pas exclu. J'aime par exemple la confiture maison ou les jus de fruits.
+
+§2 {name} se comprend comme un simple projet d'entraide de voisinage.
+
+§3 En règle générale, les pièces se récupèrent sur place. Un envoi n'a lieu que dans des cas exceptionnels justifiés.
+  - Les frais d'envoi sont à régler d'avance.
+  - Envoi uniquement en Allemagne.
+  - Envoi toujours en colis DHL assuré.
+
+§4 Familiarise-toi un peu avec les propriétés des différents matériaux (PLA, PETG), pour pouvoir juger si tu as choisi le bon matériau pour ton modèle.
+
+§5 Ta couleur n'est pas là ? Commande simplement une bobine de 1 kg de filament PLA ou PETG (1,75 mm) et apporte-la au « lab ». Les restes de ton matériau reviennent bien sûr avec le projet – ou tu les donnes au lab.
+
+§6 Certains modèles 3D sont protégés par le droit d'auteur. Si c'est le cas, tu dois obtenir la licence correspondante.
+  - Les demandes qui vont manifestement à l'encontre de cela ne sont pas traitées.
+  - Tu peux souvent obtenir une licence pour une petite somme. Si tu veux faire imprimer un modèle protégé, il me faut le modèle (fichier STL ou 3MF) et une preuve d'achat.
+
+§7 Le lab peut refuser ta demande d'impression pour n'importe quelle raison. Cela arrive le plus souvent à cause du droit d'auteur ou pour des raisons techniques.
+
+§8 Pas de pression sur le temps, s'il te plaît. J'imprime quand j'ai le temps et l'envie. Il m'arrive aussi de partir en vacances ou d'être malade. Ou la technique lâche et nous attendons ensemble les pièces de rechange. Dans tous les cas, nous avons tous les deux une chose : de la patience.
+
+§9 Nous sommes aimables les uns envers les autres, par principe. Qui râle, ronchonne ou se comporte de façon blessante, méprisante ou irrespectueuse ne reçoit pas ses affaires et n'a pas besoin de revenir.""",
+}
 
 # Datenschutz-Vorlage für die Einstellungen; "de" setzt app.py (DATENSCHUTZ_TEMPLATE)
 PRIVACY_TEMPLATES = {

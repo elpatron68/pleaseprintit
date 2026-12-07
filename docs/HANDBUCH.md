@@ -43,7 +43,7 @@ Danach läuft die App unter `http://<dein-rechner>:8080`. Melde dich mit dem Nam
 
 ## 2. Erste Schritte als Admin
 
-1. **Einstellungen → Werkstatt:** Name deiner Werkstatt, Design, Währung. **Einstellungen → Drucker:** dein Druckbett (für die Prüfung, ob ein Modell passt).
+1. **Einstellungen → Werkstatt:** Name deiner Werkstatt, Design, Währung und die Hausregeln (Deutsch, Englisch, Französisch). **Einstellungen → Drucker:** dein Druckbett (für die Prüfung, ob ein Modell passt).
 2. **Filamente eintragen:** Was du da hast, mit Farbe und Preis pro kg. Freunde wählen daraus; ohne Preis gibt es keine Kostenschätzung.
 3. **Impressum eintragen**, wenn die App im Internet erreichbar ist.
 4. Optional: Status-Mails und Push-Nachrichten einrichten (**Einstellungen → Benachrichtigungen**), Vorschau für Thingiverse und Cults3D (**Vorschau & Slicer**), Slicer-Knöpfe.
@@ -61,7 +61,7 @@ Danach läuft die App unter `http://<dein-rechner>:8080`. Melde dich mit dem Nam
 1. Unter **Freunde** auf **Einladungslink erzeugen** klicken und den Link per Chat verschicken.
 <p align="center"><img src="freunde.png" alt="Seite Freunde mit einer offenen Einladung und drei Freunden" width="80%"></p>
 
-2. Der Link gilt **7 Tage und nur einmal**. Dein Freund wählt Namen (3–30 Zeichen) und Passwort (mind. 8 Zeichen).
+2. Der Link gilt **7 Tage und nur einmal**. Dein Freund liest die Hausregeln, hakt sie an und wählt Namen (3–30 Zeichen) und Passwort (mind. 8 Zeichen).
 
 <p align="center"><img src="einladung.png" alt="Willkommensseite für Freunde mit Feldern für Name und Passwort" width="80%"></p>
 

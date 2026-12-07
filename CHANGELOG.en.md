@@ -8,6 +8,7 @@ All notable changes to PleasePrintit. Versions follow [Semantic Versioning](http
 
 ### Added
 - **Pickup:** After “Printed”, the workshop can suggest two to four pickup times instead of shipping. The friend picks one, and the workshop then marks the request as picked up.
+- **House rules:** Under Settings → Workshop you keep the house rules in German, English and French. New friends read them on the invite page and tick them off; afterwards they are in the menu.
 
 ## [1.14.0] – 2026-12-07
 

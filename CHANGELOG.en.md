@@ -6,7 +6,9 @@ All notable changes to PleasePrintit. Versions follow [Semantic Versioning](http
 
 ## [Unreleased]
 
-## [1.14.0] – 2026-12-07
+## [1.14.1] – 2026-12-07
+
+Combines all releases of this day (1.14.0 and 1.14.1).
 
 ### Added
 - **Edit and delete your own requests:** While a request is “new”, the friend can change the title, quantity and filament, or delete it along with its files. The workshop gets notified. Once the workshop has named a price, only deleting is possible; paid requests cannot be deleted.
@@ -16,12 +18,13 @@ All notable changes to PleasePrintit. Versions follow [Semantic Versioning](http
 - **MakerWorld preview (experimental, optional):** Under Settings → Connections → Link preview the app can fetch title and image through MakerWorld’s model API, also for requests already submitted without an image. Off by default. MakerWorld’s terms of service do not allow automated fetching; the choice is yours.
 - **Spoolman: custom materials and multi-colour:** Materials such as “PLA Basic” or “PETG Matte” are taken over with their name and density from Spoolman instead of being skipped. Multi-colour filaments show their first colour.
 - **Spoolman: choose the price per kg:** highest spool price, average, lowest, or don’t take over; lower prices only if you turn it on.
+- **Assign a workshop request to a friend:** a request you created yourself can be handed to an active friend once, under “From” on the request. They see it among their requests and get an e-mail. In credit mode a “planned” or finished request is charged right away if the balance is enough; otherwise it stays open.
 
 ### Changed
 - **Spoolman remembers the filament ID:** Renaming in Spoolman renames the colour instead of adding a second one. Colours whose filament disappears from Spoolman entirely are hidden from friends. Colours you added by hand stay as they are.
 
 ### Contributions
-- Creality K2 (#27) and the MakerWorld preview (#28) are by elpatron68, as is the idea for editing and deleting (#25), thank you! The Spoolman improvements build on the thorough test by maume86 (#29), thank you!
+- Creality K2 (#27) and the MakerWorld preview (#28) are by elpatron68, as are the idea for editing and deleting (#25) and the plan for assigning requests (#26), thank you! The Spoolman improvements build on the thorough test by maume86 (#29), thank you!
 
 ## [1.13.0] – 2026-12-06
 
@@ -222,8 +225,8 @@ First self-hosting release.
 - Tests, compose validation and a Docker test run via GitHub Actions, Dependabot for dependencies.
 - MIT license, `SECURITY.md`, issue templates and `AGENTS.md`.
 
-[Unreleased]: https://github.com/neodk2004/pleaseprintit/compare/v1.14.0...HEAD
-[1.14.0]: https://github.com/neodk2004/pleaseprintit/compare/v1.13.0...v1.14.0
+[Unreleased]: https://github.com/neodk2004/pleaseprintit/compare/v1.14.1...HEAD
+[1.14.1]: https://github.com/neodk2004/pleaseprintit/compare/v1.13.0...v1.14.1
 [1.13.0]: https://github.com/neodk2004/pleaseprintit/compare/v1.11.3...v1.13.0
 [1.11.3]: https://github.com/neodk2004/pleaseprintit/compare/v1.9.0...v1.11.3
 [1.9.0]: https://github.com/neodk2004/pleaseprintit/compare/v1.8.0...v1.9.0

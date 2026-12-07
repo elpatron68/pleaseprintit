@@ -458,10 +458,11 @@ def needs_pay(con, e):
     return bool(u and u["prepay"]) and (p is None or p > 0)
 
 
-def settle(con, link_id):
-    """Guthaben-Modus: den Preis vom Konto abbuchen, sobald die Werkstatt den Auftrag annimmt (Status „geplant“) und das Guthaben reicht."""
+def settle(con, link_id, statuses=("geplant",)):
+    """Guthaben-Modus: den Preis vom Konto abbuchen, sobald die Werkstatt den Auftrag annimmt (Status „geplant“) und das Guthaben reicht.
+    Beim Zuteilen eines Werkstatt-Auftrags gelten auch fertige Status (Issue #26)."""
     e = con.execute("SELECT * FROM links WHERE id = ?", (link_id,)).fetchone()
-    if pay_mode(con) != "credit" or e["status"] != "geplant" or e["deal"] in DEAL_OPEN or not needs_pay(con, e):
+    if pay_mode(con) != "credit" or e["status"] not in statuses or e["deal"] in DEAL_OPEN or not needs_pay(con, e):
         return
     p = price_of(con, e)
     if p is not None and balance(con, e["user_id"]) >= p:
@@ -650,7 +651,7 @@ ADMIN_ONLY = {"save_previews", "save_currency", "save_cost_estimate", "save_prin
               "add_filament", "delete_filament", "add_color", "delete_color", "save_filament_price",
               "save_legal", "create_reset", "archive", "stats_page", "save_tip", "save_slicers", "save_notify", "save_ntfy", "test_ntfy",
               "save_printer", "test_printer", "start_print",
-              "save_bambuddy", "save_bambuddy_sync", "import_bambuddy", "save_spoolman", "save_spoolman_sync", "import_spoolman", "download_backup", "restore_backup", "save_note", "save_photo", "set_price", "set_paid", "toggle_prepay", "add_credit", "save_pay"}
+              "save_bambuddy", "save_bambuddy_sync", "import_bambuddy", "save_spoolman", "save_spoolman_sync", "import_spoolman", "download_backup", "restore_backup", "assign_order", "save_note", "save_photo", "set_price", "set_paid", "toggle_prepay", "add_credit", "save_pay"}
 # Ablehnungsgründe: kurz für die Werkstatt (wird gespeichert) → ausformuliert für den Freund (Seite + Mail)
 REASONS = {
     "Zu komplex": "Das Modell ist für meinen Drucker leider zu komplex – zum Beispiel wegen vieler Stützstrukturen "
@@ -1335,6 +1336,8 @@ def entry(link_id):
                     print_time=print_time_text(print_minutes), print_time_override=print_time_text(e["print_minutes"]),
                     flow=flow(con, e), options=filament_options(con), pay=pay_info(con, e),
                     can_resubmit=can_resubmit(e), can_edit=can_edit(e), tip=text_setting(con, "tip_url"),
+                    friends=con.execute("SELECT id, name FROM users WHERE active = 1 ORDER BY name").fetchall()
+                    if g.admin and e["user_id"] is None else [],
                     slicers=slicer_links(con, e, parts) if g.admin else [],
                     parts=parts, part=part, comments=comments)
     page["machine"] = moonraker.cached_status(printer_url, printer_key) if printer_url else {"configured": False}
@@ -1379,6 +1382,26 @@ def save_print_time(link_id):
 def can_edit(e):
     """Besitzer darf seinen Auftrag ändern oder löschen, solange er „neu“ ist (die Werkstatt nutzt ihre eigenen Wege)."""
     return bool(g.user) and owns(e) and e["status"] == "neu" and not e["archived"]
+
+
+@app.post("/entry/<int:link_id>/assign")
+def assign_order(link_id):
+    """Werkstatt teilt einen selbst angelegten Auftrag einem Freund zu (Issue #26, Plan von elpatron68).
+    Nur einmal und nur von „ich“ weg. Kontingent und Speicherplatz zählen hier nicht; der Freund bekommt eine Mail."""
+    uid = request.form.get("user_id", "")
+    with WRITE, db() as con:
+        e = get_entry(con, link_id)
+        if e["user_id"] is not None:
+            abort(409, _("Der Auftrag hat schon einen Auftraggeber."))
+        if not uid.isdigit() or not con.execute("SELECT 1 FROM users WHERE id = ? AND active = 1", (int(uid),)).fetchone():
+            abort(400, _("Bitte einen Freund auswählen."))
+        if not con.execute("UPDATE links SET user_id = ? WHERE id = ? AND user_id IS NULL", (int(uid), link_id)).rowcount:
+            abort(409, _("Der Auftrag hat schon einen Auftraggeber."))
+        settle(con, link_id, ("geplant", *PRINTED))   # fertig und unbezahlt: nur jetzt, ein späteres Aufladen bucht nicht nach
+        e = get_entry(con, link_id)
+        if mail.configured() and (u := friend_address(con, e)):
+            mail.send(info_mail(e, u["email"], u["lang"], lambda: _("Die Werkstatt hat dir diesen Auftrag zugeordnet."), friend=True))
+    return redirect(url_for("entry", link_id=link_id))
 
 
 @app.post("/entry/<int:link_id>/edit")

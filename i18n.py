@@ -733,6 +733,12 @@ T = {
                                                               "Indique soit un lien, soit un fichier 3D."),
     "Bitte einen Link mit http:// oder https:// eingeben.": ("Please enter a link starting with http:// or https://.",
                                                              "Saisis un lien commençant par http:// ou https://."),
+    "Freund": ("Friend", "Ami"),
+    "Zuteilen": ("Assign", "Attribuer"),
+    "Bitte wählen": ("Please choose", "Veuillez choisir"),
+    "Bitte einen Freund auswählen.": ("Please choose a friend.", "Veuillez choisir un ami."),
+    "Der Auftrag hat schon einen Auftraggeber.": ("This request already has an owner.", "Cette demande a déjà un demandeur."),
+    "Die Werkstatt hat dir diesen Auftrag zugeordnet.": ("The workshop assigned this request to you.", "L’atelier t’a attribué cette demande."),
     "Bitte Filament und Farbe auswählen.": ("Please choose a filament and colour.", "Choisis un filament et une couleur."),
     "Das Modell ({dims} mm) passt nicht in den Druckbereich ({bed} mm).":
         ("The model ({dims} mm) doesn’t fit the build volume ({bed} mm).",

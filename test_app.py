@@ -1840,3 +1840,84 @@ assert ben.post(f"/entry/{did}/cancel").status_code == 302
 assert not sql("SELECT 1 FROM links WHERE id = ?", did) and not sql("SELECT 1 FROM parts WHERE link_id = ?", did)
 assert not os.path.exists(os.path.join(A.MODELS, fname))
 print("Ändern/Löschen ok")
+
+# Issue #26: Werkstatt teilt einen selbst angelegten Auftrag einem Freund zu (Plan von elpatron68)
+ben_uid = sql("SELECT id FROM users WHERE name = 'ben'")[0][0]
+sql("INSERT INTO users (name, pw, active) VALUES ('weg26', 'x', 0)")
+gone_uid = sql("SELECT id FROM users WHERE name = 'weg26'")[0][0]
+
+
+def own_order(title):
+    r = admin.post("/orders", data={"url": f"http://127.0.0.1/{title}", "choice": f"r:{pid}"})
+    return int(r.headers["Location"].rsplit("/", 1)[1])
+
+
+admin.post("/settings/pay", data={"pay_mode": "", "pay_markup": "30"})
+a26 = own_order("zuteilen")
+page = admin.get(f"/entry/{a26}").get_data(as_text=True)
+assert "Zuteilen" in page and f'<option value="{ben_uid}">ben</option>' in page and "weg26" not in page
+assert ben.post(f"/entry/{a26}/assign", data={"user_id": ben_uid}).status_code == 403
+assert admin.post(f"/entry/{a26}/assign", data={"user_id": ""}).status_code == 400
+assert admin.post(f"/entry/{a26}/assign", data={"user_id": gone_uid}).status_code == 400, "deaktiviert"
+assert admin.post(f"/entry/{a26}/assign", data={"user_id": "x"}).status_code == 400
+os.environ["SMTP_HOST"] = "smtp.example.org"
+A.mail.configured = lambda: True
+mails, pushes = [], []
+A.mail.send = A.mail.send_now = lambda m: mails.append(m)
+real_ntfy = A.ntfy.send
+A.ntfy.send = lambda *a: pushes.append(a)
+ben.post("/me", data={"email": "ben@example.org"})
+sql("UPDATE users SET mute = 0 WHERE id = ?", ben_uid)
+sql("INSERT OR REPLACE INTO settings (key, value) VALUES ('max_open', '1')")   # Kontingent blockiert das Zuteilen nicht
+assert admin.post(f"/entry/{a26}/assign", data={"user_id": ben_uid}).status_code == 302
+assert sql("SELECT user_id FROM links WHERE id = ?", a26) == [(ben_uid,)]
+assert len(mails) == 1 and mails[0]["To"] == "ben@example.org" and not pushes
+assert "zugeordnet" in str(mails[0]["Subject"]) and f"/entry/{a26}" in mails[0].get_body(("plain",)).get_content()
+assert admin.post(f"/entry/{a26}/assign", data={"user_id": ben_uid}).status_code == 409
+sql("DELETE FROM settings WHERE key = 'max_open'")
+page = admin.get(f"/entry/{a26}").get_data(as_text=True)
+assert "Zuteilen" not in page and ">ben" in page
+assert "Auftrag ändern" in ben.get(f"/entry/{a26}").get_data(as_text=True), "neu: der Freund darf ändern"
+assert admin.post(f"/entry/{a26}/edit", data={"title": "Werkstatt", "qty": "1"}).status_code == 400
+assert anna.post(f"/entry/{a26}/edit", data={"title": "Fremd", "qty": "1"}).status_code == 404
+# pausierte Mails: keine Mail, Zuteilung bleibt
+sql("UPDATE users SET mute = 1 WHERE id = ?", ben_uid)
+m26 = own_order("still")
+assert admin.post(f"/entry/{m26}/assign", data={"user_id": ben_uid}).status_code == 302 and len(mails) == 1
+sql("UPDATE users SET mute = 0 WHERE id = ?", ben_uid)
+A.ntfy.send = real_ntfy
+A.mail.configured = lambda: False
+del os.environ["SMTP_HOST"]
+# Guthaben: geplant und gedruckt werden beim Zuteilen abgebucht, neu und offenes Angebot nicht
+admin.post("/settings/pay", data={"pay_mode": "credit", "pay_markup": "30"})
+sql("UPDATE users SET prepay = 1 WHERE id = ?", ben_uid)
+sql("INSERT INTO ledger (user_id, amount, note, at) VALUES (?, 100, 'Test', '2026-12-07')", ben_uid)
+before = sql("SELECT SUM(amount) FROM ledger WHERE user_id = ?", ben_uid)[0][0]
+orders = {}
+for st in ("neu", "geplant", "gedruckt", "abgelehnt", "angebot"):
+    oid = own_order(f"pay-{st}")
+    sql("UPDATE links SET price = 4, status = ? WHERE id = ?", "geplant" if st == "angebot" else st, oid)
+    if st == "angebot":
+        sql("UPDATE links SET deal = 'offer' WHERE id = ?", oid)
+    admin.post(f"/entry/{oid}/assign", data={"user_id": ben_uid})
+    orders[st] = sql("SELECT paid FROM links WHERE id = ?", oid)[0][0]
+assert orders == {"neu": 0, "geplant": 1, "gedruckt": 1, "abgelehnt": 0, "angebot": 0}, orders
+assert sql("SELECT SUM(amount) FROM ledger WHERE user_id = ?", ben_uid)[0][0] == before - 8
+# zu wenig Guthaben: gedruckt bleibt offen, ein späteres Aufladen bucht ihn nicht nach (nur „geplant“)
+poor = own_order("arm")
+sql("UPDATE links SET price = 500, status = 'gedruckt' WHERE id = ?", poor)
+admin.post(f"/entry/{poor}/assign", data={"user_id": ben_uid})
+assert sql("SELECT paid, status FROM links WHERE id = ?", poor) == [(0, "gedruckt")]
+admin.post(f"/users/{ben_uid}/credit", data={"amount": "600"})
+assert sql("SELECT paid FROM links WHERE id = ?", poor) == [(0,)], "Aufladen bucht fertige Aufträge nicht nach"
+# Modus „Haken pro Auftrag“: nichts abgebucht, der Haken setzt paid
+admin.post("/settings/pay", data={"pay_mode": "order", "pay_markup": "30"})
+tick = own_order("haken")
+sql("UPDATE links SET price = 4, status = 'geplant' WHERE id = ?", tick)
+admin.post(f"/entry/{tick}/assign", data={"user_id": ben_uid})
+assert sql("SELECT paid FROM links WHERE id = ?", tick) == [(0,)]
+assert admin.post(f"/entry/{tick}/paid", data={"paid": "1"}).status_code == 302
+assert sql("SELECT paid FROM links WHERE id = ?", tick) == [(1,)]
+admin.post("/settings/pay", data={"pay_mode": "", "pay_markup": "30"})
+sql("UPDATE users SET prepay = 0 WHERE id = ?", ben_uid)
+print("Zuteilen ok")

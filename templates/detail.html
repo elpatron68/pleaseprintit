@@ -14,7 +14,11 @@
 
 {% macro specs() %}
 <dl class="specs">
-  {% if g.admin %}<dt>{{ icon('users') }}{{ _('Von') }}</dt><dd>{{ owner }}</dd>{% endif %}
+  {% if g.admin %}<dt>{{ icon('users') }}{{ _('Von') }}</dt><dd>{{ owner }}
+    {% if friends %}<form class="row" method="post" action="{{ url_for('assign_order', link_id=e.id) }}" style="margin-top:var(--s2)">
+      <label class="grow">{{ _('Freund') }} <select name="user_id" required><option value="">{{ _('Bitte wählen') }}</option>
+        {% for u in friends %}<option value="{{ u.id }}">{{ u.name }}</option>{% endfor %}</select></label>
+      <button class="btn">{{ _('Zuteilen') }}</button></form>{% endif %}</dd>{% endif %}
   {% if e.filament %}<dt>{{ icon('spool') }}{{ _('Filament') }}</dt><dd>{{ filament_chip(e) }}</dd>{% endif %}
   {% if kind(e) %}<dt>{{ icon('file') }}{{ _('Datei') }}</dt><dd class="mono" style="font-size:.82rem;overflow-wrap:anywhere">{% if parts|length > 1 %}{{ _('{n} Dateien', n=parts|length) }}{% else %}{{ e.file_name }}{% endif %}</dd>{% endif %}
   {% if e.url %}<dt>{{ icon('link') }}{{ _('Link') }}</dt><dd style="overflow-wrap:anywhere"><a href="{{ e.url }}" rel="noopener noreferrer" target="_blank">{{ e.site or domain(e.url) }} {{ icon('external') }}</a></dd>{% endif %}

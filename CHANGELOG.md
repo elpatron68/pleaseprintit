@@ -6,7 +6,9 @@ Alle wichtigen Änderungen an PleasePrintit. Versionen folgen [Semantic Versioni
 
 ## [Unreleased]
 
-## [1.14.0] – 2026-12-07
+## [1.14.1] – 2026-12-07
+
+Fasst alle Veröffentlichungen dieses Tages zusammen (1.14.0 und 1.14.1).
 
 ### Neu
 - **Eigene Aufträge ändern und löschen:** Solange ein Auftrag „neu“ ist, ändert der Freund Titel, Stückzahl und Filament oder löscht ihn samt Dateien. Die Werkstatt bekommt eine Meldung. Hat die Werkstatt schon einen Preis genannt, geht nur noch Löschen; bezahlte Aufträge lassen sich nicht löschen.
@@ -16,12 +18,13 @@ Alle wichtigen Änderungen an PleasePrintit. Versionen folgen [Semantic Versioni
 - **MakerWorld-Vorschau (Versuch, abschaltbar):** Unter Einstellungen → Verbindungen → Link-Vorschau holt die App Titel und Bild auf Wunsch über die Modell-Schnittstelle von MakerWorld, auch für schon eingereichte Aufträge ohne Bild. Standard ist aus. Die Nutzungsbedingungen von MakerWorld erlauben den automatischen Abruf nicht, die Entscheidung liegt bei dir.
 - **Spoolman: eigene Sorten und Mehrfarben:** Sorten wie „PLA Basic“ oder „PETG Matte“ kommen mit Name und Dichte aus Spoolman, statt übersprungen zu werden. Mehrfarben-Filamente zeigen ihre erste Farbe.
 - **Spoolman: Preis pro kg wählbar:** höchster Spulenpreis, Durchschnitt, niedrigster oder nicht übernehmen; sinkende Preise nur, wenn du es einschaltest.
+- **Werkstatt-Auftrag einem Freund zuteilen:** Einen selbst angelegten Auftrag gibst du im Auftrag unter „Von“ einmalig einem aktiven Freund. Er sieht ihn danach unter seinen Aufträgen und bekommt eine Mail. Im Guthaben-Modus wird bei „geplant“ oder fertigen Aufträgen sofort abgebucht, wenn das Guthaben reicht; sonst bleibt der Auftrag offen.
 
 ### Geändert
 - **Spoolman merkt sich die Filament-ID:** Ein Umbenennen in Spoolman benennt die Farbe um, statt eine zweite anzulegen. Farben, deren Filament ganz aus Spoolman verschwindet, sehen Freunde nicht mehr. Von Hand angelegte Farben bleiben, wie sie sind.
 
 ### Beitrag
-- Creality K2 (#27) und MakerWorld-Vorschau (#28) stammen von elpatron68, die Idee zum Ändern und Löschen ebenfalls (#25), danke! Die Spoolman-Verbesserungen gehen auf den gründlichen Test von maume86 zurück (#29), danke!
+- Creality K2 (#27) und MakerWorld-Vorschau (#28) stammen von elpatron68, die Idee zum Ändern und Löschen (#25) und der Plan zum Zuteilen (#26) ebenfalls, danke! Die Spoolman-Verbesserungen gehen auf den gründlichen Test von maume86 zurück (#29), danke!
 
 ## [1.13.0] – 2026-12-06
 
@@ -222,8 +225,8 @@ Erste Version zum Selbsthosten.
 - Tests, Compose-Prüfung und Docker-Probestart per GitHub Actions, Dependabot für Abhängigkeiten.
 - MIT-Lizenz, `SECURITY.md`, Issue-Vorlagen und `AGENTS.md`.
 
-[Unreleased]: https://github.com/neodk2004/pleaseprintit/compare/v1.14.0...HEAD
-[1.14.0]: https://github.com/neodk2004/pleaseprintit/compare/v1.13.0...v1.14.0
+[Unreleased]: https://github.com/neodk2004/pleaseprintit/compare/v1.14.1...HEAD
+[1.14.1]: https://github.com/neodk2004/pleaseprintit/compare/v1.13.0...v1.14.1
 [1.13.0]: https://github.com/neodk2004/pleaseprintit/compare/v1.11.3...v1.13.0
 [1.11.3]: https://github.com/neodk2004/pleaseprintit/compare/v1.9.0...v1.11.3
 [1.9.0]: https://github.com/neodk2004/pleaseprintit/compare/v1.8.0...v1.9.0

@@ -1,0 +1,7 @@
+# GitGuardian (ggshield / GitHub-App): Konfiguration für den Secret-Scan.
+version: 2
+
+secret:
+  # test_webpush.py enthält nur die öffentlichen Beispielschlüssel aus RFC 8291, Anhang A.
+  ignored_paths:
+    - test_webpush.py

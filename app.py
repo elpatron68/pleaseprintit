@@ -39,6 +39,7 @@ import mail
 import moonraker
 import ntfy
 import push
+import webpush
 from models import MAX_MODEL, embedded_thumbnail, fits, model_kind, volume_cm3
 from preview import MAX_IMAGE, image_ext, preview, shrink
 
@@ -98,6 +99,8 @@ def db():
             day TEXT NOT NULL, start TEXT NOT NULL, end TEXT NOT NULL, chosen INTEGER NOT NULL DEFAULT 0);   -- Abholzeiten
         CREATE TABLE IF NOT EXISTS ledger (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, amount REAL NOT NULL,
             link_id INTEGER, note TEXT, at TEXT NOT NULL);   -- Guthaben-Konto: Summe der Beträge = Kontostand
+        CREATE TABLE IF NOT EXISTS push_subs (id INTEGER PRIMARY KEY, user_id INTEGER, endpoint TEXT NOT NULL UNIQUE,
+            p256dh TEXT NOT NULL, auth TEXT NOT NULL, label TEXT, created TEXT NOT NULL);   -- Web Push je Gerät, user_id NULL = Werkstatt
     """)
     con.execute("PRAGMA foreign_keys = ON")
     ccols = {r["name"] for r in con.execute("PRAGMA table_info(colors)")}
@@ -730,7 +733,7 @@ MAX_VOLUME = 1_000_000   # cm³ = 1 m³; mehr kann kein Hobbydrucker
 
 # --- Anmeldung und Rechte -------------------------------------------------
 
-PUBLIC = {"index", "login", "static", "invite", "legal", "robots", "forgot", "reset", "set_lang", "slicer_file"}
+PUBLIC = {"index", "login", "static", "service_worker", "invite", "legal", "robots", "forgot", "reset", "set_lang", "slicer_file"}
 PAGES = {"entry", "new", "profile", "users", "settings", "stats_page", "rules_page"}   # ohne Anmeldung → Login, danach zurück
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 ADMIN_ONLY = {"save_previews", "save_currency", "save_cost_estimate", "save_print_time", "save_look", "set_status", "propose_windows", "attach_model", "price_parts", "delete_part", "users", "create_invite", "toggle_user", "settings", "save_bed",
@@ -909,7 +912,7 @@ def load_user():
 # eingelöst oder abgebucht werden. SLOW wartet auf fremde Server und sperrt selbst nur beim Speichern.
 # ponytail: ein Schloss für alles, gilt nur in EINEM Prozess (nie --workers > 1); feiner sperren, falls es je staut.
 WRITE = threading.RLock()
-SLOW = {"create_order", "test_mail", "test_ntfy", "import_bambuddy", "import_spoolman", "test_printer", "start_print", "save_gcode"}
+SLOW = {"create_order", "test_mail", "webpush_test", "test_ntfy", "import_bambuddy", "import_spoolman", "test_printer", "start_print", "save_gcode"}
 
 
 @app.teardown_request
@@ -1013,7 +1016,7 @@ def helpers():
             "reason_text": reason_text, "reason_short": reason_short, "_": _, "status_label": status_label,
             "color_name": color_name, "num": num, "dec": dec, "money": money, "PRINTED": PRINTED, "cur": cur, "cur_code": cur_code, "currencies": CURRENCIES, "languages": i18n.LANGS,
             "js_texts": lambda: i18n.js_texts(g.lang), "saved_slot": saved_slot, "window_label": window_label,
-            "has_way": has_way, "friends_ntfy": friends_server,
+            "has_way": has_way, "friends_ntfy": friends_server, "push_key": push_key, "my_devices": my_devices,
             "year": time.localtime().tm_year, "public": public, "max_qty": MAX_QTY,
             "has_rules": bool(rules_view()[0])}}
 
@@ -1794,14 +1797,15 @@ def friends_server(con=None):
 
 def has_way(u):
     """Erreicht den Freund eine Meldung? Per Mail (wenn der Versand eingerichtet ist), ntfy (wenn die Werkstatt einen
-    Server für Freunde eingetragen hat) oder Apprise."""
-    return bool((u["email"] and mail.configured()) or (u["ntfy_topic"] and friends_server()) or u["apprise_url"])
+    Server für Freunde eingetragen hat), Apprise oder Web Push auf einem Gerät."""
+    return bool((u["email"] and mail.configured()) or (u["ntfy_topic"] and friends_server()) or u["apprise_url"]
+                or push_devices(u["id"]))
 
 
 def friend_row(con, e, status=None):
     """Der Freund des Auftrags, falls aktiv und nicht pausiert. Mit status (Status-Meldung) zählt zusätzlich seine Stufe;
     Nachrichten der Werkstatt kommen immer."""
-    u = con.execute("SELECT email, lang, notify_level, ntfy_topic, apprise_url FROM users "
+    u = con.execute("SELECT id, email, lang, notify_level, ntfy_topic, apprise_url FROM users "
                     "WHERE id = ? AND active = 1 AND mute = 0", (e["user_id"],)).fetchone()
     if u and status and (u["notify_level"] == "messages" or (u["notify_level"] == "done" and status not in DONE)):
         return None
@@ -1825,6 +1829,9 @@ def tell_friend(con, e, headline, comment=None, status=None):
     if u["apprise_url"]:
         msg = msg or ntfy_message(e, u["lang"], headline, comment)
         push.send(u["apprise_url"], msg["title"], msg["message"] + "\n" + msg["click"])
+    if subs := push_subs(con, u["id"]):
+        msg = msg or ntfy_message(e, u["lang"], headline, comment)
+        web_push(con, subs, msg, f"entry-{e['id']}")
 
 
 def info_mail(e, to, lang, headline, comment=None, friend=False, url=None):
@@ -1851,6 +1858,75 @@ def notify_workshop(con, e, headline=None, comment=None, url=None):
     topic = text_setting(con, "ntfy_url")
     if topic and not text_setting(con, "ntfy_mute"):
         ntfy.send(topic, secret_state(con, "NTFY_TOKEN")[0], ntfy_message(e, lang, headline, comment, url))
+    if subs := push_subs(con, None):   # Geräte, auf denen die Werkstatt Push eingeschaltet hat
+        web_push(con, subs, ntfy_message(e, lang, headline, comment, url), f"entry-{e['id']}")
+
+
+# --- Web Push (Benachrichtigungen der installierten App) ----------------------------------------
+# Ein Abo je Gerät in push_subs; der VAPID-Schlüssel entsteht beim ersten Bedarf und liegt verschlüsselt in der
+# Datenbank. Nur mit PUBLIC_URL über https: Browser erlauben Push nur dort, und die Push-Dienste wollen eine Absenderadresse.
+PUSH_MAX = 10   # Geräte je Konto; das älteste Abo fällt weg
+
+
+def webpush_on():
+    return PUBLIC_URL.startswith("https://")
+
+
+def vapid_key(con):
+    """Privater VAPID-Schlüssel (PEM); beim ersten Mal erzeugt. Ist der alte nicht mehr lesbar (SECRET_KEY geändert),
+    gehören die Abos zum alten Schlüssel und werden verworfen – die Geräte melden sich beim nächsten Besuch neu an."""
+    pem, state = secret_state(con, "VAPID_KEY")
+    if webpush.usable_key(pem):
+        return pem
+    with WRITE:
+        pem, state = secret_state(con, "VAPID_KEY")
+        if not webpush.usable_key(pem):
+            pem = webpush.new_key()
+            put_secret(con, "VAPID_KEY", pem)
+            con.execute("DELETE FROM push_subs")
+            con.commit()
+    return pem
+
+
+def push_owner():
+    """Wem ein Abo aus dieser Sitzung gehört: dem Freund oder (user_id NULL) der Werkstatt."""
+    return None if g.admin else g.user["id"]
+
+
+def push_subs(con, user_id):
+    if not webpush_on():
+        return []
+    return con.execute("SELECT * FROM push_subs WHERE user_id IS ? ORDER BY id", (user_id,)).fetchall()
+
+
+def push_devices(user_id):
+    with db() as con:
+        return len(push_subs(con, user_id))
+
+
+def drop_sub(endpoint):
+    """Vom Push-Dienst als erloschen gemeldet (Gerät abgemeldet, App gelöscht): Abo entfernen."""
+    with WRITE, db() as con:
+        con.execute("DELETE FROM push_subs WHERE endpoint = ?", (endpoint,))
+
+
+def push_payload(msg, tag=None):
+    return webpush.payload(msg["title"], msg["message"], msg["click"], tag)
+
+
+def web_push(con, subs, msg, tag=None):
+    """Im Hintergrund an alle Geräte; msg wie bei ntfy (title, message, click)."""
+    webpush.send([dict(s) for s in subs], push_payload(msg, tag), vapid_key(con), PUBLIC_URL, drop_sub)
+
+
+def device_label(ua):
+    """Kurzer Gerätename fürs Profil, z. B. „Chrome · Android“."""
+    browser = next((n for k, n in (("Edg/", "Edge"), ("OPR/", "Opera"), ("SamsungBrowser", "Samsung Internet"),
+                                   ("Firefox/", "Firefox"), ("FxiOS", "Firefox"), ("CriOS", "Chrome"),
+                                   ("Chrome/", "Chrome"), ("Safari/", "Safari")) if k in ua), "Browser")
+    system = next((n for k, n in (("Android", "Android"), ("iPhone", "iPhone"), ("iPad", "iPad"), ("Windows", "Windows"),
+                                  ("Mac OS X", "Mac"), ("CrOS", "ChromeOS"), ("Linux", "Linux")) if k in ua), "")
+    return f"{browser} · {system}" if system else browser
 
 
 def ntfy_message(e, lang, headline, comment=None, url=None):
@@ -2494,6 +2570,79 @@ def test_push():
                            msg=None if fail else _("Testnachricht ist raus.")), 502 if fail else 200
 
 
+def push_key():
+    """Öffentlicher VAPID-Schlüssel für static/webpush.js, nur angemeldet und mit https-Adresse; sonst leer."""
+    if not (webpush_on() and (g.user or g.admin)):
+        return ""
+    with db() as con:
+        return webpush.public_key(vapid_key(con))
+
+
+def my_devices():
+    """Geräte dieser Sitzung (Freund oder Werkstatt), auf denen Push eingeschaltet ist."""
+    with db() as con:
+        return push_subs(con, push_owner())
+
+
+@app.get("/sw.js")
+def service_worker():
+    """Service Worker vom Wurzelpfad, damit er für die ganze Seite gilt (aus /static/ dürfte er nur /static/)."""
+    r = send_from_directory(app.static_folder, "sw.js", mimetype="text/javascript", max_age=0)
+    r.headers["Cache-Control"] = "no-cache"
+    return r
+
+
+@app.post("/me/webpush")
+def webpush_subscribe():
+    """Abo eines Geräts speichern (vom Browser per fetch, JSON wie PushSubscription.toJSON())."""
+    data = request.get_json(silent=True) or {}
+    keys = data.get("keys") if isinstance(data.get("keys"), dict) else {}
+    endpoint, p256dh, auth = data.get("endpoint"), keys.get("p256dh"), keys.get("auth")
+    if not webpush_on():
+        abort(404)
+    if not (webpush.valid_endpoint(endpoint) and webpush.valid_keys(p256dh, auth)):
+        abort(400)
+    owner = push_owner()
+    with db() as con:
+        # Dasselbe Gerät (Endpoint) gehört immer der Sitzung, die es zuletzt angemeldet hat
+        con.execute("INSERT INTO push_subs (user_id, endpoint, p256dh, auth, label, created) VALUES (?, ?, ?, ?, ?, ?) "
+                    "ON CONFLICT(endpoint) DO UPDATE SET user_id = excluded.user_id, p256dh = excluded.p256dh, "
+                    "auth = excluded.auth, label = excluded.label, created = excluded.created",
+                    (owner, endpoint, p256dh, auth, device_label(request.headers.get("User-Agent", "")),
+                     datetime.now().isoformat(timespec="seconds")))
+        con.execute("DELETE FROM push_subs WHERE user_id IS ? AND id NOT IN "
+                    "(SELECT id FROM push_subs WHERE user_id IS ? ORDER BY id DESC LIMIT ?)", (owner, owner, PUSH_MAX))
+    return {"ok": True}
+
+
+@app.post("/me/webpush/delete")
+def webpush_unsubscribe():
+    """Gerät abmelden: per fetch mit endpoint (dieses Gerät) oder per Formular mit id (Liste im Profil)."""
+    data = request.get_json(silent=True) or {}
+    with db() as con:
+        if endpoint := data.get("endpoint"):
+            con.execute("DELETE FROM push_subs WHERE endpoint = ? AND user_id IS ?", (str(endpoint), push_owner()))
+        elif (sid := request.form.get("id", "")).isdigit():
+            con.execute("DELETE FROM push_subs WHERE id = ? AND user_id IS ?", (int(sid), push_owner()))
+    if request.is_json:
+        return {"ok": True}
+    return redirect(url_for("settings", tab="meldungen") + "#webpush" if g.admin else url_for("profile"))
+
+
+@app.post("/me/webpush/test")
+def webpush_test():
+    """Testnachricht an alle Geräte dieser Sitzung, sofort und mit Ergebnis (für static/webpush.js)."""
+    with db() as con:
+        subs = [dict(s) for s in push_subs(con, push_owner())]
+        pem = vapid_key(con) if subs else ""
+    if not subs:
+        return {"ok": False}, 400
+    msg = {"title": _("Testnachricht von PleasePrintit"), "message": _("Klappt! So melden wir uns bei dir."),
+           "click": public("index")}
+    fail = webpush.send_all(subs, push_payload(msg, "test"), pem, PUBLIC_URL, drop_sub)   # außerhalb von db()
+    return ({"ok": False}, 502) if fail else {"ok": True}
+
+
 @app.post("/me/test")
 def test_mail():
     if not (g.user and g.user["email"] and mail.configured()):
@@ -2881,7 +3030,7 @@ Wozu
 Nur um Druckwünsche anzunehmen, abzuarbeiten und – falls gewünscht – per E-Mail über den Status zu informieren. Keine Weitergabe an Dritte, keine Analyse-Dienste, keine externen Schriften oder Skripte.
 
 Wo
-Auf einem privaten Server in Deutschland. Status-Mails werden über den E-Mail-Anbieter der Werkstatt verschickt.
+Auf einem privaten Server in Deutschland. Status-Mails werden über den E-Mail-Anbieter der Werkstatt verschickt. Wer Push-Nachrichten im Browser einschaltet, bekommt sie verschlüsselt über den Push-Dienst seines Browsers (Google, Mozilla, Apple oder Microsoft); der Dienst sieht nur, dass eine Nachricht ankommt, nicht ihren Inhalt.
 
 Deine Rechte
 Auskunft, Berichtigung und Löschung deiner Daten: kurze Nachricht an die Werkstatt genügt. Die E-Mail-Adresse kannst du jederzeit selbst im Profil löschen."""

@@ -368,6 +368,102 @@ with A.db() as con2:
     A.put_setting(con2, "ntfy_friends", "")
 assert admin.post("/settings/ntfy", data={"ntfy_friends": "ftp://x"}).status_code == 400
 A.ntfy.send, A.push.send = _real_ntfy_send, _real_push_send
+
+# Web Push: nur mit https-Adresse; Abo je Gerät, Freund (user_id) oder Werkstatt (NULL)
+r = anon.get("/sw.js")
+assert r.status_code == 200 and r.mimetype == "text/javascript" and "no-cache" in r.headers["Cache-Control"]
+assert "showNotification" in r.data.decode()
+r.close()
+
+
+def sub(n, key=None):
+    return {"endpoint": f"https://fcm.googleapis.com/fcm/send/geraet{n}",
+            "keys": {"p256dh": key or A.webpush.public_key(A.webpush.new_key()), "auth": A.webpush.b64e(os.urandom(16))}}
+
+
+assert 'data-webpush' not in ben.get("/me").data.decode(), "ohne https keine Push-Karte"
+assert ben.post("/me/webpush", json=sub(1)).status_code == 404
+webpushed = []
+_real_wp_send = A.webpush.send
+A.webpush.send = lambda subs, data, pem, vapid_sub, on_gone=None: webpushed.append((subs, data, vapid_sub, on_gone))
+with patch.object(A, "PUBLIC_URL", "https://druck.example.de"):
+    page = ben.get("/me").data.decode()
+    assert 'data-webpush' in page and "Push-Nachrichten auf diesem Gerät" in page
+    with A.db() as c1:
+        pem1 = A.vapid_key(c1)
+        assert A.vapid_key(c1) == pem1, "Schlüssel bleibt stabil"
+    assert f'data-key="{A.webpush.public_key(pem1)}"' in page
+    assert anon.post("/me/webpush", json=sub(1)).status_code in (302, 403), "nur angemeldet"
+    for bad in ({"endpoint": "https://fcm.googleapis.com.evil.tld/x", "keys": sub(1)["keys"]},
+                {"endpoint": "http://fcm.googleapis.com/fcm/send/x", "keys": sub(1)["keys"]},
+                {**sub(1), "keys": {"p256dh": "kaputt", "auth": "AAAA"}}, {}, {"endpoint": 5, "keys": []}):
+        assert ben.post("/me/webpush", json=bad).status_code == 400, bad
+    assert ben.post("/me/webpush", json=sub(1)).status_code == 200
+    assert ben.post("/me/webpush", json=sub(1)).status_code == 200
+    assert con.execute("SELECT COUNT(*) FROM push_subs").fetchone()[0] == 1, "dasselbe Gerät nur einmal"
+    label = con.execute("SELECT label FROM push_subs").fetchone()[0]
+    assert label == "Browser", label
+    assert A.device_label("Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36") == "Chrome · Android"
+    assert A.device_label("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Safari/604.1") == "Safari · iPhone"
+    # Ohne andere Wege zählt Web Push als Weg: der Hinweis verschwindet
+    assert "Du bekommst keine Meldungen" not in ben.get("/").data.decode()
+    # Statuswechsel → Push an Bens Gerät, Klick führt zum Auftrag
+    admin.post(f"/entry/{w_id}/status", data={"status": "geplant"})
+    assert len(webpushed) == 1
+    subs, data, vapid_sub, on_gone = webpushed[0]
+    assert [s["endpoint"] for s in subs] == [sub(1)["endpoint"]] and vapid_sub == "https://druck.example.de"
+    assert "Geplant" in data["body"] + data["title"] and data["url"].endswith(f"/entry/{w_id}") and data["tag"] == f"entry-{w_id}"
+    webpushed.clear()
+    ben.post("/me", data={"level": "all", "mute": "1"})
+    admin.post(f"/entry/{w_id}/status", data={"status": "neu"})
+    assert not webpushed, "pausiert gilt auch für Web Push"
+    ben.post("/me", data={"level": "all"})
+    # Erloschenes Abo meldet der Versand über on_gone → gelöscht
+    on_gone(sub(1)["endpoint"])
+    assert con.execute("SELECT COUNT(*) FROM push_subs").fetchone()[0] == 0
+    # Höchstens PUSH_MAX Geräte je Konto, das älteste fällt weg
+    for n in range(A.PUSH_MAX + 1):
+        assert ben.post("/me/webpush", json=sub(n)).status_code == 200
+    eps = [r[0] for r in con.execute("SELECT endpoint FROM push_subs ORDER BY id")]
+    assert len(eps) == A.PUSH_MAX and sub(0)["endpoint"] not in eps
+    # Dasselbe Gerät meldet sich bei der Werkstatt an → gehört jetzt ihr (user_id NULL)
+    assert admin.post("/me/webpush", json=sub(1)).status_code == 200
+    assert con.execute("SELECT user_id FROM push_subs WHERE endpoint = ?", (sub(1)["endpoint"],)).fetchone()[0] is None
+    # Löschen nur eigene Abos: Ben kann das Gerät der Werkstatt nicht entfernen, weder per Endpoint noch per id
+    ws_sub = con.execute("SELECT id FROM push_subs WHERE user_id IS NULL").fetchone()[0]
+    ben.post("/me/webpush/delete", json={"endpoint": sub(1)["endpoint"]})
+    ben.post("/me/webpush/delete", data={"id": str(ws_sub)})
+    assert con.execute("SELECT COUNT(*) FROM push_subs WHERE user_id IS NULL").fetchone()[0] == 1
+    assert admin.post("/me/webpush/delete", data={"id": str(ws_sub)}).status_code == 302
+    assert con.execute("SELECT COUNT(*) FROM push_subs WHERE user_id IS NULL").fetchone()[0] == 0
+    assert ben.post("/me/webpush/delete", json={"endpoint": sub(2)["endpoint"]}).get_json() == {"ok": True}
+    assert con.execute("SELECT COUNT(*) FROM push_subs WHERE endpoint = ?", (sub(2)["endpoint"],)).fetchone()[0] == 0
+    assert "Gerät entfernen" in ben.get("/me").data.decode(), "Geräteliste im Profil"
+    # Testnachricht: sofort, mit Ergebnis
+    with patch.object(A.webpush, "send_all", lambda subs, data, pem, vapid_sub, on_gone=None: None) as _:
+        assert ben.post("/me/webpush/test").get_json() == {"ok": True}
+    with patch.object(A.webpush, "send_all", lambda subs, data, pem, vapid_sub, on_gone=None: "HTTP 403"):
+        assert ben.post("/me/webpush/test").status_code == 502
+    assert admin.post("/me/webpush/test").status_code == 400, "ohne Gerät"
+    # Werkstatt: eigenes Gerät (user_id NULL) bekommt Kommentare der Freunde
+    assert 'data-webpush' in admin.get("/settings?tab=meldungen").data.decode()
+    assert admin.post("/me/webpush", json=sub(99)).status_code == 200
+    assert con.execute("SELECT user_id FROM push_subs WHERE endpoint = ?", (sub(99)["endpoint"],)).fetchone()[0] is None
+    webpushed.clear()
+    ben.post(f"/entry/{w_id}/comment", data={"text": "Geht auch blau?"})
+    ws = [w for w in webpushed if [s["endpoint"] for s in w[0]] == [sub(99)["endpoint"]]]
+    assert len(ws) == 1 and "Geht auch blau?" in ws[0][1]["body"], webpushed
+    assert admin.post("/me/webpush/delete", data={"id": "999999"}).status_code == 302
+    # SECRET_KEY geändert: alter Schlüssel nicht lesbar → neuer Schlüssel, alte Abos verworfen
+    with A.db() as c1:
+        A.put_setting(c1, "secret:VAPID_KEY", "kaputt")
+    with A.db() as c1:
+        assert A.vapid_key(c1) != pem1
+    assert con.execute("SELECT COUNT(*) FROM push_subs").fetchone()[0] == 0
+A.webpush.send = _real_wp_send
+with A.db() as c1:
+    c1.execute("DELETE FROM push_subs")
+assert "Du bekommst keine Meldungen" in ben.get("/").data.decode()
 # Mail an die Werkstatt bei neuem Auftrag eines Freundes
 order = {"url": "https://www.printables.com/model/1", "title": "Haken", "choice": f"r:{pid}"}
 seen_creds = []

@@ -18,6 +18,7 @@ PleasePrintit is a small, self-hosted **3D print request queue** for a private c
 | `i18n.py` | Translation table (German key → English, French), language list, privacy-policy templates |
 | `mail.py` | SMTP e-mail via stdlib only; disabled when `SMTP_HOST` is empty |
 | `ntfy.py` | Push notifications to the workshop via ntfy (JSON publish, stdlib only); topic URL is a setting, token a secret (`NTFY_TOKEN`) |
+| `webpush.py` | Web Push to the installed app (RFC 8291 encryption, RFC 8292 VAPID) via `cryptography`; only HTTPS endpoints of the known browser push services. VAPID key lives encrypted in the DB (`secret:VAPID_KEY`); subscriptions in `push_subs` (user_id NULL = workshop). Only offered when `PUBLIC_URL` is HTTPS. `static/sw.js` shows the notification |
 | `moonraker.py` | Creality K2 via Moonraker: printer status and uploading a sliced G-code file. Address is a setting, API key a secret (`MOONRAKER_API_KEY`) |
 | `creality.py` | CFS slot choice for that upload: Creality’s WebSocket on port 9999 (`colorMatch`, then `multiColorPrint`) |
 | `camera.py` | Still and live view from a go2rtc JPEG address the workshop sets, plus the printer timelapse. LAN address, no redirects |
@@ -32,7 +33,7 @@ PleasePrintit is a small, self-hosted **3D print request queue** for a private c
 
 ```sh
 pip install -r requirements.txt
-python test_app.py && python test_models.py && python test_preview.py && python test_i18n.py && python test_moonraker.py && python test_creality.py && python test_camera.py && python test_backup.py   # each prints OK
+python test_app.py && python test_models.py && python test_preview.py && python test_i18n.py && python test_moonraker.py && python test_creality.py && python test_camera.py && python test_backup.py && python test_webpush.py   # each prints OK
 docker compose up -d --build                                            # run locally on :8080
 ```
 

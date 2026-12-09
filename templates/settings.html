@@ -228,6 +228,8 @@
   </form>
 </section>
 
+{% include '_webpush.html' %}
+
 <section class="card rise" id="ntfy" style="--i:2">
   <h3>{{ icon('bell') }} {{ _('Push-Nachricht über ntfy') }}</h3>
   <p class="hint" style="margin-bottom:var(--s3)">{{ _('Statt oder zusätzlich zur Mail: eine Nachricht aufs Handy über ntfy (ntfy.sh oder dein eigener Server), sobald ein Freund einen Druckwunsch einreicht oder eine Rückfrage schreibt. Trag die Adresse deines Themas ein. Für ein geschütztes Thema einen Zugangstoken (tk_…) oder Benutzer:Passwort, wird verschlüsselt gespeichert und nie wieder angezeigt. Leer = keine Push-Nachrichten.') }}</p>

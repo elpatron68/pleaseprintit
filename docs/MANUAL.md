@@ -147,6 +147,9 @@ Under **Friends**. Friends can also request a reset email themselves via “Forg
 **Which languages does the app come in?**
 German, English and French. Everyone chooses their language at the bottom of the page or in their profile; status emails go out in the recipient's language.
 
+**Does it work without email, ntfy or Apprise, with push straight in the app?**
+Yes, when PleasePrintit runs on HTTPS (`PUBLIC_URL` starts with `https://`). Then every friend's **profile** shows “Push notifications on this device”. Clicking **Turn on push** and allowing it in the browser is enough; from then on status changes and messages arrive as notifications, even when the app is closed. The same level and the same “pause” apply as for the other ways. You turn on push yourself under **Settings → Notifications** and get new requests and comments. Each device is turned on separately, at most 10 per account. **Send test message** checks it right away. There is nothing to set up: the app creates the key it needs itself and stores it encrypted in the database.
+
 ## 6. Troubleshooting
 
 Always look at the log first: `docker compose logs --tail 100 app`. You see the state with `docker compose ps` (the app should be `healthy`).
@@ -202,6 +205,13 @@ The image exists for x86-64 and ARM64. It doesn't work on a 32-bit Raspberry Pi 
 
 ### 6.11 After an update everything is different or broken
 Your data stays in `./data`. If something is stuck: `docker compose logs --tail 100 app`, then restore from the last backup if necessary (see [Backups](#4-everyday-use-in-the-workshop)). If you don't want to jump to `latest` automatically, use a fixed tag in `compose.yaml`, e.g. `:1.8`.
+
+### 6.12 Push notifications: the section is missing, or nothing arrives
+1. **Section missing:** Push is only available on HTTPS. Check that `PUBLIC_URL` in `.env` starts with `https://` and restart the container.
+2. **iPhone/iPad:** Push needs iOS 16.4 or later and only works in the installed app. In Safari choose **Share → Add to Home Screen**, open the app from there and turn on push there.
+3. **“Notifications are blocked”:** Allow notifications for the site in the browser (padlock next to the address) or in the phone's system settings, then reload.
+4. **Test message does not arrive:** Check battery saver or “Do not disturb” on the phone. The server must be able to reach the push services of Google, Mozilla, Apple and Microsoft over HTTPS.
+5. **After changing `SECRET_KEY`:** The push key can no longer be read; the app creates a new one and drops the old devices. Turn on push once more on every device.
 
 ### Nothing here helps?
 Open an [issue](https://github.com/neodk2004/pleaseprintit/issues) and describe what you did and what happened. Attach the relevant part of the log, but **without passwords and without the contents of your `.env`**.

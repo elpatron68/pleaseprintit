@@ -1,0 +1,30 @@
+{# Push-Nachrichten auf dieses Gerät (Web Push), im Profil der Freunde und in den Einstellungen der Werkstatt.
+   Nur mit PUBLIC_URL über https; static/webpush.js schaltet die Knöpfe je nach Browser frei. #}
+{% from "_macros.html" import icon with context %}
+{% set key = push_key() %}
+{% if key %}{% set devices = my_devices() %}
+<section class="card rise" id="webpush" style="--i:2" data-webpush data-key="{{ key }}">
+  <h3>{{ icon('bell') }} {{ _('Push-Nachrichten auf diesem Gerät') }}</h3>
+  <p class="muted">{% if g.admin %}{{ _('Neue Aufträge und Kommentare erscheinen als Benachrichtigung, auch wenn die App geschlossen ist. Ohne zusätzliche App, ohne Konto.') }}{% else %}{{ _('Statusänderungen und Nachrichten der Werkstatt erscheinen als Benachrichtigung, auch wenn die App geschlossen ist. Ohne zusätzliche App, ohne Konto.') }}{% endif %}</p>
+  <p class="hint" data-state="unsupported" hidden>{{ _('Dieser Browser kann keine Push-Nachrichten empfangen.') }}</p>
+  <p class="hint" data-state="ios" hidden>{{ _('Auf iPhone und iPad geht das erst, wenn du die App zum Home-Bildschirm hinzugefügt hast (iOS 16.4 oder neuer). Öffne sie dann von dort und schalte Push hier ein.') }}</p>
+  <p class="hint" data-state="denied" hidden>{{ _('Benachrichtigungen sind für diese Seite blockiert. Erlaube sie in den Einstellungen des Browsers und lade die Seite neu.') }}</p>
+  <p class="ok-msg" data-state="on" hidden>{{ icon('check') }} {{ _('Push ist auf diesem Gerät eingeschaltet.') }}</p>
+  <p class="err" role="alert" data-state="error" hidden>{{ icon('info') }} {{ _('Das hat nicht geklappt. Bitte später noch einmal versuchen.') }}</p>
+  <div class="row" style="gap:var(--s3);flex-wrap:wrap">
+    <button type="button" class="btn btn-primary btn-sm" data-push="on" hidden>{{ icon('bell') }}{{ _('Push einschalten') }}</button>
+    <button type="button" class="btn btn-sm" data-push="test" hidden>{{ icon('bell') }}{{ _('Testnachricht schicken') }}</button>
+    <button type="button" class="btn btn-sm" data-push="off" hidden>{{ _('Auf diesem Gerät ausschalten') }}</button>
+  </div>
+  {% if devices %}
+  <p class="hint" style="margin-top:var(--s3)">{{ _('Eingeschaltet auf:') }}</p>
+  <ul style="list-style:none;padding:0;margin:0;display:grid;gap:var(--s2)">
+    {% for d in devices %}<li class="row" style="gap:var(--s2);align-items:center">
+      <span>{{ d.label or _('Unbekanntes Gerät') }} <small class="muted">· {{ _('seit {date}', date=d.created[:10]) }}</small></span>
+      <form method="post" action="{{ url_for('webpush_unsubscribe') }}"><input type="hidden" name="id" value="{{ d.id }}">
+        <button class="btn btn-sm" title="{{ _('Gerät entfernen') }}" aria-label="{{ _('Gerät entfernen') }}">{{ icon('x') }}</button></form>
+    </li>{% endfor %}
+  </ul>
+  {% endif %}
+</section>
+{% endif %}

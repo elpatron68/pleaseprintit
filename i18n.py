@@ -1052,6 +1052,30 @@ T = {
         ("Already paid: the price can no longer be changed.", "Déjà payé : le prix ne peut plus être modifié."),
     "Erst einen Preis festlegen.": ("Set a price first.", "Fixe d'abord un prix."),
     "Das Guthaben kann nicht unter 0 fallen.": ("The credit cannot drop below 0.", "Le crédit ne peut pas passer sous 0."),
+    # Web Push (templates/_webpush.html)
+    "Push-Nachrichten auf diesem Gerät": ("Push notifications on this device", "Notifications push sur cet appareil"),
+    "Statusänderungen und Nachrichten der Werkstatt erscheinen als Benachrichtigung, auch wenn die App geschlossen ist. Ohne zusätzliche App, ohne Konto.":
+        ("Status changes and messages from the workshop appear as notifications, even when the app is closed. No extra app, no account.",
+         "Les changements de statut et les messages de l’atelier s’affichent en notification, même quand l’app est fermée. Sans app supplémentaire, sans compte."),
+    "Neue Aufträge und Kommentare erscheinen als Benachrichtigung, auch wenn die App geschlossen ist. Ohne zusätzliche App, ohne Konto.":
+        ("New requests and comments appear as notifications, even when the app is closed. No extra app, no account.",
+         "Les nouvelles demandes et les commentaires s’affichent en notification, même quand l’app est fermée. Sans app supplémentaire, sans compte."),
+    "Dieser Browser kann keine Push-Nachrichten empfangen.":
+        ("This browser cannot receive push notifications.", "Ce navigateur ne peut pas recevoir de notifications push."),
+    "Auf iPhone und iPad geht das erst, wenn du die App zum Home-Bildschirm hinzugefügt hast (iOS 16.4 oder neuer). Öffne sie dann von dort und schalte Push hier ein.":
+        ("On iPhone and iPad this only works after you have added the app to your home screen (iOS 16.4 or later). Then open it from there and turn on push here.",
+         "Sur iPhone et iPad, cela ne fonctionne qu’après avoir ajouté l’app à l’écran d’accueil (iOS 16.4 ou plus récent). Ouvre-la ensuite depuis là et active les notifications ici."),
+    "Benachrichtigungen sind für diese Seite blockiert. Erlaube sie in den Einstellungen des Browsers und lade die Seite neu.":
+        ("Notifications are blocked for this site. Allow them in your browser settings and reload the page.",
+         "Les notifications sont bloquées pour ce site. Autorise-les dans les réglages du navigateur et recharge la page."),
+    "Push ist auf diesem Gerät eingeschaltet.": ("Push is turned on for this device.", "Les notifications push sont activées sur cet appareil."),
+    "Das hat nicht geklappt. Bitte später noch einmal versuchen.":
+        ("That did not work. Please try again later.", "Cela n’a pas fonctionné. Réessaie plus tard."),
+    "Push einschalten": ("Turn on push", "Activer les notifications push"),
+    "Auf diesem Gerät ausschalten": ("Turn off on this device", "Désactiver sur cet appareil"),
+    "Eingeschaltet auf:": ("Turned on for:", "Activé sur :"),
+    "Unbekanntes Gerät": ("Unknown device", "Appareil inconnu"),
+    "Gerät entfernen": ("Remove device", "Retirer l’appareil"),
 }
 
 # Texte, die static/*.js braucht; base.html legt sie für die gewählte Sprache als JSON in die Seite
@@ -1183,7 +1207,7 @@ Why
 Only to accept and work through print requests and – if wanted – to send status updates by email. No sharing with third parties, no analytics, no external fonts or scripts.
 
 Where
-On a private server. Status emails are sent through the workshop's email provider.
+On a private server. Status emails are sent through the workshop's email provider. If you turn on push notifications in your browser, they are delivered encrypted through your browser's push service (Google, Mozilla, Apple or Microsoft); the service only sees that a message arrives, not its content.
 
 Your rights
 Access, correction and deletion of your data: a short message to the workshop is enough. You can delete your email address yourself in your profile at any time.""",
@@ -1200,7 +1224,7 @@ Pourquoi
 Uniquement pour recevoir et traiter les demandes d'impression et – si tu le souhaites – t'informer du statut par e-mail. Aucune transmission à des tiers, aucun outil d'analyse, aucune police ni script externe.
 
 Où
-Sur un serveur privé. Les e-mails de statut passent par le fournisseur e-mail de l'atelier.
+Sur un serveur privé. Les e-mails de statut passent par le fournisseur e-mail de l'atelier. Si tu actives les notifications push dans ton navigateur, elles sont transmises chiffrées par le service push de ton navigateur (Google, Mozilla, Apple ou Microsoft) ; ce service voit seulement qu'un message arrive, pas son contenu.
 
 Tes droits
 Accès, rectification et suppression de tes données : un petit message à l'atelier suffit. Tu peux supprimer toi-même ton adresse e-mail dans ton profil à tout moment.""",

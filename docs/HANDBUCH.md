@@ -146,6 +146,9 @@ Unter **Freunde**. Freunde können sich auch selbst über „Passwort vergessen�
 **In welchen Sprachen gibt es die App?**
 Deutsch, Englisch und Französisch. Jeder wählt seine Sprache unten auf der Seite oder im Profil; Status-Mails gehen in der Sprache des Empfängers raus.
 
+**Geht es auch ohne Mail, ntfy oder Apprise, direkt mit Push in der App?**
+Ja, wenn PleasePrintit unter HTTPS läuft (`PUBLIC_URL` beginnt mit `https://`). Dann steht im **Profil** jedes Freundes „Push-Nachrichten auf diesem Gerät“. Ein Klick auf **Push einschalten** und das Erlauben im Browser genügen, danach kommen Statusänderungen und Nachrichten als Benachrichtigung, auch wenn die App geschlossen ist. Es gelten dieselbe Stufe und dasselbe „pausieren“ wie für die anderen Wege. Du selbst schaltest Push unter **Einstellungen → Benachrichtigungen** ein und bekommst neue Aufträge und Kommentare. Jedes Gerät wird einzeln eingeschaltet, höchstens 10 je Konto. Mit **Testnachricht schicken** prüfst du es sofort. Einrichten musst du dafür nichts: Den nötigen Schlüssel erzeugt die App selbst und legt ihn verschlüsselt in der Datenbank ab.
+
 ## 6. Troubleshooting
 
 Zuerst immer ins Protokoll schauen: `docker compose logs --tail 100 app`. Den Zustand siehst du mit `docker compose ps` (die App sollte `healthy` sein).
@@ -201,6 +204,13 @@ Das Image gibt es für x86-64 und ARM64. Auf einem 32-Bit-Raspberry-Pi-System ge
 
 ### 6.11 Nach einem Update ist alles anders oder kaputt
 Daten bleiben in `./data`. Wenn etwas hakt: `docker compose logs --tail 100 app`, dann notfalls aus der letzten Sicherung wiederherstellen (siehe [Sicherung](#4-der-alltag-in-der-werkstatt)). Willst du nicht automatisch auf `latest` springen, nimm in der `compose.yaml` einen festen Tag, z. B. `:1.8`.
+
+### 6.12 Push-Nachrichten: Der Bereich fehlt, oder es kommt nichts an
+1. **Bereich fehlt:** Push gibt es nur unter HTTPS. Prüfe in der `.env`, dass `PUBLIC_URL` mit `https://` beginnt, und starte den Container neu.
+2. **iPhone/iPad:** Push geht erst ab iOS 16.4 und nur in der installierten App. In Safari **Teilen → Zum Home-Bildschirm**, die App von dort öffnen und Push dort einschalten.
+3. **„Benachrichtigungen sind blockiert“:** Im Browser (Schloss neben der Adresse) bzw. in den System-Einstellungen des Handys Benachrichtigungen für die Seite erlauben und neu laden.
+4. **Testnachricht kommt nicht an:** Energiesparmodus oder „Nicht stören“ am Handy prüfen. Der Server muss die Push-Dienste von Google, Mozilla, Apple und Microsoft über HTTPS erreichen können.
+5. **Nach Änderung von `SECRET_KEY`:** Der Push-Schlüssel ist dann nicht mehr lesbar, die App erzeugt einen neuen und verwirft die alten Geräte. Push auf jedem Gerät einmal neu einschalten.
 
 ### Hilft nichts davon?
 Öffne ein [Issue](https://github.com/neodk2004/pleaseprintit/issues) und beschreibe, was du gemacht hast und was passiert ist. Häng den relevanten Teil des Logs an, aber **ohne Passwörter und ohne den Inhalt deiner `.env`**.

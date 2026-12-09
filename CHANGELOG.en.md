@@ -10,10 +10,22 @@ All notable changes to PleasePrintit. Versions follow [Semantic Versioning](http
 - **Pickup:** After “Printed”, the workshop can suggest two to four pickup times instead of shipping. The friend picks one, and the workshop then marks the request as picked up.
 - **House rules:** Under Settings → Workshop you keep the house rules in German, English and French. New friends read them on the invite page and tick them off; afterwards they are in the menu.
 
-### Fixed
-- **Models placed at an angle:** The size check rotated the bounding box instead of the vertices. A part that fits on the bed diagonally in the slicer was therefore treated as too big. The check now measures the vertices.
+## [1.15.0] – 2026-12-09
 
-## [1.14.0] – 2026-12-07
+### Added
+- **Notifications for friends (idea by elpatron68, #32):** In their profile each friend sets up how we can reach them: by **email**, via **ntfy** (a topic on the server the workshop enters under Settings → Notifications) or via **Apprise** (Telegram, Discord, Slack, Pushover, Pushbullet). All of it is optional. A friend without any way sees a notice on every page that they have to check the order for its status themselves, and the workshop sees them marked “not notified” in the friends list.
+- **Notification levels:** Each friend chooses when to be notified: on every status change (default, as before), only when an order is finished or rejected, or no status notifications. Messages, offers and assignments from the workshop always arrive. The level and the pause apply to every way.
+- **Apprise with safeguards:** Only services with a fixed target server are allowed, addresses with “?” options are rejected, and the address is never shown again after saving. With ntfy the friend only enters a topic; the server is always the workshop’s. Nobody can point the app at devices on your home network.
+- **Store G-code with an order:** upload, download, replace and remove; later it can be sent to the printer without a new file. The tools (colours) are read once on upload so the CFS mapping is right for multicolour G-code too.
+
+### Changed
+- **Assigning** is its own row under “From”, with a name search.
+- **Statistics:** Long colour names are shortened and show the full name as a tooltip.
+- **New dependency:** `apprise` (version 2.3.0), checked with `pip-audit`.
+
+## [1.14.2] – 2026-12-07
+
+Combines all releases of this day (1.14.0 to 1.14.2).
 
 ### Added
 - **Edit and delete your own requests:** While a request is “new”, the friend can change the title, quantity and filament, or delete it along with its files. The workshop gets notified. Once the workshop has named a price, only deleting is possible; paid requests cannot be deleted.
@@ -23,12 +35,17 @@ All notable changes to PleasePrintit. Versions follow [Semantic Versioning](http
 - **MakerWorld preview (experimental, optional):** Under Settings → Connections → Link preview the app can fetch title and image through MakerWorld’s model API, also for requests already submitted without an image. Off by default. MakerWorld’s terms of service do not allow automated fetching; the choice is yours.
 - **Spoolman: custom materials and multi-colour:** Materials such as “PLA Basic” or “PETG Matte” are taken over with their name and density from Spoolman instead of being skipped. Multi-colour filaments show their first colour.
 - **Spoolman: choose the price per kg:** highest spool price, average, lowest, or don’t take over; lower prices only if you turn it on.
+- **Assign a workshop request to a friend:** a request you created yourself can be handed to an active friend once, under “From” on the request. They see it among their requests and get an e-mail. In credit mode a “planned” or finished request is charged right away if the balance is enough; otherwise it stays open.
 
 ### Changed
+- **Printer address check** without a regular expression (code scanning hint).
 - **Spoolman remembers the filament ID:** Renaming in Spoolman renames the colour instead of adding a second one. Colours whose filament disappears from Spoolman entirely are hidden from friends. Colours you added by hand stay as they are.
 
+### Fixed
+- **Models placed at an angle:** The size check rotated the bounding box instead of the vertices. A part that fits on the bed diagonally in the slicer was therefore treated as too big. The check now measures the vertices. Thanks to elpatron68 for finding and fixing this (#31)!
+
 ### Contributions
-- Creality K2 (#27) and the MakerWorld preview (#28) are by elpatron68, as is the idea for editing and deleting (#25), thank you! The Spoolman improvements build on the thorough test by maume86 (#29), thank you!
+- Creality K2 (#27) and the MakerWorld preview (#28) are by elpatron68, as are the idea for editing and deleting (#25) and the plan for assigning requests (#26), thank you! The Spoolman improvements build on the thorough test by maume86 (#29), thank you!
 
 ## [1.13.0] – 2026-12-06
 
@@ -229,8 +246,9 @@ First self-hosting release.
 - Tests, compose validation and a Docker test run via GitHub Actions, Dependabot for dependencies.
 - MIT license, `SECURITY.md`, issue templates and `AGENTS.md`.
 
-[Unreleased]: https://github.com/neodk2004/pleaseprintit/compare/v1.14.0...HEAD
-[1.14.0]: https://github.com/neodk2004/pleaseprintit/compare/v1.13.0...v1.14.0
+[Unreleased]: https://github.com/neodk2004/pleaseprintit/compare/v1.15.0...HEAD
+[1.15.0]: https://github.com/neodk2004/pleaseprintit/compare/v1.14.2...v1.15.0
+[1.14.2]: https://github.com/neodk2004/pleaseprintit/compare/v1.13.0...v1.14.2
 [1.13.0]: https://github.com/neodk2004/pleaseprintit/compare/v1.11.3...v1.13.0
 [1.11.3]: https://github.com/neodk2004/pleaseprintit/compare/v1.9.0...v1.11.3
 [1.9.0]: https://github.com/neodk2004/pleaseprintit/compare/v1.8.0...v1.9.0

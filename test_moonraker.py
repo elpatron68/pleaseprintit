@@ -6,6 +6,7 @@ import moonraker as M
 assert M.base_url(" http://192.168.1.50:4408/ ") == "http://192.168.1.50:4408"
 assert M.base_url("https://drucker.local") == "https://drucker.local"
 assert M.base_url("http://192.168.1.50:4408/moonraker") == "http://192.168.1.50:4408/moonraker"
+assert M.base_url("http://k2.lan//x") is None and M.base_url("http://k2.lan/a/" + "-" * 50000 + "!") is None, "Pfad ohne Regex geprüft"
 for bad in ("", "ftp://drucker", "http://user:pw@192.168.1.50", "http://192.168.1.50/?x=1",
             "http://192.168.1.50/#oben", "http://192.168.1.50/a b", "nicht eine adresse"):
     assert M.base_url(bad) is None, bad

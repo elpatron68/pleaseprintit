@@ -10,10 +10,22 @@ Alle wichtigen Änderungen an PleasePrintit. Versionen folgen [Semantic Versioni
 - **Abholung:** Nach „Gedruckt“ kann die Werkstatt statt des Versands zwei bis vier Abholzeiten vorschlagen. Der Freund wählt eine, die Werkstatt markiert den Auftrag danach als abgeholt.
 - **Hausregeln:** Unter Einstellungen → Werkstatt pflegst du die Hausregeln auf Deutsch, Englisch und Französisch. Neue Freunde lesen sie auf der Einladungsseite und haken sie an, danach stehen sie im Menü.
 
-### Behoben
-- **Schräg liegende Modelle:** Die Maßprüfung hat die umschließende Box gedreht statt der Eckpunkte. Ein Teil, das im Slicer diagonal aufs Bett passt, galt dadurch als zu groß. Gemessen werden jetzt die Eckpunkte.
+## [1.15.0] – 2026-12-09
 
-## [1.14.0] – 2026-12-07
+### Neu
+- **Benachrichtigungen für Freunde (Idee von elpatron68, #32):** Im Profil richtet jeder Freund ein, wie wir ihn erreichen: per **E-Mail**, über **ntfy** (Thema auf dem Server, den die Werkstatt unter Einstellungen → Meldungen einträgt) oder über **Apprise** (Telegram, Discord, Slack, Pushover, Pushbullet). Alles ist freiwillig. Wer keinen Weg hinterlegt hat, sieht auf jeder Seite einen Hinweis, dass er selbst im Auftrag nach dem Status schauen muss, und die Werkstatt sieht ihn in der Freundesliste als „keine Benachrichtigung“.
+- **Meldungs-Stufen:** Jeder Freund wählt, wann er eine Meldung bekommt: bei jeder Statusänderung (Standard, wie bisher), nur wenn ein Auftrag fertig oder abgelehnt ist, oder keine Status-Meldungen. Nachrichten, Angebote und Zuteilungen der Werkstatt kommen immer an. Die Stufe und die Pause gelten für alle Wege.
+- **Apprise mit Schutz:** Erlaubt sind nur Dienste mit festem Zielserver, Adressen mit „?“-Zusätzen werden abgelehnt, und die Adresse wird nach dem Speichern nie wieder angezeigt. Bei ntfy trägt der Freund nur sein Thema ein, der Server ist fest der der Werkstatt. So kann niemand die App auf Geräte im Heimnetz richten.
+- **G-code am Auftrag hinterlegen:** Hochladen, herunterladen, ersetzen und entfernen; später lässt er sich ohne neue Datei an den Drucker senden. Die Farben (Werkzeuge) werden beim Hochladen einmal gelesen, damit die CFS-Zuordnung auch bei Mehrfarben-G-code stimmt.
+
+### Geändert
+- **Zuteilen** steht als eigene Zeile unter „Von“, mit Namenssuche.
+- **Statistik:** Lange Farbnamen werden gekürzt und zeigen den vollen Namen als Tooltip.
+- **Neue Abhängigkeit:** `apprise` (Version 2.3.0), geprüft mit `pip-audit`.
+
+## [1.14.2] – 2026-12-07
+
+Fasst alle Veröffentlichungen dieses Tages zusammen (1.14.0 bis 1.14.2).
 
 ### Neu
 - **Eigene Aufträge ändern und löschen:** Solange ein Auftrag „neu“ ist, ändert der Freund Titel, Stückzahl und Filament oder löscht ihn samt Dateien. Die Werkstatt bekommt eine Meldung. Hat die Werkstatt schon einen Preis genannt, geht nur noch Löschen; bezahlte Aufträge lassen sich nicht löschen.
@@ -23,12 +35,17 @@ Alle wichtigen Änderungen an PleasePrintit. Versionen folgen [Semantic Versioni
 - **MakerWorld-Vorschau (Versuch, abschaltbar):** Unter Einstellungen → Verbindungen → Link-Vorschau holt die App Titel und Bild auf Wunsch über die Modell-Schnittstelle von MakerWorld, auch für schon eingereichte Aufträge ohne Bild. Standard ist aus. Die Nutzungsbedingungen von MakerWorld erlauben den automatischen Abruf nicht, die Entscheidung liegt bei dir.
 - **Spoolman: eigene Sorten und Mehrfarben:** Sorten wie „PLA Basic“ oder „PETG Matte“ kommen mit Name und Dichte aus Spoolman, statt übersprungen zu werden. Mehrfarben-Filamente zeigen ihre erste Farbe.
 - **Spoolman: Preis pro kg wählbar:** höchster Spulenpreis, Durchschnitt, niedrigster oder nicht übernehmen; sinkende Preise nur, wenn du es einschaltest.
+- **Werkstatt-Auftrag einem Freund zuteilen:** Einen selbst angelegten Auftrag gibst du im Auftrag unter „Von“ einmalig einem aktiven Freund. Er sieht ihn danach unter seinen Aufträgen und bekommt eine Mail. Im Guthaben-Modus wird bei „geplant“ oder fertigen Aufträgen sofort abgebucht, wenn das Guthaben reicht; sonst bleibt der Auftrag offen.
 
 ### Geändert
+- **Prüfung der Drucker-Adresse** ohne regulären Ausdruck (Hinweis aus dem Code-Scanning).
 - **Spoolman merkt sich die Filament-ID:** Ein Umbenennen in Spoolman benennt die Farbe um, statt eine zweite anzulegen. Farben, deren Filament ganz aus Spoolman verschwindet, sehen Freunde nicht mehr. Von Hand angelegte Farben bleiben, wie sie sind.
 
+### Behoben
+- **Schräg liegende Modelle:** Die Maßprüfung hat die umschließende Box gedreht statt der Eckpunkte. Ein Teil, das im Slicer diagonal aufs Bett passt, galt dadurch als zu groß. Gemessen werden jetzt die Eckpunkte. Danke an elpatron68 für Fehlersuche und Lösung (#31)!
+
 ### Beitrag
-- Creality K2 (#27) und MakerWorld-Vorschau (#28) stammen von elpatron68, die Idee zum Ändern und Löschen ebenfalls (#25), danke! Die Spoolman-Verbesserungen gehen auf den gründlichen Test von maume86 zurück (#29), danke!
+- Creality K2 (#27) und MakerWorld-Vorschau (#28) stammen von elpatron68, die Idee zum Ändern und Löschen (#25) und der Plan zum Zuteilen (#26) ebenfalls, danke! Die Spoolman-Verbesserungen gehen auf den gründlichen Test von maume86 zurück (#29), danke!
 
 ## [1.13.0] – 2026-12-06
 
@@ -229,8 +246,9 @@ Erste Version zum Selbsthosten.
 - Tests, Compose-Prüfung und Docker-Probestart per GitHub Actions, Dependabot für Abhängigkeiten.
 - MIT-Lizenz, `SECURITY.md`, Issue-Vorlagen und `AGENTS.md`.
 
-[Unreleased]: https://github.com/neodk2004/pleaseprintit/compare/v1.14.0...HEAD
-[1.14.0]: https://github.com/neodk2004/pleaseprintit/compare/v1.13.0...v1.14.0
+[Unreleased]: https://github.com/neodk2004/pleaseprintit/compare/v1.15.0...HEAD
+[1.15.0]: https://github.com/neodk2004/pleaseprintit/compare/v1.14.2...v1.15.0
+[1.14.2]: https://github.com/neodk2004/pleaseprintit/compare/v1.13.0...v1.14.2
 [1.13.0]: https://github.com/neodk2004/pleaseprintit/compare/v1.11.3...v1.13.0
 [1.11.3]: https://github.com/neodk2004/pleaseprintit/compare/v1.9.0...v1.11.3
 [1.9.0]: https://github.com/neodk2004/pleaseprintit/compare/v1.8.0...v1.9.0

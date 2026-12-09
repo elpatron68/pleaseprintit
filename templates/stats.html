@@ -32,7 +32,7 @@
   </section>
   <section class="card rise" style="--i:5">
     <h3>{{ icon('spool') }} {{ _('Beliebteste Farben') }}</h3>
-    {% if st.colors %}<ul class="toplist">{% for (f, c, hex), n in st.colors %}<li><span class="chip"><span class="swatch" style="background:{{ hex }}"></span>{{ f }} · {{ c }}</span><span class="mono">{{ n }}</span></li>{% endfor %}</ul>
+    {% if st.colors %}<ul class="toplist">{% for (f, c, hex), n in st.colors %}<li><span class="chip" title="{{ f }} · {{ c }}"><span class="swatch" style="background:{{ hex }}"></span><span class="label">{{ f }} · {{ c }}</span></span><span class="mono">{{ n }}</span></li>{% endfor %}</ul>
     {% else %}<p class="muted">{{ _('Noch keine Daten.') }}</p>{% endif %}
   </section>
   <section class="card rise" style="--i:6">

@@ -38,6 +38,7 @@ import i18n
 import mail
 import moonraker
 import ntfy
+import push
 from models import MAX_MODEL, embedded_thumbnail, fits, model_kind, volume_cm3
 from preview import MAX_IMAGE, image_ext, preview, shrink
 
@@ -59,6 +60,8 @@ os.makedirs(MODELS, exist_ok=True)
 
 STATUSES = ("neu", "geplant", "gedruckt", "abholung", "abgeholt", "unterwegs", "zugestellt", "abgelehnt")
 DEAL_OPEN = ("offer", "counter")   # Preis noch nicht abgemacht: nicht abbuchen, nicht drucken
+NOTIFY_LEVELS = ("all", "done", "messages")   # alle Statuswechsel / nur Abschluss / keine Status-Mails; Nachrichten der Werkstatt kommen immer
+DONE = ("gedruckt", "abholung", "abgeholt", "unterwegs", "zugestellt", "abgelehnt")
 PRINTED = ("gedruckt", "abholung", "abgeholt", "unterwegs", "zugestellt")   # fertig gedruckt, ob abgeholt oder verschickt
 MAX_OPEN = 50                      # Standard: offene Aufträge (neu/geplant) pro Freund, einstellbar in Einstellungen → Werkstatt
 MAX_STORAGE = 500 * 1024 * 1024    # Speicher für 3D-Dateien pro Freund
@@ -110,6 +113,11 @@ def db():
         con.execute("ALTER TABLE colors ADD COLUMN bambuddy_stock TEXT")
     if "email" not in {r["name"] for r in con.execute("PRAGMA table_info(users)")}:
         con.execute("ALTER TABLE users ADD COLUMN email TEXT")   # freiwillig, für Status-Mails
+    if "notify_level" not in {r["name"] for r in con.execute("PRAGMA table_info(users)")}:
+        con.execute("ALTER TABLE users ADD COLUMN notify_level TEXT NOT NULL DEFAULT 'all'")   # welche Status-Mails: all/done/messages
+    for col in ("ntfy_topic", "apprise_url"):   # weitere Wege, auf denen ein Freund Meldungen bekommt
+        if col not in {r["name"] for r in con.execute("PRAGMA table_info(users)")}:
+            con.execute(f"ALTER TABLE users ADD COLUMN {col} TEXT")
     if "lang" not in {r["name"] for r in con.execute("PRAGMA table_info(users)")}:
         con.execute("ALTER TABLE users ADD COLUMN lang TEXT")    # de/en/fr: Oberfläche und Status-Mails
     if "mute" not in {r["name"] for r in con.execute("PRAGMA table_info(users)")}:
@@ -136,12 +144,14 @@ def db():
                      ("qty", "INTEGER NOT NULL DEFAULT 1"), ("successor", "INTEGER"), ("archived", "TEXT"),
                      ("note", "TEXT"), ("photo", "TEXT"), ("price", "REAL"), ("paid", "INTEGER NOT NULL DEFAULT 0"),
                      ("deal", "TEXT"), ("tracking", "TEXT"), ("print_file", "TEXT"), ("print_minutes", "INTEGER"),
-                     ("video", "TEXT"), ("print_slots", "TEXT")):
+                     ("video", "TEXT"), ("print_slots", "TEXT"),
+                     ("gcode", "TEXT"), ("gcode_name", "TEXT"), ("gcode_tools", "TEXT")):
         # note: interne Notiz; photo: Bild vom fertigen Druck; video: Zeitraffer-MP4; print_slots: zuletzt gesendete CFS-Fächer
         # price: festgehaltener Preis in €, NULL = wird berechnet
         # paid: 1 = bezahlt (Haken der Werkstatt oder vom Guthaben abgebucht)
         # tracking: Sendungsnummer oder Verfolgungs-Link, wird mit der Mail „Unterwegs“ verschickt
         # print_file: Dateiname des zuletzt an den Drucker gesendeten G-codes
+        # gcode/gcode_name/gcode_tools: hinterlegter G-code (Datei unter models/, Originalname, Werkzeuge als JSON)
         # print_minutes: überschriebene Druckzeit in Minuten für die Kostenschätzung
         # deal: Preis aushandeln – 'offer' = Angebot der Werkstatt, 'counter' = Gegenvorschlag des Freundes, 'agreed' = angenommen
         if col not in cols:
@@ -534,10 +544,11 @@ def needs_pay(con, e):
     return bool(u and u["prepay"]) and (p is None or p > 0)
 
 
-def settle(con, link_id):
-    """Guthaben-Modus: den Preis vom Konto abbuchen, sobald die Werkstatt den Auftrag annimmt (Status „geplant“) und das Guthaben reicht."""
+def settle(con, link_id, statuses=("geplant",)):
+    """Guthaben-Modus: den Preis vom Konto abbuchen, sobald die Werkstatt den Auftrag annimmt (Status „geplant“) und das Guthaben reicht.
+    Beim Zuteilen eines Werkstatt-Auftrags gelten auch fertige Status (Issue #26)."""
     e = con.execute("SELECT * FROM links WHERE id = ?", (link_id,)).fetchone()
-    if pay_mode(con) != "credit" or e["status"] != "geplant" or e["deal"] in DEAL_OPEN or not needs_pay(con, e):
+    if pay_mode(con) != "credit" or e["status"] not in statuses or e["deal"] in DEAL_OPEN or not needs_pay(con, e):
         return
     p = price_of(con, e)
     if p is not None and balance(con, e["user_id"]) >= p:
@@ -726,7 +737,7 @@ ADMIN_ONLY = {"save_previews", "save_currency", "save_cost_estimate", "save_prin
               "add_filament", "delete_filament", "add_color", "delete_color", "save_filament_price",
               "save_legal", "save_rules", "create_reset", "archive", "stats_page", "save_tip", "save_slicers", "save_notify", "save_ntfy", "test_ntfy",
               "save_printer", "test_printer", "start_print",
-              "save_bambuddy", "save_bambuddy_sync", "import_bambuddy", "save_spoolman", "save_spoolman_sync", "import_spoolman", "download_backup", "restore_backup", "save_note", "save_photo", "set_price", "set_paid", "toggle_prepay", "add_credit", "save_pay"}
+              "save_bambuddy", "save_bambuddy_sync", "import_bambuddy", "save_spoolman", "save_spoolman_sync", "import_spoolman", "download_backup", "restore_backup", "assign_order", "save_gcode", "delete_gcode", "download_gcode", "save_note", "save_photo", "set_price", "set_paid", "toggle_prepay", "add_credit", "save_pay"}
 # Ablehnungsgründe: kurz für die Werkstatt (wird gespeichert) → ausformuliert für den Freund (Seite + Mail)
 REASONS = {
     "Zu komplex": "Das Modell ist für meinen Drucker leider zu komplex – zum Beispiel wegen vieler Stützstrukturen "
@@ -898,7 +909,7 @@ def load_user():
 # eingelöst oder abgebucht werden. SLOW wartet auf fremde Server und sperrt selbst nur beim Speichern.
 # ponytail: ein Schloss für alles, gilt nur in EINEM Prozess (nie --workers > 1); feiner sperren, falls es je staut.
 WRITE = threading.RLock()
-SLOW = {"create_order", "test_mail", "test_ntfy", "import_bambuddy", "import_spoolman", "test_printer", "start_print"}
+SLOW = {"create_order", "test_mail", "test_ntfy", "import_bambuddy", "import_spoolman", "test_printer", "start_print", "save_gcode"}
 
 
 @app.teardown_request
@@ -1002,6 +1013,7 @@ def helpers():
             "reason_text": reason_text, "reason_short": reason_short, "_": _, "status_label": status_label,
             "color_name": color_name, "num": num, "dec": dec, "money": money, "PRINTED": PRINTED, "cur": cur, "cur_code": cur_code, "currencies": CURRENCIES, "languages": i18n.LANGS,
             "js_texts": lambda: i18n.js_texts(g.lang), "saved_slot": saved_slot, "window_label": window_label,
+            "has_way": has_way, "friends_ntfy": friends_server,
             "year": time.localtime().tm_year, "public": public, "max_qty": MAX_QTY,
             "has_rules": bool(rules_view()[0])}}
 
@@ -1416,6 +1428,9 @@ def entry(link_id):
                     print_time=print_time_text(print_minutes), print_time_override=print_time_text(e["print_minutes"]),
                     flow=flow(con, e), windows=windows_of(con, link_id), options=filament_options(con), pay=pay_info(con, e),
                     can_resubmit=can_resubmit(e), can_edit=can_edit(e), tip=text_setting(con, "tip_url"),
+                    gcode_tools=json.loads(e["gcode_tools"] or "[]") if e["gcode"] else [],
+                    friends=con.execute("SELECT id, name FROM users WHERE active = 1 ORDER BY name").fetchall()
+                    if g.admin and e["user_id"] is None else [],
                     slicers=slicer_links(con, e, parts) if g.admin else [],
                     parts=parts, part=part, comments=comments)
     page["machine"] = moonraker.cached_status(printer_url, printer_key) if printer_url else {"configured": False}
@@ -1462,6 +1477,26 @@ def can_edit(e):
     return bool(g.user) and owns(e) and e["status"] == "neu" and not e["archived"]
 
 
+@app.post("/entry/<int:link_id>/assign")
+def assign_order(link_id):
+    """Werkstatt teilt einen selbst angelegten Auftrag einem Freund zu (Issue #26, Plan von elpatron68).
+    Nur einmal und nur von „ich“ weg. Kontingent und Speicherplatz zählen hier nicht; der Freund bekommt eine Mail."""
+    name = request.form.get("friend", "").strip()
+    with WRITE, db() as con:
+        e = get_entry(con, link_id)
+        if e["user_id"] is not None:
+            abort(409, _("Der Auftrag hat schon einen Auftraggeber."))
+        u = con.execute("SELECT id FROM users WHERE name = ? AND active = 1", (name,)).fetchone() if name else None
+        if not u:   # Namen sind eindeutig (ohne Groß/klein), die Vervollständigung schlägt nur aktive Freunde vor
+            abort(400, _("Bitte einen Freund auswählen."))
+        if not con.execute("UPDATE links SET user_id = ? WHERE id = ? AND user_id IS NULL", (u["id"], link_id)).rowcount:
+            abort(409, _("Der Auftrag hat schon einen Auftraggeber."))
+        settle(con, link_id, ("geplant", *PRINTED))   # fertig und unbezahlt: nur jetzt, ein späteres Aufladen bucht nicht nach
+        e = get_entry(con, link_id)
+        tell_friend(con, e, lambda: _("Die Werkstatt hat dir diesen Auftrag zugeordnet."))
+    return redirect(url_for("entry", link_id=link_id))
+
+
 @app.post("/entry/<int:link_id>/edit")
 def edit_order(link_id):
     """Freund ändert Titel, Stückzahl und Filament/Farbe seines neuen Auftrags; die Werkstatt bekommt eine Meldung."""
@@ -1498,6 +1533,7 @@ def cancel_order(link_id):
         notify_workshop(con, e, lambda: _("{name} hat einen Auftrag gelöscht", name=name), url=public("index"))
         refund(con, link_id)   # falls doch etwas abgebucht war; das Kontobuch selbst bleibt vollständig
         drop_files(parts_of(con, link_id))
+        drop_gcode(e["gcode"])
         for img in (e["image"], e["photo"], e["video"]):
             if img and os.path.exists(os.path.join(IMAGES, img)):
                 os.remove(os.path.join(IMAGES, img))
@@ -1744,17 +1780,51 @@ def status_mail(con, e, to, lang):
 
 
 def notify(con, e):
-    """Status-Mail an den Freund, falls er eine Adresse hinterlegt hat."""
-    if not (mail.configured() and e["user_id"]):
+    """Status-Meldung an den Freund auf allen Wegen, die er eingerichtet hat."""
+    tell_friend(con, e, lambda: status_label(e["status"]), status=e["status"])
+
+
+def friends_server(con=None):
+    """ntfy-Server, auf dem Freunde ihr Thema anlegen (Einstellung der Werkstatt), mit / am Ende; leer = aus."""
+    if con is None:
+        with db() as c:
+            return text_setting(c, "ntfy_friends")
+    return text_setting(con, "ntfy_friends")
+
+
+def has_way(u):
+    """Erreicht den Freund eine Meldung? Per Mail (wenn der Versand eingerichtet ist), ntfy (wenn die Werkstatt einen
+    Server für Freunde eingetragen hat) oder Apprise."""
+    return bool((u["email"] and mail.configured()) or (u["ntfy_topic"] and friends_server()) or u["apprise_url"])
+
+
+def friend_row(con, e, status=None):
+    """Der Freund des Auftrags, falls aktiv und nicht pausiert. Mit status (Status-Meldung) zählt zusätzlich seine Stufe;
+    Nachrichten der Werkstatt kommen immer."""
+    u = con.execute("SELECT email, lang, notify_level, ntfy_topic, apprise_url FROM users "
+                    "WHERE id = ? AND active = 1 AND mute = 0", (e["user_id"],)).fetchone()
+    if u and status and (u["notify_level"] == "messages" or (u["notify_level"] == "done" and status not in DONE)):
+        return None
+    return u
+
+
+def tell_friend(con, e, headline, comment=None, status=None):
+    """Meldung an den Freund per Mail, ntfy und Apprise, je nachdem, was er eingerichtet hat. headline() wird erst in
+    seiner Sprache aufgerufen. Mit status kommt die Status-Mail, sonst eine kurze Info-Mail."""
+    if not e["user_id"] or not (u := friend_row(con, e, status)):
         return
-    if u := friend_address(con, e):
-        mail.send(status_mail(con, e, u["email"], u["lang"]))
-
-
-def friend_address(con, e):
-    """Adresse und Sprache des Freundes, falls er eine hat und Mails nicht pausiert."""
-    return con.execute("SELECT email, lang FROM users WHERE id = ? AND active = 1 AND mute = 0 "
-                       "AND email IS NOT NULL", (e["user_id"],)).fetchone()
+    if u["email"] and mail.configured():
+        mail.send(status_mail(con, e, u["email"], u["lang"]) if status
+                  else info_mail(e, u["email"], u["lang"], headline, comment, friend=True))
+    msg = None
+    server = friends_server(con)
+    if u["ntfy_topic"] and server:
+        msg = ntfy_message(e, u["lang"], headline, comment)
+        own = ntfy.split(text_setting(con, "ntfy_url") or "")   # eigener Server der Werkstatt: dann gilt ihr Zugang
+        ntfy.send(server + u["ntfy_topic"], secret_state(con, "NTFY_TOKEN")[0] if own and own[0] == server else None, msg)
+    if u["apprise_url"]:
+        msg = msg or ntfy_message(e, u["lang"], headline, comment)
+        push.send(u["apprise_url"], msg["title"], msg["message"] + "\n" + msg["click"])
 
 
 def info_mail(e, to, lang, headline, comment=None, friend=False, url=None):
@@ -1814,10 +1884,8 @@ def add_comment(link_id):
             if not g.admin:
                 name = g.user["name"]
                 notify_workshop(con, e, lambda: _("Neuer Kommentar von {name}", name=name), text)
-            elif mail.configured() and e["user_id"]:
-                if u := friend_address(con, e):
-                    mail.send(info_mail(e, u["email"], u["lang"], lambda: _("Neue Nachricht von der Werkstatt"),
-                                        text, friend=True))
+            else:
+                tell_friend(con, e, lambda: _("Neue Nachricht von der Werkstatt"), text)
     return redirect(url_for("entry", link_id=link_id) + "#kommentare")
 
 
@@ -1860,8 +1928,13 @@ def save_ntfy():
     url = request.form.get("ntfy_url", "").strip()[:300]
     if url and not ntfy.split(url):
         abort(400, _("Das sieht nicht wie die Adresse eines ntfy-Themas aus, z. B. https://ntfy.example.org/druck."))
+    friends = request.form.get("ntfy_friends", "").strip()[:300]
+    split = ntfy.split(friends.rstrip("/") + "/x") if friends else None
+    if friends and not split:
+        abort(400, _("Das sieht nicht wie die Adresse eines ntfy-Servers aus, z. B. https://ntfy.sh."))
     with db() as con:
         put_setting(con, "ntfy_url", url)
+        put_setting(con, "ntfy_friends", split[0] if split else "")
         put_setting(con, "ntfy_mute", "1" if request.form.get("mute") else "")
         put_setting(con, "notify_lang", g.lang)
         if request.form.get("clear_token"):
@@ -1944,16 +2017,20 @@ def test_printer():
 def start_print(link_id):
     """Geslictes G-code an den K2 schicken. Der Auftragsstatus bleibt unverändert."""
     f = request.files.get("gcode")
-    name = moonraker.gcode_name(link_id, f.filename if f else "")
-    if not f or not name:
-        abort(400, _("Nur .gcode-Dateien bis 100 MB."))
     with db() as con:
-        if get_entry(con, link_id)["status"] != "geplant":
+        e = get_entry(con, link_id)
+        if e["status"] != "geplant":
             abort(400, _("Erst annehmen, dann an den Drucker senden."))
         url, key = text_setting(con, "printer_url"), secret_state(con, "MOONRAKER_API_KEY")[0]
     base = moonraker.base_url(url)
     if not base:
         abort(400, _("Trag zuerst die Adresse des Druckers unter Einstellungen ein."))
+    if not (f and f.filename) and e["gcode"]:   # hinterlegter G-code: liegt schon auf der Platte, bleibt liegen
+        return send_print(link_id, base, key, moonraker.gcode_name(link_id, e["gcode_name"]),
+                          os.path.join(MODELS, e["gcode"]), json.loads(e["gcode_tools"] or "[]") or creality.filaments(b""))
+    name = moonraker.gcode_name(link_id, f.filename if f else "")
+    if not f or not name:
+        abort(400, _("Nur .gcode-Dateien bis 100 MB."))
     # Die Datei bleibt auf der Platte (nicht in /tmp, das ist im Container Arbeitsspeicher) und wird nur
     # zeilenweise bzw. in Stücken gelesen: der Container hat 512 MB, ein G-code bis 100 MB (vorher bis über 400 MB belegt).
     path = os.path.join(os.path.dirname(DB), "spool-" + secrets.token_hex(8) + ".gcode")
@@ -1968,6 +2045,57 @@ def start_print(link_id):
     finally:
         if os.path.exists(path):
             os.remove(path)
+
+
+@app.post("/entry/<int:link_id>/gcode")
+def save_gcode(link_id):
+    """Werkstatt hinterlegt den geslicten G-code am Auftrag (ersetzt einen vorhandenen). Hochladen ohne Schreibsperre."""
+    f = request.files.get("gcode")
+    if not f or not moonraker.gcode_name(link_id, f.filename):
+        abort(400, _("Nur .gcode-Dateien bis 100 MB."))
+    with db() as con:
+        get_entry(con, link_id)
+    stored = f"gcode-{link_id}-{secrets.token_hex(8)}.gcode"
+    path = os.path.join(MODELS, stored)
+    os.makedirs(MODELS, exist_ok=True)
+    f.save(path)
+    size = os.path.getsize(path)
+    if not size or size > MAX_MODEL:
+        os.remove(path)
+        abort(400, _("Nur .gcode-Dateien bis 100 MB."))
+    with open(path, "rb") as fh:
+        tools = creality.filaments(fh)
+    original = f.filename.replace("\\", "/").rsplit("/", 1)[-1][:200]
+    with WRITE, db() as con:
+        old = get_entry(con, link_id)["gcode"]
+        con.execute("UPDATE links SET gcode = ?, gcode_name = ?, gcode_tools = ? WHERE id = ?",
+                    (stored, original, json.dumps(tools), link_id))
+    drop_gcode(old)
+    return redirect(url_for("entry", link_id=link_id) + "#gcode")
+
+
+@app.post("/entry/<int:link_id>/gcode/delete")
+def delete_gcode(link_id):
+    with db() as con:
+        old = get_entry(con, link_id)["gcode"]
+        con.execute("UPDATE links SET gcode = NULL, gcode_name = NULL, gcode_tools = NULL WHERE id = ?", (link_id,))
+    drop_gcode(old)
+    return redirect(url_for("entry", link_id=link_id) + "#gcode")
+
+
+@app.get("/entry/<int:link_id>/gcode")
+def download_gcode(link_id):
+    with db() as con:
+        e = get_entry(con, link_id)
+    if not e["gcode"]:
+        abort(404)
+    return send_from_directory(MODELS, e["gcode"], mimetype="application/octet-stream",
+                               as_attachment=True, download_name=e["gcode_name"] or e["gcode"])
+
+
+def drop_gcode(name):
+    if name and os.path.exists(os.path.join(MODELS, name)):
+        os.remove(os.path.join(MODELS, name))
 
 
 def send_print(link_id, base, key, name, path, tools):
@@ -2310,15 +2438,29 @@ def profile():
         return redirect(url_for("index"))
     msg = err = None
     if request.method == "POST":
-        email = request.form.get("email", "").strip()[:200]
+        f = request.form
+        # Felder, die im Formular fehlen (Mailversand oder ntfy nicht eingerichtet), bleiben unverändert
+        email = f["email"].strip()[:200] if "email" in f else (g.user["email"] or "")
+        topic = f["ntfy_topic"].strip()[:64] if "ntfy_topic" in f else (g.user["ntfy_topic"] or "")
+        apprise = g.user["apprise_url"] or ""
+        if f.get("clear_apprise"):
+            apprise = ""
+        elif new := f.get("apprise_url", "").strip()[:300]:
+            apprise = new
         if email and not EMAIL_RE.match(email):
             err = _("Das sieht nicht wie eine E-Mail-Adresse aus.")
+        elif topic and not ntfy.TOPIC_RE.fullmatch(topic):
+            err = _("Ein ntfy-Thema darf nur Buchstaben, Ziffern, - und _ enthalten.")
+        elif apprise != (g.user["apprise_url"] or "") and apprise and not push.valid(apprise):
+            err = _("Diese Apprise-Adresse wird nicht unterstützt. Erlaubt sind Telegram, Discord, Slack, Pushover und Pushbullet, ohne „?“-Zusätze.")
         else:
-            mute = 1 if request.form.get("mute") else 0
+            mute = 1 if f.get("mute") else 0
+            level = f.get("level") if f.get("level") in NOTIFY_LEVELS else g.user["notify_level"]
             with db() as con:
-                con.execute("UPDATE users SET email = ?, mute = ? WHERE id = ?", (email or None, mute, g.user["id"]))
-            msg = _("Gespeichert.") if email else _("E-Mail-Adresse gelöscht – du bekommst keine Mails mehr.")
-            g.user = dict(g.user, email=email or None, mute=mute)
+                con.execute("UPDATE users SET email = ?, mute = ?, notify_level = ?, ntfy_topic = ?, apprise_url = ? WHERE id = ?",
+                            (email or None, mute, level, topic or None, apprise or None, g.user["id"]))
+            msg = _("Gespeichert.")
+            g.user = dict(g.user, email=email or None, mute=mute, notify_level=level, ntfy_topic=topic or None, apprise_url=apprise or None)
     with db() as con:
         ctx = mine(con)
     return render_template("profile.html", msg=msg, error=err, mail_on=mail.configured(), **ctx), 400 if err else 200
@@ -2331,6 +2473,25 @@ def mine(con):
             "tip": text_setting(con, "tip_url"), "credit": credit, "balance": balance(con, g.user["id"]),
             "rows": con.execute("SELECT * FROM ledger WHERE user_id = ? ORDER BY id DESC LIMIT 20",
                                 (g.user["id"],)).fetchall() if credit else []}
+
+
+@app.post("/me/push/test")
+def test_push():
+    """Testnachricht über ntfy und Apprise des Freundes, sofort und mit sichtbarem Ergebnis."""
+    if not g.user:
+        abort(403)
+    with db() as con:
+        server = friends_server(con)
+        ctx = mine(con)
+    msg = {"title": _("Testnachricht von PleasePrintit"), "message": _("Klappt! So melden wir uns bei dir."),
+           "click": public("index"), "tags": ["printer"]}
+    fail = None
+    if g.user["ntfy_topic"] and server:   # außerhalb von db(): bis zu 10 s Wartezeit
+        fail = ntfy.send_now(server + g.user["ntfy_topic"], None, msg)
+    if not fail and g.user["apprise_url"]:
+        fail = push.send_now(g.user["apprise_url"], msg["title"], msg["message"])
+    return render_template("profile.html", mail_on=mail.configured(), **ctx, error=fail and _("Versand fehlgeschlagen. Prüfe deine Angaben."),
+                           msg=None if fail else _("Testnachricht ist raus.")), 502 if fail else 200
 
 
 @app.post("/me/test")
@@ -2361,9 +2522,7 @@ def set_price(link_id):
         con.execute("UPDATE links SET price = ?, deal = ? WHERE id = ?", (price, "offer" if offer else None, link_id))
         if offer:   # Freund bekommt das Angebot per Mail, antwortet im Auftrag
             e = get_entry(con, link_id)
-            if mail.configured() and e["user_id"] and (u := friend_address(con, e)):
-                mail.send(info_mail(e, u["email"], u["lang"],
-                                    lambda: _("Angebot der Werkstatt: {price}", price=money(price)), friend=True))
+            tell_friend(con, e, lambda: _("Angebot der Werkstatt: {price}", price=money(price)))
         else:
             settle(con, link_id)
     return redirect(url_for("entry", link_id=link_id))
@@ -2395,8 +2554,8 @@ def answer_deal(link_id):
         e = get_entry(con, link_id)
         if not g.admin:
             notify_workshop(con, e, headline)
-        elif mail.configured() and e["user_id"] and (u := friend_address(con, e)):
-            mail.send(info_mail(e, u["email"], u["lang"], headline, friend=True))
+        else:
+            tell_friend(con, e, headline)
     return redirect(url_for("entry", link_id=link_id))
 
 
@@ -2607,7 +2766,7 @@ def settings_page(tab, **extra):
                                advanced_limits={key: spec[1] for key, spec in ADVANCED_PRICING.items()},
                                mail_on=mail.configured(), prev_state={k: secret_state(con, k)[1] for k in PREVIEW_KEYS}, slicers=SLICERS, chosen=chosen_slicers(con),
                                datenschutz=text_setting(con, "datenschutz"),
-                               ntfy_url=text_setting(con, "ntfy_url"), ntfy_mute=text_setting(con, "ntfy_mute"),
+                               ntfy_url=text_setting(con, "ntfy_url"), ntfy_friends=text_setting(con, "ntfy_friends"), ntfy_mute=text_setting(con, "ntfy_mute"),
                                ntfy_token=secret_state(con, "NTFY_TOKEN")[1],
                                printer_url=text_setting(con, "printer_url"), makerworld_api=text_setting(con, "makerworld_api"),
                                camera_url=text_setting(con, "camera_url"),

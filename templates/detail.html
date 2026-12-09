@@ -21,7 +21,11 @@
 
 {% macro specs() %}
 <dl class="specs">
-  {% if g.admin %}<dt>{{ icon('users') }}{{ _('Von') }}</dt><dd>{{ owner }}</dd>{% endif %}
+  {% if g.admin %}<dt>{{ icon('users') }}{{ _('Von') }}</dt><dd>{{ owner }}</dd>
+    {% if friends %}<form class="assign" method="post" action="{{ url_for('assign_order', link_id=e.id) }}">
+      <input name="friend" list="friend-names" required autocomplete="off" aria-label="{{ _('Freund') }}" placeholder="{{ _('Freund suchen …') }}">
+      <datalist id="friend-names">{% for u in friends %}<option value="{{ u.name }}">{% endfor %}</datalist>
+      <button class="btn">{{ _('Zuteilen') }}</button></form>{% endif %}{% endif %}
   {% if e.filament %}<dt>{{ icon('spool') }}{{ _('Filament') }}</dt><dd>{{ filament_chip(e) }}</dd>{% endif %}
   {% if kind(e) %}<dt>{{ icon('file') }}{{ _('Datei') }}</dt><dd class="mono" style="font-size:.82rem;overflow-wrap:anywhere">{% if parts|length > 1 %}{{ _('{n} Dateien', n=parts|length) }}{% else %}{{ e.file_name }}{% endif %}</dd>{% endif %}
   {% if e.url %}<dt>{{ icon('link') }}{{ _('Link') }}</dt><dd style="overflow-wrap:anywhere"><a href="{{ e.url }}" rel="noopener noreferrer" target="_blank">{{ e.site or domain(e.url) }} {{ icon('external') }}</a></dd>{% endif %}
@@ -188,6 +192,20 @@
       <video controls preload="metadata" src="{{ url_for('order_video', name=e.video) }}"></video>
       <figcaption class="hint">{{ icon('image') }} {{ _('Zeitraffer') }}</figcaption></figure>{% endif %}
 
+    {% if g.admin and e.status != 'abgelehnt' %}
+    <section class="card" id="gcode" style="margin-top:var(--s4)">
+      <h3>{{ icon('file') }} {{ _('G-code') }}</h3>
+      {% if e.gcode %}<p class="row"><span class="mono grow" style="overflow-wrap:anywhere">{{ e.gcode_name }}</span>
+        <a class="btn" href="{{ url_for('download_gcode', link_id=e.id) }}">{{ icon('download') }}{{ _('Herunterladen') }}</a></p>
+      <form method="post" action="{{ url_for('delete_gcode', link_id=e.id) }}"><button class="btn">{{ icon('trash') }}{{ _('G-code entfernen') }}</button></form>
+      {% else %}<p class="hint">{{ _('Hinterleg den geslicten G-code (.gcode, bis 100 MB). Er bleibt am Auftrag und lässt sich später an den Drucker senden.') }}</p>{% endif %}
+      <form method="post" action="{{ url_for('save_gcode', link_id=e.id) }}" enctype="multipart/form-data" style="margin-top:var(--s3)">
+        <label>{{ _('Ersetzen') if e.gcode else _('G-code-Datei') }} <input type="file" name="gcode" accept=".gcode,application/octet-stream" required></label>
+        <button class="btn btn-primary" style="margin-top:var(--s3)">{{ _('Hochladen') }}</button>
+      </form>
+    </section>
+    {% endif %}
+
     {% if g.admin and e.status == 'geplant' and machine.configured %}
     <section class="card" id="drucker" style="margin-top:var(--s4)">
       <h3>{{ icon('upload') }} {{ _('An den Drucker senden') }}</h3>
@@ -195,13 +213,16 @@
       {{ printer_state(machine) }}
       <p class="hint" style="margin-bottom:var(--s3)">{{ _('G-code aus Creality Print (.gcode, bis 100 MB). Das CFS-Fach gilt nur für diesen Druck. Der Auftrag bleibt auf „geplant“, bis du ihn als gedruckt markierst.') }}</p>
       <form method="post" action="{{ url_for('start_print', link_id=e.id) }}" enctype="multipart/form-data">
-        <label>{{ _('G-code-Datei') }} <input type="file" name="gcode" accept=".gcode,application/octet-stream" required></label>
+        <label>{{ _('G-code-Datei') }} <input type="file" name="gcode" accept=".gcode,application/octet-stream"{% if not e.gcode %} required{% endif %}></label>
+        {% if e.gcode %}<p class="hint">{{ _('Ohne Auswahl wird der hinterlegte G-code gesendet: {name}', name=e.gcode_name) }}</p>{% endif %}
         {% if cfs and cfs.ok %}
         <div id="cfs-map" data-one="{{ _('Fach') }}" data-tool="{{ _('Werkzeug {n}', n='__N__') }}" data-type="{{ _('im G-code: {type}', type='__T__') }}" data-want="{{ e.color_hex or '' }}" data-slots="{{ e.print_slots or '' }}">
           <select id="cfs-proto" hidden>{% for s in cfs.slots %}<option value="{{ s.slot }}"{% if s.color %} data-color="{{ s.color }}"{% endif %}>{{ s.slot }}{% if s.type %} · {{ s.type }}{% endif %}{% if s.name %} · {{ s.name }}{% endif %}{% if s.percent is not none %} · {{ s.percent }} %{% endif %}</option>{% endfor %}<option value="ext">{{ _('Spulenhalter') }}</option></select>
           <div id="cfs-rows">
-            <label class="cfs-line"><span class="swatch{% if not e.color_hex %} random{% endif %}"{% if e.color_hex %} style="background:{{ e.color_hex }}"{% endif %}></span><span class="cfs-label">{{ _('Fach') }}</span>
-              <select name="slot-1" required>{% set choice = saved_slot(e, 1) %}{% for s in cfs.slots %}<option value="{{ s.slot }}"{% if s.color %} data-color="{{ s.color }}"{% endif %}{% if choice == s.slot or (not choice and e.color_hex and s.color == e.color_hex|upper) %} selected{% endif %}>{{ s.slot }}{% if s.type %} · {{ s.type }}{% endif %}{% if s.name %} · {{ s.name }}{% endif %}{% if s.percent is not none %} · {{ s.percent }} %{% endif %}</option>{% endfor %}<option value="ext"{% if choice == "ext" %} selected{% endif %}>{{ _('Spulenhalter') }}</option></select></label>
+            {% set tools = gcode_tools or [{'extruder': 1, 'type': '', 'color': ''}] %}
+            {% for t in tools %}{% set want = t.color or e.color_hex %}{% set choice = saved_slot(e, t.extruder) %}
+            <label class="cfs-line"><span class="swatch{% if not want %} random{% endif %}"{% if want %} style="background:{{ want }}"{% endif %}></span><span class="cfs-label">{% if tools|length == 1 %}{{ _('Fach') }}{% else %}{{ _('Werkzeug {n}', n=t.extruder) }}{% if t.type %} · {{ _('im G-code: {type}', type=t.type) }}{% endif %}{% endif %}</span>
+              <select name="slot-{{ t.extruder }}" required>{% for s in cfs.slots %}<option value="{{ s.slot }}"{% if s.color %} data-color="{{ s.color }}"{% endif %}{% if choice == s.slot or (not choice and want and s.color == want|upper) %} selected{% endif %}>{{ s.slot }}{% if s.type %} · {{ s.type }}{% endif %}{% if s.name %} · {{ s.name }}{% endif %}{% if s.percent is not none %} · {{ s.percent }} %{% endif %}</option>{% endfor %}<option value="ext"{% if choice == "ext" %} selected{% endif %}>{{ _('Spulenhalter') }}</option></select></label>{% endfor %}
           </div>
         </div>
         <p class="hint">{{ _('Fach im CFS. Die Zuordnung gilt nur für diesen Druck.') }}</p>

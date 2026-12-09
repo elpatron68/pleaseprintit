@@ -37,20 +37,30 @@
 {% endif %}
 
 <section class="card rise" style="--i:1">
-  <h3>{{ icon('mail') }} {{ _('Benachrichtigung per E-Mail') }}</h3>
-  {% if mail_on %}
-  <p class="muted">{{ _('Freiwillig: Trag deine Adresse ein, dann bekommst du eine Mail, sobald sich der Status eines Auftrags ändert oder die Werkstatt dir schreibt. Feld leeren = keine Mails mehr.') }}</p>
-  <form method="post">
-    <div class="row"><div class="grow"><label for="email">{{ _('E-Mail-Adresse') }}</label>
+  <h3>{{ icon('mail') }} {{ _('Benachrichtigungen') }}</h3>
+  <p class="muted">{{ _('Hinterlege mindestens einen Weg, damit wir dir sagen können, wie es um deine Aufträge steht: E-Mail, ntfy oder Apprise. Alles ist freiwillig; ohne Weg schaust du selbst im Auftrag nach dem Status.') }}</p>
+  <form method="post" autocomplete="off">
+    {% if mail_on %}<div class="field"><label for="email">{{ _('E-Mail-Adresse') }}</label>
       <input id="email" type="email" name="email" maxlength="200" autocomplete="email" value="{{ request.form.email if error else (g.user.email or '') }}" placeholder="{{ _('du@beispiel.de') }}"></div>
-      <button class="btn btn-primary">{{ _('Speichern') }}</button></div>
-    <label style="margin-top:var(--s3)"><input type="checkbox" name="mute" value="1"{% if g.user.mute %} checked{% endif %}> {{ _('Mails pausieren (Adresse bleibt gespeichert)') }}</label>
+    {% else %}<p class="muted">{{ _('Die Werkstatt hat den Mailversand noch nicht eingerichtet.') }}</p>{% endif %}
+    {% if friends_ntfy() %}<div class="field"><label for="ntfy-topic">{{ _('ntfy-Thema') }}</label>
+      <input id="ntfy-topic" name="ntfy_topic" maxlength="64" value="{{ request.form.ntfy_topic if error else (g.user.ntfy_topic or '') }}" placeholder="{{ _('z. B. druck-von-anna-7f3k') }}">
+      <p class="hint">{{ _('Abonniere dasselbe Thema in der ntfy-App auf {server}. Wähl einen Namen, den niemand errät, er dient als Passwort.', server=friends_ntfy()) }}</p></div>{% endif %}
+    <div class="field"><label for="apprise-url">{{ _('Apprise-Adresse') }}{% if g.user.apprise_url %} <small>{{ _('✓ gesetzt') }}</small>{% endif %}</label>
+      <input id="apprise-url" type="password" name="apprise_url" maxlength="300" autocomplete="new-password" placeholder="tgram://BOT-TOKEN/CHAT-ID">
+      <p class="hint">{{ _('Telegram (tgram://), Discord (discord://), Slack (slack://), Pushover (pover://) oder Pushbullet (pbul://). Die Adresse wird nie wieder angezeigt; leer lassen = unverändert.') }}</p>
+      {% if g.user.apprise_url %}<label><input type="checkbox" name="clear_apprise" value="1"> {{ _('Entfernen') }}</label>{% endif %}</div>
+    <fieldset style="margin-top:var(--s3);border:0;padding:0"><legend>{{ _('Wann soll ich eine Meldung bekommen?') }}</legend>
+      {% for v, t in (('all', _('Bei jeder Statusänderung')), ('done', _('Nur wenn ein Auftrag fertig oder abgelehnt ist')), ('messages', _('Keine Status-Meldungen'))) %}
+      <label style="display:block"><input type="radio" name="level" value="{{ v }}"{% if g.user.notify_level == v %} checked{% endif %}> {{ t }}</label>{% endfor %}
+      <p class="muted" style="margin:.4em 0 0">{{ _('Nachrichten, Angebote und Zuteilungen der Werkstatt bekommst du immer.') }}</p></fieldset>
+    <label style="margin-top:var(--s3)"><input type="checkbox" name="mute" value="1"{% if g.user.mute %} checked{% endif %}> {{ _('Meldungen pausieren (Zugänge bleiben gespeichert)') }}</label>
+    <div class="row" style="margin-top:var(--s3)"><button class="btn btn-primary">{{ _('Speichern') }}</button></div>
   </form>
-  {% if g.user.email %}<form method="post" action="{{ url_for('test_mail') }}" style="margin-top:var(--s3)">
-    <button class="btn btn-sm">{{ icon('mail') }}{{ _('Testmail schicken') }}</button></form>{% endif %}
-  {% else %}
-  <p class="muted">{{ _('Die Werkstatt hat den Mailversand noch nicht eingerichtet.') }}</p>
-  {% endif %}
+  <div class="row" style="margin-top:var(--s3);gap:var(--s3);flex-wrap:wrap">
+    {% if g.user.email and mail_on %}<form method="post" action="{{ url_for('test_mail') }}"><button class="btn btn-sm">{{ icon('mail') }}{{ _('Testmail schicken') }}</button></form>{% endif %}
+    {% if g.user.apprise_url or (g.user.ntfy_topic and friends_ntfy()) %}<form method="post" action="{{ url_for('test_push') }}"><button class="btn btn-sm">{{ icon('bell') }}{{ _('Testnachricht schicken') }}</button></form>{% endif %}
+  </div>
 </section>
 
 <section class="card rise" style="--i:2">

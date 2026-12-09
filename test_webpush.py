@@ -27,6 +27,9 @@ for bad in ("http://fcm.googleapis.com/fcm/send/abc", "https://fcm.googleapis.co
     assert not wp.valid_endpoint(bad), bad
 
 # --- RFC 8291, Anhang A: feste Testwerte -------------------------------------
+# Öffentliche Beispielschlüssel aus RFC 8291, Anhang A (https://www.rfc-editor.org/rfc/rfc8291#appendix-A),
+# keine Geheimnisse. Sie stehen hier, damit die Verschlüsselung byte-genau gegen den
+# Standard geprüft wird. Secret-Scanner (GitGuardian) ignorieren diese Datei, siehe .gitguardian.yaml.
 PLAIN = b"When I grow up, I want to be a watermelon"
 AS_PRIV = "yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw"
 UA_PRIV = "q1dXpw3UpT5VOmu_cf_v6ih07Aems3njxI-JWgLcM94"

@@ -1,5 +1,6 @@
 """Selbsttest für Konten, Rechte, Status und Limits: python test_app.py (im App-Container)."""
 import io
+import json
 import os
 import sqlite3
 import struct
@@ -299,6 +300,74 @@ assert friendly in m.get_body(("plain",)).get_content()
 ben.post("/me", data={"email": ""})
 admin.post(f"/entry/{w_id}/status", data={"status": "neu"})
 assert len(sent) == 2, "nach Löschen der Adresse keine Mails mehr"
+# Freund ohne Benachrichtigungsweg: Hinweis bei ihm, Kennzeichnung in der Freundesliste der Werkstatt
+assert "Du bekommst keine Meldungen" in ben.get("/").data.decode() and "Du bekommst keine Meldungen" in ben.get("/me").data.decode()
+assert "keine Benachrichtigung" in admin.get("/users").data.decode()
+assert "Du bekommst keine Meldungen" not in admin.get("/").data.decode(), "Werkstatt braucht den Hinweis nicht"
+ben.post("/me", data={"email": "ben@example.org"})
+assert "Du bekommst keine Meldungen" not in ben.get("/").data.decode(), "mit Adresse und Mailversand erreichbar"
+assert "keine Benachrichtigung" not in admin.get("/users").data.decode()
+# Mail-Stufen: „done“ = nur fertig/abgelehnt, „messages“ = keine Status-Mails; Nachrichten der Werkstatt kommen immer
+assert 'name="level" value="all" checked' in ben.get("/me").data.decode(), "Standard: alles"
+ben.post("/me", data={"email": "ben@example.org", "level": "unsinn"})
+assert con.execute("SELECT notify_level FROM users WHERE name = 'ben'").fetchone()[0] == "all", "ungültige Stufe ignoriert"
+ben.post("/me", data={"email": "ben@example.org", "level": "done"})
+n = len(sent)
+admin.post(f"/entry/{w_id}/status", data={"status": "geplant"})
+assert len(sent) == n, "Stufe done: geplant ist kein Abschluss"
+admin.post(f"/entry/{w_id}/status", data={"status": "gedruckt"})
+assert len(sent) == n + 1, "Stufe done: gedruckt kommt an"
+ben.post("/me", data={"email": "ben@example.org", "level": "messages"})
+admin.post(f"/entry/{w_id}/status", data={"status": "abgelehnt", "reason": "Zu komplex"})
+assert len(sent) == n + 1, "Stufe messages: keine Status-Mails"
+admin.post(f"/entry/{w_id}/comment", data={"text": "Kurze Frage"})
+assert len(sent) == n + 2 and "Nachricht" in sent[-1]["Subject"], "Nachrichten der Werkstatt immer"
+ben.post("/me", data={"email": "ben@example.org", "level": "all"})
+admin.post(f"/entry/{w_id}/status", data={"status": "neu"})
+assert len(sent) == n + 3, "Stufe all: wieder jede Änderung"
+ben.post("/me", data={"email": ""})
+del sent[2:]   # Zählstand wie vor diesem Block
+
+# ntfy und Apprise für Freunde: Server setzt die Werkstatt, der Freund nur Thema bzw. Apprise-Adresse
+TG = "tgram://123456789:AAbbCCddEEffGGhhIIjjKKllMMnnOOppQQ/123456"
+pushed = []
+_real_ntfy_send, _real_push_send = A.ntfy.send, A.push.send
+A.ntfy.send = lambda url, token, msg: pushed.append(("ntfy", url, token, msg))
+A.push.send = lambda url, title, body: pushed.append(("apprise", url, title, body))
+assert ben.post("/me", data={"ntfy_topic": "bens-druck-1234"}).status_code == 200
+assert "Du bekommst keine Meldungen" in ben.get("/").data.decode(), "ntfy ohne Server der Werkstatt zählt nicht"
+assert 'name="ntfy_topic"' not in ben.get("/me").data.decode()
+with A.db() as con1:
+    A.put_setting(con1, "ntfy_friends", "https://ntfy.example.org/")
+assert "Du bekommst keine Meldungen" not in ben.get("/").data.decode()
+assert 'name="ntfy_topic"' in ben.get("/me").data.decode()
+assert ben.post("/me", data={"ntfy_topic": "a b"}).status_code == 400
+for bad in ("json://192.168.1.1/x", "http://192.168.1.1/", "discord://1/abc?x=1", "tgram://"):
+    assert ben.post("/me", data={"apprise_url": bad}).status_code == 400, bad
+assert ben.post("/me", data={"apprise_url": TG}).status_code == 200
+assert TG not in ben.get("/me").data.decode(), "Apprise-Adresse wird nie wieder angezeigt"
+assert ben.post("/me", data={}).status_code == 200 and con.execute("SELECT apprise_url FROM users WHERE name = 'ben'").fetchone()[0] == TG, "leer = unverändert"
+admin.post(f"/entry/{w_id}/status", data={"status": "geplant"})
+assert [p[0] for p in pushed] == ["ntfy", "apprise"]
+assert pushed[0][1] == "https://ntfy.example.org/bens-druck-1234" and pushed[0][2] is None
+assert pushed[1][1] == TG and "Geplant" in pushed[1][2] and f"/entry/{w_id}" in pushed[1][3]
+pushed.clear()
+ben.post("/me", data={"level": "messages"})
+admin.post(f"/entry/{w_id}/status", data={"status": "gedruckt"})
+assert not pushed, "Stufe messages gilt für alle Wege"
+admin.post(f"/entry/{w_id}/comment", data={"text": "Kurze Frage"})
+assert len(pushed) == 2 and "Kurze Frage" in pushed[0][3]["message"]
+pushed.clear()
+ben.post("/me", data={"level": "all", "mute": "1"})
+admin.post(f"/entry/{w_id}/status", data={"status": "neu"})
+assert not pushed, "pausiert"
+ben.post("/me", data={"level": "all", "clear_apprise": "1", "ntfy_topic": ""})
+assert con.execute("SELECT apprise_url, ntfy_topic FROM users WHERE name = 'ben'").fetchone() == (None, None)
+assert "Du bekommst keine Meldungen" in ben.get("/").data.decode()
+with A.db() as con2:
+    A.put_setting(con2, "ntfy_friends", "")
+assert admin.post("/settings/ntfy", data={"ntfy_friends": "ftp://x"}).status_code == 400
+A.ntfy.send, A.push.send = _real_ntfy_send, _real_push_send
 # Mail an die Werkstatt bei neuem Auftrag eines Freundes
 order = {"url": "https://www.printables.com/model/1", "title": "Haken", "choice": f"r:{pid}"}
 seen_creds = []
@@ -1649,6 +1718,47 @@ assert "1D" in done and "Spulenhalter" in done and "Orange" in done
 assert 'value="ext" selected' in done
 assert "Drucker bereit." in done
 assert "An den Drucker senden" not in anna.get(f"/entry/{k2_id}").data.decode()
+
+# G-code am Auftrag hinterlegen: nur die Werkstatt, Download, Senden ohne neue Datei, Ersetzen und Entfernen
+assert anna.post(f"/entry/{k2_id}/gcode", data=gcode_upload(), content_type="multipart/form-data").status_code == 403
+assert anna.get(f"/entry/{k2_id}/gcode").status_code == 403
+assert admin.get(f"/entry/{k2_id}/gcode").status_code == 404, "noch nichts hinterlegt"
+assert admin.post(f"/entry/{k2_id}/gcode", data=gcode_upload("teil.stl", b"solid"),
+                  content_type="multipart/form-data").status_code == 400
+assert admin.post(f"/entry/{k2_id}/gcode", data=gcode_upload("leer.gcode", b""),
+                  content_type="multipart/form-data").status_code == 400
+assert admin.post(f"/entry/{k2_id}/gcode", data=gcode_upload("zwei farben.gcode", two),
+                  content_type="multipart/form-data").status_code == 302
+stored, gname, gtools = sql("SELECT gcode, gcode_name, gcode_tools FROM links WHERE id = ?", k2_id)[0]
+assert gname == "zwei farben.gcode" and len(json.loads(gtools)) == 2
+assert os.path.exists(os.path.join(A.MODELS, stored))
+got = admin.get(f"/entry/{k2_id}/gcode")
+assert got.status_code == 200 and got.data == two and "zwei" in got.headers["Content-Disposition"]
+got.close()   # Windows löscht keine offenen Dateien
+with patch.object(A.moonraker, "cached_status", return_value={
+        "configured": True, "ok": True, "state": "standby", "filename": "", "progress": 0, "percent": 0, "error": ""}), \
+        patch.object(A.creality, "cached_slots", return_value=CFS):
+    page = admin.get(f"/entry/{k2_id}").data.decode()
+assert "zwei farben.gcode" in page and 'name="slot-1"' in page and 'name="slot-2"' in page and "PETG" in page
+assert "hinterlegte G-code" in page
+assert "zwei farben.gcode" not in anna.get(f"/entry/{k2_id}").data.decode()
+with patch.object(A.moonraker, "upload", side_effect=read_sent) as uploaded, patch.object(A.moonraker, "gcode_root",
+        return_value="/mnt/UDISK/printer_data/gcodes"), \
+        patch.object(A.creality, "slots", return_value=SLOTS), patch.object(A.creality, "begin") as began:
+    sent = admin.post(f"/entry/{k2_id}/print", data={"slot-1": "1A", "slot-2": "1D"})
+    assert sent.status_code == 302, sent.data[:300]
+    assert sent_files[-1] == two and uploaded.call_args[0][2] == f"auftrag-{k2_id}-zwei_farben.gcode"
+    assert began.call_args[0][3] == {1: "1A", 2: "1D"} and len(began.call_args[0][2]) == 2
+assert os.path.exists(os.path.join(A.MODELS, stored)), "hinterlegter G-code bleibt nach dem Senden"
+r = admin.post(f"/entry/{k2_id}/gcode", data=gcode_upload("neu.gcode"), content_type="multipart/form-data")
+assert r.status_code == 302, (r.status_code, r.data[:400])
+assert not os.path.exists(os.path.join(A.MODELS, stored)), "Ersetzen löscht die alte Datei"
+stored = sql("SELECT gcode FROM links WHERE id = ?", k2_id)[0][0]
+assert admin.post(f"/entry/{k2_id}/gcode/delete").status_code == 302
+assert not os.path.exists(os.path.join(A.MODELS, stored))
+assert sql("SELECT gcode, gcode_name, gcode_tools FROM links WHERE id = ?", k2_id) == [(None, None, None)]
+assert admin.post(f"/entry/{k2_id}/print", data={"slot-1": "1A"}).status_code == 400, "ohne Datei und ohne Hinterlegtes"
+sql("UPDATE links SET print_file = ?, print_slots = '1=ext' WHERE id = ?", f"auftrag-{k2_id}-teil.gcode", k2_id)   # Stand für die Kamera-Tests
 with patch.object(A.moonraker, "cached_status", return_value={
         "configured": True, "ok": True, "state": "printing", "filename": "alt.gcode",
         "progress": 0.5, "percent": 50, "error": ""}):
@@ -1855,11 +1965,11 @@ def own_order(title):
 admin.post("/settings/pay", data={"pay_mode": "", "pay_markup": "30"})
 a26 = own_order("zuteilen")
 page = admin.get(f"/entry/{a26}").get_data(as_text=True)
-assert "Zuteilen" in page and f'<option value="{ben_uid}">ben</option>' in page and "weg26" not in page
-assert ben.post(f"/entry/{a26}/assign", data={"user_id": ben_uid}).status_code == 403
-assert admin.post(f"/entry/{a26}/assign", data={"user_id": ""}).status_code == 400
-assert admin.post(f"/entry/{a26}/assign", data={"user_id": gone_uid}).status_code == 400, "deaktiviert"
-assert admin.post(f"/entry/{a26}/assign", data={"user_id": "x"}).status_code == 400
+assert "Zuteilen" in page and '<option value="ben">' in page and 'list="friend-names"' in page and "weg26" not in page
+assert ben.post(f"/entry/{a26}/assign", data={"friend": "ben"}).status_code == 403
+assert admin.post(f"/entry/{a26}/assign", data={"friend": ""}).status_code == 400
+assert admin.post(f"/entry/{a26}/assign", data={"friend": "weg26"}).status_code == 400, "deaktiviert"
+assert admin.post(f"/entry/{a26}/assign", data={"friend": "niemand"}).status_code == 400
 os.environ["SMTP_HOST"] = "smtp.example.org"
 A.mail.configured = lambda: True
 mails, pushes = [], []
@@ -1869,11 +1979,11 @@ A.ntfy.send = lambda *a: pushes.append(a)
 ben.post("/me", data={"email": "ben@example.org"})
 sql("UPDATE users SET mute = 0 WHERE id = ?", ben_uid)
 sql("INSERT OR REPLACE INTO settings (key, value) VALUES ('max_open', '1')")   # Kontingent blockiert das Zuteilen nicht
-assert admin.post(f"/entry/{a26}/assign", data={"user_id": ben_uid}).status_code == 302
+assert admin.post(f"/entry/{a26}/assign", data={"friend": "ben"}).status_code == 302
 assert sql("SELECT user_id FROM links WHERE id = ?", a26) == [(ben_uid,)]
 assert len(mails) == 1 and mails[0]["To"] == "ben@example.org" and not pushes
 assert "zugeordnet" in str(mails[0]["Subject"]) and f"/entry/{a26}" in mails[0].get_body(("plain",)).get_content()
-assert admin.post(f"/entry/{a26}/assign", data={"user_id": ben_uid}).status_code == 409
+assert admin.post(f"/entry/{a26}/assign", data={"friend": "ben"}).status_code == 409
 sql("DELETE FROM settings WHERE key = 'max_open'")
 page = admin.get(f"/entry/{a26}").get_data(as_text=True)
 assert "Zuteilen" not in page and ">ben" in page
@@ -1883,7 +1993,7 @@ assert anna.post(f"/entry/{a26}/edit", data={"title": "Fremd", "qty": "1"}).stat
 # pausierte Mails: keine Mail, Zuteilung bleibt
 sql("UPDATE users SET mute = 1 WHERE id = ?", ben_uid)
 m26 = own_order("still")
-assert admin.post(f"/entry/{m26}/assign", data={"user_id": ben_uid}).status_code == 302 and len(mails) == 1
+assert admin.post(f"/entry/{m26}/assign", data={"friend": " BEN "}).status_code == 302 and len(mails) == 1
 sql("UPDATE users SET mute = 0 WHERE id = ?", ben_uid)
 A.ntfy.send = real_ntfy
 A.mail.configured = lambda: False
@@ -1899,14 +2009,14 @@ for st in ("neu", "geplant", "gedruckt", "abgelehnt", "angebot"):
     sql("UPDATE links SET price = 4, status = ? WHERE id = ?", "geplant" if st == "angebot" else st, oid)
     if st == "angebot":
         sql("UPDATE links SET deal = 'offer' WHERE id = ?", oid)
-    admin.post(f"/entry/{oid}/assign", data={"user_id": ben_uid})
+    admin.post(f"/entry/{oid}/assign", data={"friend": "ben"})
     orders[st] = sql("SELECT paid FROM links WHERE id = ?", oid)[0][0]
 assert orders == {"neu": 0, "geplant": 1, "gedruckt": 1, "abgelehnt": 0, "angebot": 0}, orders
 assert sql("SELECT SUM(amount) FROM ledger WHERE user_id = ?", ben_uid)[0][0] == before - 8
 # zu wenig Guthaben: gedruckt bleibt offen, ein späteres Aufladen bucht ihn nicht nach (nur „geplant“)
 poor = own_order("arm")
 sql("UPDATE links SET price = 500, status = 'gedruckt' WHERE id = ?", poor)
-admin.post(f"/entry/{poor}/assign", data={"user_id": ben_uid})
+admin.post(f"/entry/{poor}/assign", data={"friend": "ben"})
 assert sql("SELECT paid, status FROM links WHERE id = ?", poor) == [(0, "gedruckt")]
 admin.post(f"/users/{ben_uid}/credit", data={"amount": "600"})
 assert sql("SELECT paid FROM links WHERE id = ?", poor) == [(0,)], "Aufladen bucht fertige Aufträge nicht nach"
@@ -1914,7 +2024,7 @@ assert sql("SELECT paid FROM links WHERE id = ?", poor) == [(0,)], "Aufladen buc
 admin.post("/settings/pay", data={"pay_mode": "order", "pay_markup": "30"})
 tick = own_order("haken")
 sql("UPDATE links SET price = 4, status = 'geplant' WHERE id = ?", tick)
-admin.post(f"/entry/{tick}/assign", data={"user_id": ben_uid})
+admin.post(f"/entry/{tick}/assign", data={"friend": "ben"})
 assert sql("SELECT paid FROM links WHERE id = ?", tick) == [(0,)]
 assert admin.post(f"/entry/{tick}/paid", data={"paid": "1"}).status_code == 302
 assert sql("SELECT paid FROM links WHERE id = ?", tick) == [(1,)]

@@ -32,7 +32,7 @@
   {% for p in people %}<li class="{{ '' if p.active else 'off' }}">
     <span class="avatar" aria-hidden="true">{{ p.name[:1]|upper }}</span>
     <span class="who"><a href="{{ url_for('index', user=p.id) }}">{{ p.name }}</a><br>
-      <small>{{ _('seit {date}', date=p.created) }}{% if p.email %} · {{ icon('mail', _('bekommt Status-Mails')) }}{% endif %}{% if p.lang %} · {{ p.lang|upper }}{% endif %}{% if not p.active %} · {{ _('gesperrt') }}{% endif %}</small></span>
+      <small>{{ _('seit {date}', date=p.created) }}{% if p.email %} · {{ icon('mail', _('bekommt Status-Mails')) }}{% endif %}{% if p.active and not has_way(p) %} · <strong class="warn">{{ _('keine Benachrichtigung') }}</strong>{% endif %}{% if p.lang %} · {{ p.lang|upper }}{% endif %}{% if not p.active %} · {{ _('gesperrt') }}{% endif %}</small></span>
     <span class="stats"><span>{{ _('{n} Auftr.', n=p.orders) }}</span><span>{{ num(p.used / 1048576, 1) }} MB</span>{% if done[p.id][2] %}<span title="{{ _('Materialkosten aller gedruckten Teile (Schätzung)') }}">{{ money(done[p.id][2]) }}</span>{% endif %}</span>
     {% if p.active %}<form method="post" action="{{ url_for('create_reset', uid=p.id) }}"><button class="btn btn-sm btn-ghost" title="{{ _('Link für ein neues Passwort erzeugen') }}">{{ icon('rotate') }}<span class="label-sm">{{ _('Passwort-Link') }}</span></button></form>{% endif %}
     <form method="post" action="{{ url_for('toggle_user', uid=p.id) }}"><button class="btn btn-sm">{{ _('Sperren') if p.active else _('Entsperren') }}</button></form>

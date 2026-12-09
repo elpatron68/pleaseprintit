@@ -6,6 +6,19 @@ Alle wichtigen Änderungen an PleasePrintit. Versionen folgen [Semantic Versioni
 
 ## [Unreleased]
 
+## [1.15.0] – 2026-12-09
+
+### Neu
+- **Benachrichtigungen für Freunde (Idee von elpatron68, #32):** Im Profil richtet jeder Freund ein, wie wir ihn erreichen: per **E-Mail**, über **ntfy** (Thema auf dem Server, den die Werkstatt unter Einstellungen → Meldungen einträgt) oder über **Apprise** (Telegram, Discord, Slack, Pushover, Pushbullet). Alles ist freiwillig. Wer keinen Weg hinterlegt hat, sieht auf jeder Seite einen Hinweis, dass er selbst im Auftrag nach dem Status schauen muss, und die Werkstatt sieht ihn in der Freundesliste als „keine Benachrichtigung“.
+- **Meldungs-Stufen:** Jeder Freund wählt, wann er eine Meldung bekommt: bei jeder Statusänderung (Standard, wie bisher), nur wenn ein Auftrag fertig oder abgelehnt ist, oder keine Status-Meldungen. Nachrichten, Angebote und Zuteilungen der Werkstatt kommen immer an. Die Stufe und die Pause gelten für alle Wege.
+- **Apprise mit Schutz:** Erlaubt sind nur Dienste mit festem Zielserver, Adressen mit „?“-Zusätzen werden abgelehnt, und die Adresse wird nach dem Speichern nie wieder angezeigt. Bei ntfy trägt der Freund nur sein Thema ein, der Server ist fest der der Werkstatt. So kann niemand die App auf Geräte im Heimnetz richten.
+- **G-code am Auftrag hinterlegen:** Hochladen, herunterladen, ersetzen und entfernen; später lässt er sich ohne neue Datei an den Drucker senden. Die Farben (Werkzeuge) werden beim Hochladen einmal gelesen, damit die CFS-Zuordnung auch bei Mehrfarben-G-code stimmt.
+
+### Geändert
+- **Zuteilen** steht als eigene Zeile unter „Von“, mit Namenssuche.
+- **Statistik:** Lange Farbnamen werden gekürzt und zeigen den vollen Namen als Tooltip.
+- **Neue Abhängigkeit:** `apprise` (Version 2.3.0), geprüft mit `pip-audit`.
+
 ## [1.14.2] – 2026-12-07
 
 Fasst alle Veröffentlichungen dieses Tages zusammen (1.14.0 bis 1.14.2).
@@ -229,7 +242,8 @@ Erste Version zum Selbsthosten.
 - Tests, Compose-Prüfung und Docker-Probestart per GitHub Actions, Dependabot für Abhängigkeiten.
 - MIT-Lizenz, `SECURITY.md`, Issue-Vorlagen und `AGENTS.md`.
 
-[Unreleased]: https://github.com/neodk2004/pleaseprintit/compare/v1.14.2...HEAD
+[Unreleased]: https://github.com/neodk2004/pleaseprintit/compare/v1.15.0...HEAD
+[1.15.0]: https://github.com/neodk2004/pleaseprintit/compare/v1.14.2...v1.15.0
 [1.14.2]: https://github.com/neodk2004/pleaseprintit/compare/v1.13.0...v1.14.2
 [1.13.0]: https://github.com/neodk2004/pleaseprintit/compare/v1.11.3...v1.13.0
 [1.11.3]: https://github.com/neodk2004/pleaseprintit/compare/v1.9.0...v1.11.3

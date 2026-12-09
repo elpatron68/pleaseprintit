@@ -7,6 +7,43 @@ DEFAULT = "de"
 
 T = {
     # --- Allgemein, Navigation ---
+    "Du bekommst keine Meldungen zu deinen Aufträgen. Schau selbst im Auftrag nach dem Status – oder hinterlege in deinem Profil einen Weg, über den wir dich erreichen.":
+        ("You will not be notified about your orders. Check the order for its status yourself – or add a way to reach you in your profile.",
+         "Tu ne recevras aucune notification pour tes commandes. Consulte toi-même l’état de la commande – ou indique dans ton profil comment te joindre."),
+    "Benachrichtigungen": ("Notifications", "Notifications"),
+    "Hinterlege mindestens einen Weg, damit wir dir sagen können, wie es um deine Aufträge steht: E-Mail, ntfy oder Apprise. Alles ist freiwillig; ohne Weg schaust du selbst im Auftrag nach dem Status.":
+        ("Add at least one way for us to tell you how your orders are doing: email, ntfy or Apprise. All of it is optional; without one you check the order for its status yourself.",
+         "Indique au moins un moyen de te tenir au courant de tes commandes : e-mail, ntfy ou Apprise. Tout est facultatif ; sans moyen, tu consultes toi-même l’état de la commande."),
+    "ntfy-Thema": ("ntfy topic", "Sujet ntfy"),
+    "z. B. druck-von-anna-7f3k": ("e.g. print-for-anna-7f3k", "p. ex. impression-anna-7f3k"),
+    "Abonniere dasselbe Thema in der ntfy-App auf {server}. Wähl einen Namen, den niemand errät, er dient als Passwort.":
+        ("Subscribe to the same topic in the ntfy app on {server}. Pick a name nobody can guess; it works like a password.",
+         "Abonne-toi au même sujet dans l’appli ntfy sur {server}. Choisis un nom que personne ne devine : il sert de mot de passe."),
+    "Apprise-Adresse": ("Apprise address", "Adresse Apprise"),
+    "Telegram (tgram://), Discord (discord://), Slack (slack://), Pushover (pover://) oder Pushbullet (pbul://). Die Adresse wird nie wieder angezeigt; leer lassen = unverändert.":
+        ("Telegram (tgram://), Discord (discord://), Slack (slack://), Pushover (pover://) or Pushbullet (pbul://). The address is never shown again; leave empty = unchanged.",
+         "Telegram (tgram://), Discord (discord://), Slack (slack://), Pushover (pover://) ou Pushbullet (pbul://). L’adresse n’est plus jamais affichée ; vide = inchangée."),
+    "Wann soll ich eine Meldung bekommen?": ("When should I get a notification?", "Quand dois-je recevoir une notification ?"),
+    "Keine Status-Meldungen": ("No status notifications", "Pas de notifications d’état"),
+    "Meldungen pausieren (Zugänge bleiben gespeichert)": ("Pause notifications (access stays saved)", "Mettre les notifications en pause (les accès restent enregistrés)"),
+    "Testnachricht schicken": ("Send test message", "Envoyer un message de test"),
+    "Klappt! So melden wir uns bei dir.": ("Works! This is how we will reach you.", "Ça marche ! C’est ainsi que nous te joindrons."),
+    "Testnachricht ist raus.": ("Test message sent.", "Message de test envoyé."),
+    "Versand fehlgeschlagen. Prüfe deine Angaben.": ("Sending failed. Check your details.", "Échec de l’envoi. Vérifie tes informations."),
+    "Ein ntfy-Thema darf nur Buchstaben, Ziffern, - und _ enthalten.": ("An ntfy topic may only contain letters, digits, - and _.", "Un sujet ntfy ne peut contenir que des lettres, des chiffres, - et _."),
+    "Diese Apprise-Adresse wird nicht unterstützt. Erlaubt sind Telegram, Discord, Slack, Pushover und Pushbullet, ohne „?“-Zusätze.":
+        ("This Apprise address is not supported. Allowed are Telegram, Discord, Slack, Pushover and Pushbullet, without “?” options.",
+         "Cette adresse Apprise n’est pas prise en charge. Telegram, Discord, Slack, Pushover et Pushbullet sont autorisés, sans options « ? »."),
+    "Das sieht nicht wie die Adresse eines ntfy-Servers aus, z. B. https://ntfy.sh.": ("That does not look like the address of an ntfy server, e.g. https://ntfy.sh.", "Cela ne ressemble pas à l’adresse d’un serveur ntfy, p. ex. https://ntfy.sh."),
+    "ntfy-Server für deine Freunde (optional)": ("ntfy server for your friends (optional)", "Serveur ntfy pour tes amis (facultatif)"),
+    "Wenn du hier einen Server einträgst, können Freunde in ihrem Profil ein eigenes Thema angeben und bekommen darüber Meldungen zu ihren Aufträgen. Ist es dein eigener Server mit Zugang, gilt dein Zugang auch für sie. Leer = Freunde können ntfy nicht nutzen.":
+        ("If you enter a server here, friends can set their own topic in their profile and get notifications about their orders. If it is your own server with access control, your access applies to them too. Empty = friends cannot use ntfy.",
+         "Si tu indiques un serveur ici, tes amis peuvent définir leur propre sujet dans leur profil et recevoir des notifications sur leurs commandes. S’il s’agit de ton serveur avec accès protégé, ton accès s’applique aussi à eux. Vide = les amis ne peuvent pas utiliser ntfy."),
+    "Zum Profil": ("Go to profile", "Vers le profil"),
+    "Bei jeder Statusänderung": ("On every status change", "À chaque changement d’état"),
+    "Nur wenn ein Auftrag fertig oder abgelehnt ist": ("Only when an order is finished or rejected", "Seulement quand une commande est terminée ou refusée"),
+    "Nachrichten, Angebote und Zuteilungen der Werkstatt bekommst du immer.": ("You always get messages, offers and assignments from the workshop.", "Tu reçois toujours les messages, offres et attributions de l’atelier."),
+    "keine Benachrichtigung": ("not notified", "pas de notification"),
     "Zum Inhalt": ("Skip to content", "Aller au contenu"),
     "PleasePrintit – Startseite": ("PleasePrintit – home", "PleasePrintit – accueil"),
     "Hauptmenü": ("Main menu", "Menu principal"),
@@ -426,7 +463,6 @@ T = {
     "Noch nichts gedruckt. Sobald ein Auftrag fertig ist, siehst du hier, was zusammengekommen ist.":
         ("Nothing printed yet. Once a request is done, you’ll see the total here.",
          "Rien d’imprimé pour l’instant. Dès qu’une demande est terminée, tu verras le total ici."),
-    "Benachrichtigung per E-Mail": ("Email notifications", "Notifications par e-mail"),
     "Freiwillig: Trag deine Adresse ein, dann bekommst du eine Mail, sobald sich der Status eines Auftrags ändert oder die Werkstatt dir schreibt. Feld leeren = keine Mails mehr.":
         ("Optional: add your address and you’ll get an email whenever a request’s status changes or the workshop writes to you. Clear the field = no more emails.",
          "Facultatif : indique ton adresse et tu recevras un e-mail à chaque changement de statut ou quand l’atelier t’écrit. Champ vide = plus d’e-mails."),
@@ -734,6 +770,17 @@ T = {
     "Bitte einen Link mit http:// oder https:// eingeben.": ("Please enter a link starting with http:// or https://.",
                                                              "Saisis un lien commençant par http:// ou https://."),
     "Freund": ("Friend", "Ami"),
+    "Freund suchen …": ("Search friend …", "Chercher un ami …"),
+    "G-code": ("G-code", "G-code"),
+    "G-code entfernen": ("Remove G-code", "Retirer le G-code"),
+    "Herunterladen": ("Download", "Télécharger"),
+    "Hochladen": ("Upload", "Téléverser"),
+    "Ersetzen": ("Replace", "Remplacer"),
+    "Hinterleg den geslicten G-code (.gcode, bis 100 MB). Er bleibt am Auftrag und lässt sich später an den Drucker senden.":
+        ("Store the sliced G-code (.gcode, up to 100 MB). It stays with the request and can be sent to the printer later.",
+         "Dépose le G-code tranché (.gcode, 100 Mo max.). Il reste avec la demande et peut être envoyé à l’imprimante plus tard."),
+    "Ohne Auswahl wird der hinterlegte G-code gesendet: {name}": ("Without a selection the stored G-code is sent: {name}",
+                                                                 "Sans sélection, le G-code déposé est envoyé : {name}"),
     "Zuteilen": ("Assign", "Attribuer"),
     "Bitte wählen": ("Please choose", "Veuillez choisir"),
     "Bitte einen Freund auswählen.": ("Please choose a friend.", "Veuillez choisir un ami."),

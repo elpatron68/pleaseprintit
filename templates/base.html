@@ -53,6 +53,11 @@
   </div>
 </aside>
 {% endif %}
+{% if g.user and not has_way(g.user) %}
+<aside class="card" role="note" style="margin-bottom:var(--s4)">
+  <p style="margin:0">{{ icon('info') }} {{ _('Du bekommst keine Meldungen zu deinen Aufträgen. Schau selbst im Auftrag nach dem Status – oder hinterlege in deinem Profil einen Weg, über den wir dich erreichen.') }} <a href="{{ url_for('profile') }}">{{ _('Zum Profil') }}</a></p>
+</aside>
+{% endif %}
 {% block body %}{% endblock %}
 </main>
 {% if not self.main_class() %}

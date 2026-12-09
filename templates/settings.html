@@ -228,6 +228,9 @@
       {% elif ntfy_token == 'broken' %}<small>{{ _('nicht lesbar, bitte neu eingeben') }}</small>{% endif %}</label>
       <input id="ntfy-token" type="password" name="ntfy_token" maxlength="300" autocomplete="new-password"{% if ntfy_token == 'env' %} disabled{% endif %}>
       {% if ntfy_token in ('db', 'broken') %}<label><input type="checkbox" name="clear_token" value="1"> {{ _('Entfernen') }}</label>{% endif %}</div>
+    <div class="field"><label for="ntfy-friends">{{ _('ntfy-Server für deine Freunde (optional)') }}</label>
+      <input id="ntfy-friends" type="url" name="ntfy_friends" maxlength="300" value="{{ ntfy_friends }}" placeholder="https://ntfy.sh">
+      <p class="hint">{{ _('Wenn du hier einen Server einträgst, können Freunde in ihrem Profil ein eigenes Thema angeben und bekommen darüber Meldungen zu ihren Aufträgen. Ist es dein eigener Server mit Zugang, gilt dein Zugang auch für sie. Leer = Freunde können ntfy nicht nutzen.') }}</p></div>
     <label><input type="checkbox" name="mute" value="1"{% if ntfy_mute %} checked{% endif %}> {{ _('Push-Nachrichten pausieren (Adresse bleibt gespeichert)') }}</label>
     <div class="row" style="margin-top:var(--s3)">
       <button class="btn btn-primary">{{ _('Speichern') }}</button>

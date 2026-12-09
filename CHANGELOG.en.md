@@ -6,6 +6,19 @@ All notable changes to PleasePrintit. Versions follow [Semantic Versioning](http
 
 ## [Unreleased]
 
+## [1.15.0] – 2026-12-09
+
+### Added
+- **Notifications for friends (idea by elpatron68, #32):** In their profile each friend sets up how we can reach them: by **email**, via **ntfy** (a topic on the server the workshop enters under Settings → Notifications) or via **Apprise** (Telegram, Discord, Slack, Pushover, Pushbullet). All of it is optional. A friend without any way sees a notice on every page that they have to check the order for its status themselves, and the workshop sees them marked “not notified” in the friends list.
+- **Notification levels:** Each friend chooses when to be notified: on every status change (default, as before), only when an order is finished or rejected, or no status notifications. Messages, offers and assignments from the workshop always arrive. The level and the pause apply to every way.
+- **Apprise with safeguards:** Only services with a fixed target server are allowed, addresses with “?” options are rejected, and the address is never shown again after saving. With ntfy the friend only enters a topic; the server is always the workshop’s. Nobody can point the app at devices on your home network.
+- **Store G-code with an order:** upload, download, replace and remove; later it can be sent to the printer without a new file. The tools (colours) are read once on upload so the CFS mapping is right for multicolour G-code too.
+
+### Changed
+- **Assigning** is its own row under “From”, with a name search.
+- **Statistics:** Long colour names are shortened and show the full name as a tooltip.
+- **New dependency:** `apprise` (version 2.3.0), checked with `pip-audit`.
+
 ## [1.14.2] – 2026-12-07
 
 Combines all releases of this day (1.14.0 to 1.14.2).
@@ -229,7 +242,8 @@ First self-hosting release.
 - Tests, compose validation and a Docker test run via GitHub Actions, Dependabot for dependencies.
 - MIT license, `SECURITY.md`, issue templates and `AGENTS.md`.
 
-[Unreleased]: https://github.com/neodk2004/pleaseprintit/compare/v1.14.2...HEAD
+[Unreleased]: https://github.com/neodk2004/pleaseprintit/compare/v1.15.0...HEAD
+[1.15.0]: https://github.com/neodk2004/pleaseprintit/compare/v1.14.2...v1.15.0
 [1.14.2]: https://github.com/neodk2004/pleaseprintit/compare/v1.13.0...v1.14.2
 [1.13.0]: https://github.com/neodk2004/pleaseprintit/compare/v1.11.3...v1.13.0
 [1.11.3]: https://github.com/neodk2004/pleaseprintit/compare/v1.9.0...v1.11.3

@@ -887,6 +887,8 @@ assert css, "style.css mit ?v="
 assert carl.get(css.group(1)).status_code == 200
 with A.app.test_request_context():
     assert "?v=" not in A.url_for("static", filename="gibtsnicht.css"), "fehlende Datei ohne Version"
+    # Ordner-Präfix der Importmap muss auf „/“ enden, sonst lädt die 3D-Vorschau nicht
+    assert A.url_for("static", filename="three/addons/") == "/static/three/addons/", "Ordner ohne Version"
 
 # Slicer-Knöpfe: nur gewählte, nur Werkstatt, Link mit Signatur holt genau die Datei ohne Anmeldung
 assert "orcaslicer://" not in admin.get(f"/entry/{sid}").data.decode(), "ohne Auswahl keine Knöpfe"

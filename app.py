@@ -287,7 +287,7 @@ def queue_place(con, e):
 def save_image(con, link_id, data, ext):
     data, ext = shrink(data) or (data, ext)   # klein als WebP; nicht lesbar → Original behalten
     old = get_entry(con, link_id)["image"]
-    name = f"{link_id}.{ext}"
+    name = f"{link_id}-{secrets.token_hex(4)}.{ext}"   # neuer Name: Browser zeigen nicht das alte Bild aus dem Cache
     with open(os.path.join(IMAGES, name), "wb") as f:
         f.write(data)
     if old and old != name:
@@ -1584,7 +1584,7 @@ def resubmit(link_id):
         settle(con, new_id)
         image = None
         if old["image"]:
-            image = f"{new_id}.{old['image'].rsplit('.', 1)[1]}"
+            image = f"{new_id}-{secrets.token_hex(4)}.{old['image'].rsplit('.', 1)[1]}"
             os.replace(os.path.join(IMAGES, old["image"]), os.path.join(IMAGES, image))
         con.execute("UPDATE links SET image = ? WHERE id = ?", (image, new_id))
         con.execute("UPDATE links SET file = NULL, size = 0, image = NULL, successor = ? WHERE id = ?",

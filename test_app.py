@@ -77,8 +77,15 @@ anna.post(f"/links/{anna_id}/image", data={"image": (io.BytesIO(b"\x89PNG\r\n\x1
 assert anna.get(f"/entry/{anna_id}").status_code == 200
 assert 'id="homescreen"' in anna.get("/").data.decode() and 'id="homescreen"' not in client().get("/").data.decode()
 assert anna.get(f"/models/{anna_id}/file").status_code == 200
-assert anna.get(f"/img/{anna_id}.png").status_code == 200
-for path in (f"/entry/{anna_id}", f"/models/{anna_id}/file", f"/img/{anna_id}.png"):
+anna_img = sqlite3.connect(A.DB).execute("SELECT image FROM links WHERE id = ?", (anna_id,)).fetchone()[0]
+assert anna.get(f"/img/{anna_img}").status_code == 200
+# Ersetzen: neuer Dateiname (sonst zeigt der Browser das alte Bild aus dem Cache), altes Bild wird gelöscht
+anna.post(f"/links/{anna_id}/image", data={"image": (io.BytesIO(b"\x89PNG\r\n\x1a\n" + b"\1" * 20), "w.png")},
+          content_type="multipart/form-data")
+anna_img2 = sqlite3.connect(A.DB).execute("SELECT image FROM links WHERE id = ?", (anna_id,)).fetchone()[0]
+assert anna_img2 != anna_img and not os.path.exists(os.path.join(A.IMAGES, anna_img)), (anna_img, anna_img2)
+assert anna.get(f"/img/{anna_img2}").status_code == 200 and anna.get(f"/img/{anna_img}").status_code == 404
+for path in (f"/entry/{anna_id}", f"/models/{anna_id}/file", f"/img/{anna_img2}"):
     assert ben.get(path).status_code == 404, path
 assert b"teil" not in ben.get("/").data
 assert ben.post(f"/links/{anna_id}/image", data={"image": (io.BytesIO(b"\x89PNG\r\n\x1a\n"), "x.png")},

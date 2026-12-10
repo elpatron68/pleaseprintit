@@ -718,3 +718,22 @@ textarea{min-height:8rem;resize:vertical;line-height:1.5;font-size:.92rem}
 #cfs-proto[hidden]{display:none}
 
 .people .warn{color:var(--abgelehnt,#e5484d);font-weight:600}
+/* G-code-Liste: eine Zeile je Datei, Fächer darunter, kleine Icon-Knöpfe rechts */
+.gc-row{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"file act" "slots act";gap:.3rem .75rem;align-items:center;padding:.6rem 0;border-top:1px solid var(--line)}
+.gc-row:first-child{border-top:0}
+.gc-file{grid-area:file;display:flex;flex-wrap:wrap;align-items:baseline;gap:.1rem .6rem;min-width:0}
+.gc-file .mono{overflow-wrap:anywhere;font-size:.9rem}
+.gc-file .hint{margin:0;font-size:.78rem}
+.gc-slots{grid-area:slots;min-width:0}
+.gc-slots .cfs-line{margin-top:0;gap:var(--s2)}
+.gc-slots .cfs-line + .cfs-line{margin-top:.3rem}
+.gc-slots select{min-height:34px;padding-top:0;padding-bottom:0;font-size:.85rem}
+.gc-act{grid-area:act;display:flex;gap:.3rem;align-items:center}
+.gc-act form{margin:0}
+.btn-icon{min-height:34px;width:34px;padding:0;flex:none}
+.gc-list{border-bottom:1px solid var(--line);margin-bottom:var(--s3)}
+.gc-more{margin-top:var(--s2)}
+.gc-more summary{display:inline-flex;align-items:center;gap:.4rem;cursor:pointer;font-weight:600;font-size:.9rem;color:var(--ink-2);padding:.3rem 0}
+.gc-more summary:hover{color:var(--ink)}
+.gc-more[open] summary{margin-bottom:var(--s2)}
+.gc-more .hint{margin:.4rem 0}

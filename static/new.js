@@ -36,7 +36,7 @@ fileIn.addEventListener('change', async () => {
   setDims(r.dims);
   const tooBig = r.bad && !r.tooBig;
   say(r.text + (tooBig ? '\n' + (admin ? t('Als Werkstatt kannst du trotzdem anlegen.') : t('Bitte verkleinern oder teilen.')) : ''),
-      r.bad ? 'bad' : 'ok');
+      r.bad ? 'bad' : r.warn ? 'warn' : 'ok');
   if (r.tooBig || (r.bad && !admin)) submit.disabled = true;
 });
 

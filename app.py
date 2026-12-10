@@ -147,7 +147,7 @@ def db():
         # paid: 1 = bezahlt (Haken der Werkstatt oder vom Guthaben abgebucht)
         # tracking: Sendungsnummer oder Verfolgungs-Link, wird mit der Mail „Unterwegs“ verschickt
         # print_file: Dateiname des zuletzt an den Drucker gesendeten G-codes
-        # gcode/gcode_name/gcode_tools: hinterlegter G-code (Datei unter models/, Originalname, Werkzeuge als JSON)
+        # gcode/gcode_name/gcode_tools: früher der eine hinterlegte G-code, jetzt Tabelle gcodes (nur noch für die Übernahme)
         # print_minutes: überschriebene Druckzeit in Minuten für die Kostenschätzung
         # deal: Preis aushandeln – 'offer' = Angebot der Werkstatt, 'counter' = Gegenvorschlag des Freundes, 'agreed' = angenommen
         if col not in cols:
@@ -159,11 +159,27 @@ def db():
         con.execute("INSERT INTO parts (link_id, file, file_name, size, volume, dims) "
                     "SELECT id, file, file_name, size, volume, dims FROM links WHERE file IS NOT NULL "
                     "AND id NOT IN (SELECT link_id FROM parts)")
+    if not con.execute("SELECT 1 FROM sqlite_master WHERE name = 'gcodes'").fetchone():
+        # Geslicte G-code-Dateien eines Auftrags (z. B. eine je Druckplatte), jede mit eigener CFS-Zuordnung.
+        # file: Datei unter models/, name: Originalname, tools: Werkzeuge als JSON, slots: zuletzt gesendete Fächer
+        # ('1=1D,2=ext'), sent: Zeitpunkt des letzten Sendens. Löst links.gcode/gcode_name/gcode_tools ab
+        # (die Spalten bleiben, werden aber nicht mehr gelesen).
+        con.execute("CREATE TABLE IF NOT EXISTS gcodes (id INTEGER PRIMARY KEY, link_id INTEGER NOT NULL, "
+                    "file TEXT NOT NULL, name TEXT, tools TEXT, slots TEXT, sent TEXT)")
+        con.execute("INSERT INTO gcodes (link_id, file, name, tools, slots) "
+                    "SELECT id, gcode, gcode_name, gcode_tools, print_slots FROM links WHERE gcode IS NOT NULL "
+                    "AND id NOT IN (SELECT link_id FROM gcodes)")
     return con
 
 
 def parts_of(con, link_id):
     return con.execute("SELECT * FROM parts WHERE link_id = ? ORDER BY id", (link_id,)).fetchall()
+
+
+def gcodes_of(con, link_id):
+    """Hinterlegte G-code-Dateien des Auftrags; tools ist schon als Liste ausgepackt."""
+    rows = con.execute("SELECT * FROM gcodes WHERE link_id = ? ORDER BY id", (link_id,)).fetchall()
+    return [dict(r, tools=json.loads(r["tools"] or "[]") or creality.filaments(b"")) for r in rows]
 
 
 def add_part(con, link_id, m):
@@ -715,9 +731,9 @@ class in_lang:
         g.lang = self.old
 
 
-def saved_slot(e, tool):
-    """Zuletzt gesendetes Fach für dieses Werkzeug, sonst leer."""
-    raw = e["print_slots"] if e else ""
+def saved_slot(row, tool, column="print_slots"):
+    """Zuletzt gesendetes Fach für dieses Werkzeug, sonst leer (Auftrag: print_slots, G-code-Datei: slots)."""
+    raw = row[column] if row else ""
     for part in (raw or "").split(","):
         key, _, slot = part.partition("=")
         if key == str(tool) and slot:
@@ -1346,7 +1362,7 @@ def entry(link_id):
                     print_time=print_time_text(print_minutes), print_time_override=print_time_text(e["print_minutes"]),
                     flow=flow(con, e), options=filament_options(con), pay=pay_info(con, e),
                     can_resubmit=can_resubmit(e), can_edit=can_edit(e), tip=text_setting(con, "tip_url"),
-                    gcode_tools=json.loads(e["gcode_tools"] or "[]") if e["gcode"] else [],
+                    gcodes=gcodes_of(con, link_id) if g.admin else [],
                     friends=con.execute("SELECT id, name FROM users WHERE active = 1 ORDER BY name").fetchall()
                     if g.admin and e["user_id"] is None else [],
                     slicers=slicer_links(con, e, parts) if g.admin else [],
@@ -1451,11 +1467,12 @@ def cancel_order(link_id):
         notify_workshop(con, e, lambda: _("{name} hat einen Auftrag gelöscht", name=name), url=public("index"))
         refund(con, link_id)   # falls doch etwas abgebucht war; das Kontobuch selbst bleibt vollständig
         drop_files(parts_of(con, link_id))
-        drop_gcode(e["gcode"])
+        for gc in con.execute("SELECT file FROM gcodes WHERE link_id = ?", (link_id,)).fetchall():
+            drop_gcode(gc["file"])
         for img in (e["image"], e["photo"], e["video"]):
             if img and os.path.exists(os.path.join(IMAGES, img)):
                 os.remove(os.path.join(IMAGES, img))
-        for table in ("parts", "comments", "status_log"):
+        for table in ("parts", "gcodes", "comments", "status_log"):
             con.execute(f"DELETE FROM {table} WHERE link_id = ?", (link_id,))
         con.execute("DELETE FROM links WHERE id = ?", (link_id,))
     return redirect(url_for("index"))
@@ -1840,19 +1857,25 @@ def test_printer():
 
 @app.post("/entry/<int:link_id>/print")
 def start_print(link_id):
-    """Geslictes G-code an den K2 schicken. Der Auftragsstatus bleibt unverändert."""
+    """Geslictes G-code an den K2 schicken: eine hinterlegte Datei (gcode_id) oder eine frisch gewählte.
+    Der Auftragsstatus bleibt unverändert."""
     f = request.files.get("gcode")
     with db() as con:
         e = get_entry(con, link_id)
         if e["status"] != "geplant":
             abort(400, _("Erst annehmen, dann an den Drucker senden."))
         url, key = text_setting(con, "printer_url"), secret_state(con, "MOONRAKER_API_KEY")[0]
+        gc = None
+        if not (f and f.filename) and request.form.get("gcode_id"):
+            gc = next((x for x in gcodes_of(con, link_id) if str(x["id"]) == request.form["gcode_id"]), None)
+            if not gc:
+                abort(404)
     base = moonraker.base_url(url)
     if not base:
         abort(400, _("Trag zuerst die Adresse des Druckers unter Einstellungen ein."))
-    if not (f and f.filename) and e["gcode"]:   # hinterlegter G-code: liegt schon auf der Platte, bleibt liegen
-        return send_print(link_id, base, key, moonraker.gcode_name(link_id, e["gcode_name"]),
-                          os.path.join(MODELS, e["gcode"]), json.loads(e["gcode_tools"] or "[]") or creality.filaments(b""))
+    if gc:   # hinterlegter G-code: liegt schon auf der Platte, bleibt liegen
+        return send_print(link_id, base, key, moonraker.gcode_name(link_id, gc["name"]),
+                          os.path.join(MODELS, gc["file"]), gc["tools"], gcode_id=gc["id"])
     name = moonraker.gcode_name(link_id, f.filename if f else "")
     if not f or not name:
         abort(400, _("Nur .gcode-Dateien bis 100 MB."))
@@ -1872,50 +1895,76 @@ def start_print(link_id):
             os.remove(path)
 
 
+MAX_GCODES = 20   # hinterlegte G-code-Dateien je Auftrag (je bis 100 MB)
+
+
 @app.post("/entry/<int:link_id>/gcode")
 def save_gcode(link_id):
-    """Werkstatt hinterlegt den geslicten G-code am Auftrag (ersetzt einen vorhandenen). Hochladen ohne Schreibsperre."""
-    f = request.files.get("gcode")
-    if not f or not moonraker.gcode_name(link_id, f.filename):
+    """Werkstatt hinterlegt geslicte G-code-Dateien am Auftrag (eine oder mehrere, z. B. je Druckplatte).
+    Gleichnamige Dateien werden ersetzt. Hochladen ohne Schreibsperre."""
+    files = [f for f in request.files.getlist("gcode") if f and f.filename]
+    if not files or any(not moonraker.gcode_name(link_id, f.filename) for f in files):
         abort(400, _("Nur .gcode-Dateien bis 100 MB."))
     with db() as con:
         get_entry(con, link_id)
-    stored = f"gcode-{link_id}-{secrets.token_hex(8)}.gcode"
-    path = os.path.join(MODELS, stored)
+        have = {gc["name"] for gc in gcodes_of(con, link_id)}
+    names = [f.filename.replace("\\", "/").rsplit("/", 1)[-1][:200] for f in files]
+    if len(have | set(names)) > MAX_GCODES:
+        abort(400, _("Höchstens {n} G-code-Dateien je Auftrag.", n=MAX_GCODES))
     os.makedirs(MODELS, exist_ok=True)
-    f.save(path)
-    size = os.path.getsize(path)
-    if not size or size > MAX_MODEL:
-        os.remove(path)
-        abort(400, _("Nur .gcode-Dateien bis 100 MB."))
-    with open(path, "rb") as fh:
-        tools = creality.filaments(fh)
-    original = f.filename.replace("\\", "/").rsplit("/", 1)[-1][:200]
+    stored = [f"gcode-{link_id}-{secrets.token_hex(8)}.gcode" for _f in files]
+    tools = []
+    try:
+        for f, file in zip(files, stored):
+            path = os.path.join(MODELS, file)
+            f.save(path)
+            size = os.path.getsize(path)
+            if not size or size > MAX_MODEL:
+                abort(400, _("Nur .gcode-Dateien bis 100 MB."))
+            with open(path, "rb") as fh:
+                tools.append(creality.filaments(fh))
+    except BaseException:   # eine ungültige Datei: keine der neuen bleibt liegen
+        for file in stored:
+            drop_gcode(file)
+        raise
+    old = []
     with WRITE, db() as con:
-        old = get_entry(con, link_id)["gcode"]
-        con.execute("UPDATE links SET gcode = ?, gcode_name = ?, gcode_tools = ? WHERE id = ?",
-                    (stored, original, json.dumps(tools), link_id))
-    drop_gcode(old)
+        for file, original, found in zip(stored, names, tools):
+            prev = con.execute("SELECT file, slots FROM gcodes WHERE link_id = ? AND name = ?",
+                               (link_id, original)).fetchall()
+            old += [r["file"] for r in prev]
+            con.execute("DELETE FROM gcodes WHERE link_id = ? AND name = ?", (link_id, original))
+            # eine ersetzte Datei behält ihre zuletzt gesendete Fachzuordnung
+            con.execute("INSERT INTO gcodes (link_id, file, name, tools, slots) VALUES (?, ?, ?, ?, ?)",
+                        (link_id, file, original, json.dumps(found), prev[-1]["slots"] if prev else None))
+    for name in old:
+        drop_gcode(name)
     return redirect(url_for("entry", link_id=link_id) + "#gcode")
 
 
-@app.post("/entry/<int:link_id>/gcode/delete")
-def delete_gcode(link_id):
-    with db() as con:
-        old = get_entry(con, link_id)["gcode"]
-        con.execute("UPDATE links SET gcode = NULL, gcode_name = NULL, gcode_tools = NULL WHERE id = ?", (link_id,))
-    drop_gcode(old)
-    return redirect(url_for("entry", link_id=link_id) + "#gcode")
-
-
-@app.get("/entry/<int:link_id>/gcode")
-def download_gcode(link_id):
-    with db() as con:
-        e = get_entry(con, link_id)
-    if not e["gcode"]:
+def gcode_row(con, link_id, gcode_id):
+    get_entry(con, link_id)
+    row = con.execute("SELECT * FROM gcodes WHERE id = ? AND link_id = ?", (gcode_id, link_id)).fetchone()
+    if not row:
         abort(404)
-    return send_from_directory(MODELS, e["gcode"], mimetype="application/octet-stream",
-                               as_attachment=True, download_name=e["gcode_name"] or e["gcode"])
+    return row
+
+
+@app.post("/entry/<int:link_id>/gcode/<int:gcode_id>/delete")
+def delete_gcode(link_id, gcode_id):
+    with db() as con:
+        old = gcode_row(con, link_id, gcode_id)["file"]
+        con.execute("DELETE FROM gcodes WHERE id = ?", (gcode_id,))
+    drop_gcode(old)
+    return redirect(url_for("entry", link_id=link_id) + "#gcode")
+
+
+@app.get("/entry/<int:link_id>/gcode/<int:gcode_id>")
+def download_gcode(link_id, gcode_id):
+    with db() as con:
+        gc = gcode_row(con, link_id, gcode_id)
+    return send_from_directory(MODELS, gc["file"], mimetype="application/octet-stream",
+                               as_attachment=True, download_name=gc["name"] or gc["file"])
 
 
 def drop_gcode(name):
@@ -1923,8 +1972,9 @@ def drop_gcode(name):
         os.remove(os.path.join(MODELS, name))
 
 
-def send_print(link_id, base, key, name, path, tools):
-    """CFS-Fächer prüfen, die Datei unter path hochladen und mit der Fachwahl starten."""
+def send_print(link_id, base, key, name, path, tools, gcode_id=None):
+    """CFS-Fächer prüfen, die Datei unter path hochladen und mit der Fachwahl starten.
+    gcode_id: hinterlegte Datei, deren Zuordnung für das nächste Mal gespeichert wird."""
     chosen = {tool["extruder"]: (request.form.get(f"slot-{tool['extruder']}") or "").strip() for tool in tools}
     if any(not slot for slot in chosen.values()):
         abort(400, _("Wähl für jede Farbe ein CFS-Fach."))
@@ -1957,6 +2007,8 @@ def send_print(link_id, base, key, name, path, tools):
     with db() as con:
         con.execute("UPDATE links SET print_file = ?, print_slots = ? WHERE id = ?",
                     (name, slot_text(chosen), link_id))
+        if gcode_id:
+            con.execute("UPDATE gcodes SET slots = ?, sent = ? WHERE id = ?", (slot_text(chosen), now(con), gcode_id))
     return redirect(url_for("entry", link_id=link_id, druck="gestartet"))
 
 

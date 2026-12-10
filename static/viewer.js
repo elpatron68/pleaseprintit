@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { fits, fmt, measure, parseBed, parseModel, t } from './model.js';
+import { assess, fmt, measure, parseBed, parseModel, t } from './model.js';
 
 const csrf = { 'X-CSRF': document.querySelector('meta[name=csrf]')?.content || '' };
 const box = document.getElementById('viewer');
@@ -33,15 +33,20 @@ new ResizeObserver(() => {
   render();
 }).observe(box);
 
-function show(object) {
+function show(object, buf) {
   const size = measure(object);
   const limited = bed.some((b) => b > 0);
-  dims.textContent = t('Maße: {d} mm (B × T × H)', { d: fmt(size) });
+  const r = assess(object, buf, kind, bed);
+  // Slicer-Projekt mit mehreren Platten: Maße je Platte statt einer Box über alles
+  dims.textContent = r.multi
+    ? r.plates.map((p, i) => t('Platte {n}', { n: i + 1 }) + ': ' + fmt(p.dims) + ' mm').join(' · ')
+    : t('Maße: {d} mm (B × T × H)', { d: fmt(size) });
   if (limited) {
-    const ok = fits(size, bed);
     const tag = document.createElement('span');
-    tag.className = ok ? 'fit ok' : 'fit bad';
-    tag.textContent = ok ? t('✓ passt aufs Druckbett') : t('✗ größer als Druckbereich ({bed} mm)', { bed: fmt(bed) });
+    tag.className = r.ok ? 'fit ok' : r.warn ? 'fit warn' : 'fit bad';
+    tag.textContent = r.warn ? t('⚠ passt nur in Teilen – die Werkstatt prüft das')
+      : !r.ok ? t('✗ größer als Druckbereich ({bed} mm)', { bed: fmt(bed) })
+        : r.plates.some((p) => p.rotated) ? t('✓ passt gedreht aufs Druckbett') : t('✓ passt aufs Druckbett');
     dims.append(' ', tag);
   }
 
@@ -59,8 +64,8 @@ function show(object) {
   object.position.sub(center);
   scene.add(wrap);
 
-  const r = Math.max(...size) || 1;
-  camera.position.set(r * 1.2, r * 0.9, r * 1.6);
+  const radius = Math.max(...size) || 1;
+  camera.position.set(radius * 1.2, radius * 0.9, radius * 1.6);
   controls.target.set(0, 0, 0);
   controls.update();
   render();
@@ -76,5 +81,5 @@ function show(object) {
 
 fetch(src)
   .then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
-  .then(async (buf) => show(await parseModel(buf, kind)))
+  .then(async (buf) => show(await parseModel(buf, kind), buf))
   .catch((err) => { dims.textContent = t('Modell konnte nicht angezeigt werden.'); console.error(err); });

@@ -11,5 +11,5 @@ input?.addEventListener('change', async () => {
   const r = await checkFiles(input.files, parseBed(input.dataset.bed));
   if (mine !== run) return;
   out.textContent = r.text;
-  out.className = 'check ' + (r.bad ? 'bad' : 'ok');
+  out.className = 'check ' + (r.bad ? 'bad' : r.warn ? 'warn' : 'ok');
 });

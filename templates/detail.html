@@ -185,15 +185,21 @@
       <video controls preload="metadata" src="{{ url_for('order_video', name=e.video) }}"></video>
       <figcaption class="hint">{{ icon('image') }} {{ _('Zeitraffer') }}</figcaption></figure>{% endif %}
 
+    {% macro slot_rows(tools, row, column, slots, want_hex) %}
+            {% for t in tools %}{% set want = t.color or want_hex %}{% set choice = saved_slot(row, t.extruder, column) %}
+            <label class="cfs-line"><span class="swatch{% if not want %} random{% endif %}"{% if want %} style="background:{{ want }}"{% endif %}></span><span class="cfs-label">{% if tools|length == 1 %}{{ _('Fach') }}{% else %}{{ _('Werkzeug {n}', n=t.extruder) }}{% if t.type %} · {{ _('im G-code: {type}', type=t.type) }}{% endif %}{% endif %}</span>
+              <select name="slot-{{ t.extruder }}" required>{% for s in slots %}<option value="{{ s.slot }}"{% if s.color %} data-color="{{ s.color }}"{% endif %}{% if choice == s.slot or (not choice and want and s.color == want|upper) %} selected{% endif %}>{{ s.slot }}{% if s.type %} · {{ s.type }}{% endif %}{% if s.name %} · {{ s.name }}{% endif %}{% if s.percent is not none %} · {{ s.percent }} %{% endif %}</option>{% endfor %}<option value="ext"{% if choice == "ext" %} selected{% endif %}>{{ _('Spulenhalter') }}</option></select></label>{% endfor %}
+    {% endmacro %}
     {% if g.admin and e.status != 'abgelehnt' %}
     <section class="card" id="gcode" style="margin-top:var(--s4)">
       <h3>{{ icon('file') }} {{ _('G-code') }}</h3>
-      {% if e.gcode %}<p class="row"><span class="mono grow" style="overflow-wrap:anywhere">{{ e.gcode_name }}</span>
-        <a class="btn" href="{{ url_for('download_gcode', link_id=e.id) }}">{{ icon('download') }}{{ _('Herunterladen') }}</a></p>
-      <form method="post" action="{{ url_for('delete_gcode', link_id=e.id) }}"><button class="btn">{{ icon('trash') }}{{ _('G-code entfernen') }}</button></form>
-      {% else %}<p class="hint">{{ _('Hinterleg den geslicten G-code (.gcode, bis 100 MB). Er bleibt am Auftrag und lässt sich später an den Drucker senden.') }}</p>{% endif %}
+      {% for gc in gcodes %}<div class="row" style="margin-bottom:var(--s2)"><span class="mono grow" style="overflow-wrap:anywhere">{{ gc.name }}</span>
+        <a class="btn" href="{{ url_for('download_gcode', link_id=e.id, gcode_id=gc.id) }}">{{ icon('download') }}{{ _('Herunterladen') }}</a>
+        <form method="post" action="{{ url_for('delete_gcode', link_id=e.id, gcode_id=gc.id) }}"><button class="btn" aria-label="{{ _('G-code entfernen') }}: {{ gc.name }}">{{ icon('trash') }}{{ _('Entfernen') }}</button></form></div>
+      {% else %}<p class="hint">{{ _('Hinterleg den geslicten G-code (.gcode, bis 100 MB). Er bleibt am Auftrag und lässt sich später an den Drucker senden.') }}</p>{% endfor %}
       <form method="post" action="{{ url_for('save_gcode', link_id=e.id) }}" enctype="multipart/form-data" style="margin-top:var(--s3)">
-        <label>{{ _('Ersetzen') if e.gcode else _('G-code-Datei') }} <input type="file" name="gcode" accept=".gcode,application/octet-stream" required></label>
+        <label>{{ _('G-code-Dateien hinzufügen') }} <input type="file" name="gcode" accept=".gcode,application/octet-stream" multiple required></label>
+        <p class="hint">{{ _('Mehrere Dateien möglich, z. B. eine je Druckplatte. Eine Datei mit gleichem Namen wird ersetzt.') }}</p>
         <button class="btn btn-primary" style="margin-top:var(--s3)">{{ _('Hochladen') }}</button>
       </form>
     </section>
@@ -205,24 +211,28 @@
       {% if request.args.get('druck') == 'gestartet' %}<p class="ok-msg" role="status">{{ icon('check') }}{{ _('Druck gestartet.') }}</p>{% endif %}
       {{ printer_state(machine) }}
       <p class="hint" style="margin-bottom:var(--s3)">{{ _('G-code aus Creality Print (.gcode, bis 100 MB). Das CFS-Fach gilt nur für diesen Druck. Der Auftrag bleibt auf „geplant“, bis du ihn als gedruckt markierst.') }}</p>
+      {% if cfs and not cfs.ok %}<p class="hint">{{ _('Die CFS-Fächer sind gerade nicht abrufbar. Ohne Fach startet der Druck nicht.') }}</p>{% endif %}
+      {% for gc in gcodes %}
+      <form class="gcode-send" method="post" action="{{ url_for('start_print', link_id=e.id) }}" style="margin-bottom:var(--s4)">
+        <input type="hidden" name="gcode_id" value="{{ gc.id }}">
+        <p class="label-t mono" style="overflow-wrap:anywhere">{{ gc.name }}</p>
+        {% if gc.sent %}<p class="hint">{{ _('Zuletzt gesendet: {when}', when=gc.sent) }}</p>{% endif %}
+        {% if cfs and cfs.ok %}<div class="cfs-rows">{{ slot_rows(gc.tools, gc, 'slots', cfs.slots, e.color_hex) }}</div>{% endif %}
+        {% if not cfs or cfs.ok %}<button class="btn btn-primary" style="margin-top:var(--s3)">{{ _('An den Drucker senden') }}</button>{% endif %}
+      </form>
+      {% endfor %}
       <form method="post" action="{{ url_for('start_print', link_id=e.id) }}" enctype="multipart/form-data">
-        <label>{{ _('G-code-Datei') }} <input type="file" name="gcode" accept=".gcode,application/octet-stream"{% if not e.gcode %} required{% endif %}></label>
-        {% if e.gcode %}<p class="hint">{{ _('Ohne Auswahl wird der hinterlegte G-code gesendet: {name}', name=e.gcode_name) }}</p>{% endif %}
+        <label>{{ _('Andere G-code-Datei') if gcodes else _('G-code-Datei') }} <input type="file" name="gcode" accept=".gcode,application/octet-stream" required></label>
         {% if cfs and cfs.ok %}
         <div id="cfs-map" data-one="{{ _('Fach') }}" data-tool="{{ _('Werkzeug {n}', n='__N__') }}" data-type="{{ _('im G-code: {type}', type='__T__') }}" data-want="{{ e.color_hex or '' }}" data-slots="{{ e.print_slots or '' }}">
           <select id="cfs-proto" hidden>{% for s in cfs.slots %}<option value="{{ s.slot }}"{% if s.color %} data-color="{{ s.color }}"{% endif %}>{{ s.slot }}{% if s.type %} · {{ s.type }}{% endif %}{% if s.name %} · {{ s.name }}{% endif %}{% if s.percent is not none %} · {{ s.percent }} %{% endif %}</option>{% endfor %}<option value="ext">{{ _('Spulenhalter') }}</option></select>
-          <div id="cfs-rows">
-            {% set tools = gcode_tools or [{'extruder': 1, 'type': '', 'color': ''}] %}
-            {% for t in tools %}{% set want = t.color or e.color_hex %}{% set choice = saved_slot(e, t.extruder) %}
-            <label class="cfs-line"><span class="swatch{% if not want %} random{% endif %}"{% if want %} style="background:{{ want }}"{% endif %}></span><span class="cfs-label">{% if tools|length == 1 %}{{ _('Fach') }}{% else %}{{ _('Werkzeug {n}', n=t.extruder) }}{% if t.type %} · {{ _('im G-code: {type}', type=t.type) }}{% endif %}{% endif %}</span>
-              <select name="slot-{{ t.extruder }}" required>{% for s in cfs.slots %}<option value="{{ s.slot }}"{% if s.color %} data-color="{{ s.color }}"{% endif %}{% if choice == s.slot or (not choice and want and s.color == want|upper) %} selected{% endif %}>{{ s.slot }}{% if s.type %} · {{ s.type }}{% endif %}{% if s.name %} · {{ s.name }}{% endif %}{% if s.percent is not none %} · {{ s.percent }} %{% endif %}</option>{% endfor %}<option value="ext"{% if choice == "ext" %} selected{% endif %}>{{ _('Spulenhalter') }}</option></select></label>{% endfor %}
-          </div>
+          <div id="cfs-rows" class="cfs-rows">{{ slot_rows([{'extruder': 1, 'type': '', 'color': ''}], e, 'print_slots', cfs.slots, e.color_hex) }}</div>
         </div>
         <p class="hint">{{ _('Fach im CFS. Die Zuordnung gilt nur für diesen Druck.') }}</p>
-        <script src="{{ url_for('static', filename='cfs.js') }}" defer></script>
-        {% elif cfs %}<p class="hint">{{ _('Die CFS-Fächer sind gerade nicht abrufbar. Ohne Fach startet der Druck nicht.') }}</p>{% endif %}
+        {% endif %}
         {% if not cfs or cfs.ok %}<button class="btn btn-primary" style="margin-top:var(--s3)">{{ _('An den Drucker senden') }}</button>{% endif %}
       </form>
+      {% if cfs and cfs.ok %}<script src="{{ url_for('static', filename='cfs.js') }}" defer></script>{% endif %}
     </section>
     {% endif %}
     {% if g.admin %}

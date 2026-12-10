@@ -895,6 +895,17 @@ T = {
     "✓ passt aufs Druckbett": ("✓ fits the print bed", "✓ tient sur le plateau"),
     "✗ größer als Druckbereich ({bed} mm)": ("✗ larger than the build volume ({bed} mm)",
                                             "✗ plus grand que le volume d’impression ({bed} mm)"),
+    "✓ Maße: {d} mm – passt gedreht aufs Druckbett (Platzbedarf {f} mm)":
+        ("✓ Dimensions: {d} mm – fits the print bed when rotated (footprint {f} mm)",
+         "✓ Dimensions : {d} mm – tient sur le plateau une fois tourné (emprise {f} mm)"),
+    "⚠ Maße: {d} mm – größer als der Druckbereich, aber jedes Teil passt einzeln. Die Werkstatt prüft das.":
+        ("⚠ Dimensions: {d} mm – larger than the build volume, but each part fits on its own. The workshop will check.",
+         "⚠ Dimensions : {d} mm – plus grand que le volume d’impression, mais chaque pièce tient seule. L’atelier vérifiera."),
+    "Projekt mit {n} Platten:": ("Project with {n} plates:", "Projet avec {n} plateaux :"),
+    "Platte {n}": ("Plate {n}", "Plateau {n}"),
+    "✓ passt gedreht aufs Druckbett": ("✓ fits the print bed when rotated", "✓ tient sur le plateau une fois tourné"),
+    "⚠ passt nur in Teilen – die Werkstatt prüft das": ("⚠ only fits in parts – the workshop will check",
+                                                      "⚠ ne tient qu’en plusieurs parties – l’atelier vérifiera"),
     "Modell konnte nicht angezeigt werden.": ("The model couldn’t be displayed.", "Impossible d’afficher le modèle."),
 
     # --- Einstellungen: Tabs ---
@@ -1090,6 +1101,9 @@ JS_KEYS = (
     "Als Werkstatt kannst du trotzdem anlegen.", "Bitte verkleinern oder teilen.",
     "Die Datei konnte nicht gelesen werden. Ist es eine echte STL-, 3MF- oder STEP-Datei?", "Maße: {d} mm (B × T × H)",
     "✓ passt aufs Druckbett", "✗ größer als Druckbereich ({bed} mm)", "Modell konnte nicht angezeigt werden.",
+    "✓ Maße: {d} mm – passt gedreht aufs Druckbett (Platzbedarf {f} mm)",
+    "⚠ Maße: {d} mm – größer als der Druckbereich, aber jedes Teil passt einzeln. Die Werkstatt prüft das.",
+    "Projekt mit {n} Platten:", "Platte {n}", "✓ passt gedreht aufs Druckbett", "⚠ passt nur in Teilen – die Werkstatt prüft das",
     "E-Mail", "Angaben gemäß § 5 DDG", "Kontakt", "Telefon", "Verantwortlich für den Inhalt", "Anschrift wie oben",
     "Privates, nicht-kommerzielles Angebot für einen geschlossenen Freundeskreis.",
 )

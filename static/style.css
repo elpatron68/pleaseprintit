@@ -382,7 +382,7 @@ div.picture .icon{width:30%;height:30%}
 #viewer canvas{display:block;position:relative}
 #dims{font:600 .82rem var(--font-mono);margin:var(--s2) 0 0}
 .fit{font-family:var(--font-body);font-weight:600}
-.fit.ok,.check.ok{color:var(--gedruckt)} .fit.bad,.check.bad{color:var(--abgelehnt)}
+.fit.ok,.check.ok{color:var(--gedruckt)} .fit.bad,.check.bad{color:var(--abgelehnt)} .fit.warn,.check.warn{color:var(--geplant)}
 .check{font-size:.88rem;font-weight:500;margin:var(--s3) 0 0;min-height:1.4em}
 .actions{display:grid;gap:var(--s2);margin-top:var(--s4)}
 details.card{padding:0}

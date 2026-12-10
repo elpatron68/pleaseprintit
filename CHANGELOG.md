@@ -12,6 +12,9 @@ Alle wichtigen Änderungen an PleasePrintit. Versionen folgen [Semantic Versioni
 - **Push-Nachrichten in der App:** Läuft PleasePrintit unter HTTPS, schaltet jeder Freund im Profil Push für sein Gerät ein und bekommt Statusänderungen und Nachrichten als Benachrichtigung, ohne zusätzliche App. Die Werkstatt schaltet Push unter Einstellungen → Benachrichtigungen ein und bekommt neue Aufträge und Kommentare. Auf iPhone und iPad muss die App dafür zum Home-Bildschirm hinzugefügt sein (iOS 16.4 oder neuer).
 - **Mehrere G-code-Dateien je Auftrag:** Die Werkstatt hinterlegt beliebig viele geslicte G-code-Dateien an einem Auftrag (z. B. eine je Druckplatte, bis zu 20), lädt sie herunter, ersetzt sie über den gleichen Dateinamen oder entfernt sie einzeln. Jede Datei wird für sich an den Drucker gesendet und merkt sich ihre eigene Spulenzuordnung im CFS.
 
+### Geändert
+- **Größenprüfung beim Hochladen:** Modelle, die nur gedreht aufs Druckbett passen, werden nicht mehr abgelehnt. 3MF-Projekte aus dem Slicer (Bambu Studio, OrcaSlicer) mit mehreren Platten werden Platte für Platte geprüft statt als ein großer Block. Passt das Ganze nicht, aber jedes Teil einzeln, gibt es nur einen Hinweis, und die Werkstatt entscheidet.
+
 ## [1.15.0] – 2026-12-09
 
 ### Neu

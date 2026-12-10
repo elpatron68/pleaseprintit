@@ -57,9 +57,13 @@ app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
 @functools.lru_cache(maxsize=None)
 def static_version(filename):
     """Kurzer Stand einer Datei aus static/ (Änderungszeit und Größe). Das Image ist schreibgeschützt,
-    also ändert sich der Wert erst mit einem neuen Deploy."""
+    also ändert sich der Wert erst mit einem neuen Deploy. Nur Dateien: Ordner wie three/addons/ stehen
+    als Präfix in der Importmap und müssen auf „/“ enden, ein ?v=… dahinter macht den Eintrag ungültig."""
+    path = os.path.join(app.static_folder, filename)
+    if not filename or not os.path.isfile(path):
+        return None
     try:
-        st = os.stat(os.path.join(app.static_folder, filename))
+        st = os.stat(path)
     except OSError:
         return None
     return format(int(st.st_mtime) ^ st.st_size, "x")

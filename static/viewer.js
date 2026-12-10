@@ -64,8 +64,8 @@ function show(object, buf) {
   object.position.sub(center);
   scene.add(wrap);
 
-  const r = Math.max(...size) || 1;
-  camera.position.set(r * 1.2, r * 0.9, r * 1.6);
+  const radius = Math.max(...size) || 1;
+  camera.position.set(radius * 1.2, radius * 0.9, radius * 1.6);
   controls.target.set(0, 0, 0);
   controls.update();
   render();

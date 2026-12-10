@@ -329,7 +329,7 @@ ben.post("/me", data={"email": ""})
 del sent[2:]   # Zählstand wie vor diesem Block
 
 # ntfy und Apprise für Freunde: Server setzt die Werkstatt, der Freund nur Thema bzw. Apprise-Adresse
-TG = "tgram://123456789:AAbbCCddEEffGGhhIIjjKKllMMnnOOppQQ/123456"
+TG = "tgram://000000000:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/123456"
 pushed = []
 _real_ntfy_send, _real_push_send = A.ntfy.send, A.push.send
 A.ntfy.send = lambda url, token, msg: pushed.append(("ntfy", url, token, msg))

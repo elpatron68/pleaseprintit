@@ -725,12 +725,12 @@ textarea{min-height:8rem;resize:vertical;line-height:1.5;font-size:.92rem}
 .gc-file .mono{overflow-wrap:anywhere;font-size:.9rem}
 .gc-file .hint{margin:0;font-size:.78rem}
 .gc-slots{grid-area:slots;min-width:0}
-.gc-slots .cfs-line{margin-top:0;gap:var(--s2)}
+.gc-slots .cfs-line{margin:0;gap:var(--s2)}
 .gc-slots .cfs-line + .cfs-line{margin-top:.3rem}
 .gc-slots select{min-height:34px;padding-top:0;padding-bottom:0;font-size:.85rem}
 .gc-act{grid-area:act;align-self:end;display:flex;gap:.3rem;align-items:center}
 .gc-act form{margin:0}
-.btn-icon{min-height:34px;width:34px;padding:0;flex:none}
+.btn.btn-icon{min-height:34px;width:34px;padding:0;flex:none}
 .gc-list{border-bottom:1px solid var(--line);margin-bottom:var(--s3)}
 .gc-more{margin-top:var(--s2)}
 .gc-more summary{display:inline-flex;align-items:center;gap:.4rem;cursor:pointer;font-weight:600;font-size:.9rem;color:var(--ink-2);padding:.3rem 0}

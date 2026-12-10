@@ -18,6 +18,8 @@ All notable changes to PleasePrintit. Versions follow [Semantic Versioning](http
 
 ### Fixed
 - **Replace preview image:** A newly uploaded preview image shows up right away instead of the browser keeping the old one from its cache.
+- **Up to date right after updates:** CSS and scripts carry their version in the address, so browsers and the installed app show the new look right after an update instead of the old one from the cache.
+- **G-code list:** The send, download and remove buttons now sit flush with the slot dropdown instead of slightly below it, including in the “Aurora” design.
 
 ## [1.15.0] – 2026-12-09
 

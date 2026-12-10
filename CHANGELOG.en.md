@@ -10,6 +10,7 @@ All notable changes to PleasePrintit. Versions follow [Semantic Versioning](http
 - **Pickup:** After “Printed”, the workshop can suggest two to four pickup times instead of shipping. The friend picks one, and the workshop then marks the request as picked up.
 - **House rules:** Under Settings → Workshop you keep the house rules in German, English and French. New friends read them on the invite page and tick them off; afterwards they are in the menu.
 - **Push notifications in the app:** When PleasePrintit runs on HTTPS, each friend turns on push for their device in the profile and gets status changes and messages as notifications, without an extra app. The workshop turns on push under Settings → Notifications and gets new requests and comments. On iPhone and iPad the app must be added to the home screen first (iOS 16.4 or later).
+- **Several G-code files per request:** The workshop stores any number of sliced G-code files with a request (e.g. one per build plate, up to 20), downloads them, replaces one by uploading a file with the same name, or removes them one by one. Each file is sent to the printer on its own and remembers its own CFS spool assignment.
 
 ## [1.15.0] – 2026-12-09
 

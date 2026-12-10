@@ -10,6 +10,7 @@ Alle wichtigen Änderungen an PleasePrintit. Versionen folgen [Semantic Versioni
 - **Abholung:** Nach „Gedruckt“ kann die Werkstatt statt des Versands zwei bis vier Abholzeiten vorschlagen. Der Freund wählt eine, die Werkstatt markiert den Auftrag danach als abgeholt.
 - **Hausregeln:** Unter Einstellungen → Werkstatt pflegst du die Hausregeln auf Deutsch, Englisch und Französisch. Neue Freunde lesen sie auf der Einladungsseite und haken sie an, danach stehen sie im Menü.
 - **Push-Nachrichten in der App:** Läuft PleasePrintit unter HTTPS, schaltet jeder Freund im Profil Push für sein Gerät ein und bekommt Statusänderungen und Nachrichten als Benachrichtigung, ohne zusätzliche App. Die Werkstatt schaltet Push unter Einstellungen → Benachrichtigungen ein und bekommt neue Aufträge und Kommentare. Auf iPhone und iPad muss die App dafür zum Home-Bildschirm hinzugefügt sein (iOS 16.4 oder neuer).
+- **Mehrere G-code-Dateien je Auftrag:** Die Werkstatt hinterlegt beliebig viele geslicte G-code-Dateien an einem Auftrag (z. B. eine je Druckplatte, bis zu 20), lädt sie herunter, ersetzt sie über den gleichen Dateinamen oder entfernt sie einzeln. Jede Datei wird für sich an den Drucker gesendet und merkt sich ihre eigene Spulenzuordnung im CFS.
 
 ## [1.15.0] – 2026-12-09
 

@@ -115,6 +115,10 @@
     })();
   });
 
-  var first = document.querySelector("#cfs-rows select");
-  if (first) paint(first);
+  /* Hinterlegte G-code-Dateien: je Datei ein eigenes Formular mit eigener Zuordnung. */
+  document.getElementById("drucker").addEventListener("change", function (ev) {
+    var sel = ev.target;
+    if (sel && sel.tagName === "SELECT" && sel.closest(".gcode-send")) paint(sel);
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("#drucker .cfs-line select"), paint);
 })();

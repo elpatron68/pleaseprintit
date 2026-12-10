@@ -1961,44 +1961,69 @@ assert 'value="ext" selected' in done
 assert "Drucker bereit." in done
 assert "An den Drucker senden" not in anna.get(f"/entry/{k2_id}").data.decode()
 
-# G-code am Auftrag hinterlegen: nur die Werkstatt, Download, Senden ohne neue Datei, Ersetzen und Entfernen
+# G-code-Dateien am Auftrag hinterlegen: nur die Werkstatt, mehrere je Auftrag, jede mit eigener Fachzuordnung
+def gcode_files(*files):
+    return {"gcode": [(io.BytesIO(data), name) for name, data in files]}
+
+
+def gcode_rows():
+    return sql("SELECT id, file, name, tools, slots, sent FROM gcodes WHERE link_id = ? ORDER BY id", k2_id)
+
+
 assert anna.post(f"/entry/{k2_id}/gcode", data=gcode_upload(), content_type="multipart/form-data").status_code == 403
-assert anna.get(f"/entry/{k2_id}/gcode").status_code == 403
-assert admin.get(f"/entry/{k2_id}/gcode").status_code == 404, "noch nichts hinterlegt"
+assert admin.get(f"/entry/{k2_id}/gcode/999").status_code == 404, "noch nichts hinterlegt"
 assert admin.post(f"/entry/{k2_id}/gcode", data=gcode_upload("teil.stl", b"solid"),
                   content_type="multipart/form-data").status_code == 400
-assert admin.post(f"/entry/{k2_id}/gcode", data=gcode_upload("leer.gcode", b""),
+before = set(os.listdir(A.MODELS))
+assert admin.post(f"/entry/{k2_id}/gcode", data=gcode_files(("gut.gcode", b"G1 X0\n"), ("leer.gcode", b"")),
                   content_type="multipart/form-data").status_code == 400
-assert admin.post(f"/entry/{k2_id}/gcode", data=gcode_upload("zwei farben.gcode", two),
+assert set(os.listdir(A.MODELS)) == before and gcode_rows() == [], "eine ungültige Datei: nichts bleibt liegen"
+assert admin.post(f"/entry/{k2_id}/gcode", data=gcode_files(("zwei farben.gcode", two), ("platte 2.gcode", b"G1 X0\n")),
                   content_type="multipart/form-data").status_code == 302
-stored, gname, gtools = sql("SELECT gcode, gcode_name, gcode_tools FROM links WHERE id = ?", k2_id)[0]
-assert gname == "zwei farben.gcode" and len(json.loads(gtools)) == 2
-assert os.path.exists(os.path.join(A.MODELS, stored))
-got = admin.get(f"/entry/{k2_id}/gcode")
+rows = gcode_rows()
+assert [r[2] for r in rows] == ["zwei farben.gcode", "platte 2.gcode"]
+assert len(json.loads(rows[0][3])) == 2 and all(os.path.exists(os.path.join(A.MODELS, r[1])) for r in rows)
+g1, g2 = rows[0][0], rows[1][0]
+assert anna.get(f"/entry/{k2_id}/gcode/{g1}").status_code == 403
+got = admin.get(f"/entry/{k2_id}/gcode/{g1}")
 assert got.status_code == 200 and got.data == two and "zwei" in got.headers["Content-Disposition"]
 got.close()   # Windows löscht keine offenen Dateien
 with patch.object(A.moonraker, "cached_status", return_value={
-        "configured": True, "ok": True, "state": "standby", "filename": "", "progress": 0, "percent": 0, "error": ""}), \
-        patch.object(A.creality, "cached_slots", return_value=CFS):
+        "configured": True, "ok": True, "state": "standby", "filename": "", "progress": 0, "percent": 0, "error": ""}),         patch.object(A.creality, "cached_slots", return_value=CFS):
     page = admin.get(f"/entry/{k2_id}").data.decode()
-assert "zwei farben.gcode" in page and 'name="slot-1"' in page and 'name="slot-2"' in page and "PETG" in page
-assert "hinterlegte G-code" in page
+assert "zwei farben.gcode" in page and "platte 2.gcode" in page and "PETG" in page
+assert page.count('name="gcode_id"') == 2 and page.count('name="slot-2"') == 1, "je Datei ein Formular mit ihren Werkzeugen"
 assert "zwei farben.gcode" not in anna.get(f"/entry/{k2_id}").data.decode()
 with patch.object(A.moonraker, "upload", side_effect=read_sent) as uploaded, patch.object(A.moonraker, "gcode_root",
-        return_value="/mnt/UDISK/printer_data/gcodes"), \
-        patch.object(A.creality, "slots", return_value=SLOTS), patch.object(A.creality, "begin") as began:
-    sent = admin.post(f"/entry/{k2_id}/print", data={"slot-1": "1A", "slot-2": "1D"})
+        return_value="/mnt/UDISK/printer_data/gcodes"),         patch.object(A.creality, "slots", return_value=SLOTS), patch.object(A.creality, "begin") as began:
+    sent = admin.post(f"/entry/{k2_id}/print", data={"gcode_id": g1, "slot-1": "1A", "slot-2": "1D"})
     assert sent.status_code == 302, sent.data[:300]
     assert sent_files[-1] == two and uploaded.call_args[0][2] == f"auftrag-{k2_id}-zwei_farben.gcode"
     assert began.call_args[0][3] == {1: "1A", 2: "1D"} and len(began.call_args[0][2]) == 2
-assert os.path.exists(os.path.join(A.MODELS, stored)), "hinterlegter G-code bleibt nach dem Senden"
-r = admin.post(f"/entry/{k2_id}/gcode", data=gcode_upload("neu.gcode"), content_type="multipart/form-data")
+    sent = admin.post(f"/entry/{k2_id}/print", data={"gcode_id": g2, "slot-1": "ext"})
+    assert sent.status_code == 302 and uploaded.call_args[0][2] == f"auftrag-{k2_id}-platte_2.gcode"
+    assert admin.post(f"/entry/{k2_id}/print", data={"gcode_id": 999, "slot-1": "1A"}).status_code == 404
+rows = gcode_rows()
+assert rows[0][4] == "1=1A,2=1D" and rows[1][4] == "1=ext" and rows[0][5] and rows[1][5], "Zuordnung je Datei gemerkt"
+assert all(os.path.exists(os.path.join(A.MODELS, r[1])) for r in rows), "hinterlegte G-codes bleiben nach dem Senden"
+with patch.object(A.moonraker, "cached_status", return_value={
+        "configured": True, "ok": True, "state": "standby", "filename": "", "progress": 0, "percent": 0, "error": ""}),         patch.object(A.creality, "cached_slots", return_value=CFS):
+    page = admin.get(f"/entry/{k2_id}").data.decode()
+assert 'value="1D" data-color="#FF8800" selected' in page and page.count('value="ext" selected') >= 2, "Zuordnung je Datei vorausgewählt"
+old_file = rows[1][1]
+r = admin.post(f"/entry/{k2_id}/gcode", data=gcode_upload("platte 2.gcode", b"G1 X1\n"), content_type="multipart/form-data")
 assert r.status_code == 302, (r.status_code, r.data[:400])
-assert not os.path.exists(os.path.join(A.MODELS, stored)), "Ersetzen löscht die alte Datei"
-stored = sql("SELECT gcode FROM links WHERE id = ?", k2_id)[0][0]
-assert admin.post(f"/entry/{k2_id}/gcode/delete").status_code == 302
-assert not os.path.exists(os.path.join(A.MODELS, stored))
-assert sql("SELECT gcode, gcode_name, gcode_tools FROM links WHERE id = ?", k2_id) == [(None, None, None)]
+rows = gcode_rows()
+assert len(rows) == 2 and not os.path.exists(os.path.join(A.MODELS, old_file)), "gleicher Name ersetzt die alte Datei"
+assert rows[1][4] == "1=ext", "ersetzte Datei behält ihre Fachzuordnung"
+with patch.object(A, "MAX_GCODES", 2):
+    assert admin.post(f"/entry/{k2_id}/gcode", data=gcode_upload("drei.gcode"),
+                      content_type="multipart/form-data").status_code == 400
+assert anna.post(f"/entry/{k2_id}/gcode/{g1}/delete").status_code == 403
+for r in rows:
+    assert admin.post(f"/entry/{k2_id}/gcode/{r[0]}/delete").status_code == 302
+    assert not os.path.exists(os.path.join(A.MODELS, r[1]))
+assert gcode_rows() == []
 assert admin.post(f"/entry/{k2_id}/print", data={"slot-1": "1A"}).status_code == 400, "ohne Datei und ohne Hinterlegtes"
 sql("UPDATE links SET print_file = ?, print_slots = '1=ext' WHERE id = ?", f"auftrag-{k2_id}-teil.gcode", k2_id)   # Stand für die Kamera-Tests
 with patch.object(A.moonraker, "cached_status", return_value={

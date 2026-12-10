@@ -52,6 +52,27 @@ app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
                   SESSION_COOKIE_SECURE=PUBLIC_URL.startswith("https://"),
                   PERMANENT_SESSION_LIFETIME=30 * 24 * 3600,
                   MAX_CONTENT_LENGTH=MAX_MODEL + 1_000_000)
+
+
+@functools.lru_cache(maxsize=None)
+def static_version(filename):
+    """Kurzer Stand einer Datei aus static/ (Änderungszeit und Größe). Das Image ist schreibgeschützt,
+    also ändert sich der Wert erst mit einem neuen Deploy."""
+    try:
+        st = os.stat(os.path.join(app.static_folder, filename))
+    except OSError:
+        return None
+    return format(int(st.st_mtime) ^ st.st_size, "x")
+
+
+@app.url_defaults
+def static_cache_buster(endpoint, values):
+    """Hängt ?v=… an jede url_for('static', …): Nach einem Update hat style.css & Co. eine neue Adresse,
+    sonst zeigt der Browser (vor allem die installierte App) noch tagelang das alte CSS aus dem Cache."""
+    if endpoint == "static" and "v" not in values:
+        v = static_version(values.get("filename", ""))
+        if v:
+            values["v"] = v
 ADMIN_PASSWORD = os.environ["ADMIN_PASSWORD"]
 DB = os.environ.get("DB_PATH", "/data/app.db")
 IMAGES = os.path.join(os.path.dirname(DB), "images")

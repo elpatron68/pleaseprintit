@@ -18,6 +18,7 @@ Alle wichtigen Änderungen an PleasePrintit. Versionen folgen [Semantic Versioni
 
 ### Behoben
 - **Vorschaubild ersetzen:** Ein neu hochgeladenes Vorschaubild erscheint sofort, statt dass der Browser weiter das alte aus dem Zwischenspeicher zeigt.
+- **Nach Updates sofort aktuell:** CSS und Skripte bekommen ihren Stand in die Adresse, deshalb zeigen Browser und installierte App nach einem Update gleich das neue Aussehen statt das alte aus dem Cache.
 
 ## [1.15.0] – 2026-12-09
 

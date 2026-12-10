@@ -881,6 +881,13 @@ csp = client().get("/static/occt/occt-import-js-worker.js").headers["Content-Sec
 assert "'unsafe-eval'" in csp and "'wasm-unsafe-eval'" in csp, "nur der STEP-Worker darf eval"
 admin.post("/settings/bed", data={"bed_x": "", "bed_y": "", "bed_z": ""})
 
+# Statische Dateien tragen ihren Stand in der Adresse, damit nach einem Update kein altes CSS aus dem Cache kommt
+css = re.search(r'href="(/static/style\.css\?v=[0-9a-f]+)"', carl.get("/").data.decode())
+assert css, "style.css mit ?v="
+assert carl.get(css.group(1)).status_code == 200
+with A.app.test_request_context():
+    assert "?v=" not in A.url_for("static", filename="gibtsnicht.css"), "fehlende Datei ohne Version"
+
 # Slicer-Knöpfe: nur gewählte, nur Werkstatt, Link mit Signatur holt genau die Datei ohne Anmeldung
 assert "orcaslicer://" not in admin.get(f"/entry/{sid}").data.decode(), "ohne Auswahl keine Knöpfe"
 assert carl.post("/settings/slicers", data={"slicer": "orca"}).status_code == 403

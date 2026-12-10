@@ -12,6 +12,9 @@ All notable changes to PleasePrintit. Versions follow [Semantic Versioning](http
 - **Push notifications in the app:** When PleasePrintit runs on HTTPS, each friend turns on push for their device in the profile and gets status changes and messages as notifications, without an extra app. The workshop turns on push under Settings → Notifications and gets new requests and comments. On iPhone and iPad the app must be added to the home screen first (iOS 16.4 or later).
 - **Several G-code files per request:** The workshop stores any number of sliced G-code files with a request (e.g. one per build plate, up to 20), downloads them, replaces one by uploading a file with the same name, or removes them one by one. Each file is sent to the printer on its own and remembers its own CFS spool assignment.
 
+### Changed
+- **Size check on upload:** Models that only fit the print bed when rotated are no longer rejected. 3MF projects from the slicer (Bambu Studio, OrcaSlicer) with several plates are checked plate by plate instead of as one big block. If the whole thing doesn’t fit but each part does on its own, there is only a notice and the workshop decides.
+
 ## [1.15.0] – 2026-12-09
 
 ### Added

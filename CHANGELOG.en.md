@@ -14,6 +14,7 @@ All notable changes to PleasePrintit. Versions follow [Semantic Versioning](http
 
 ### Changed
 - **Size check on upload:** Models that only fit the print bed when rotated are no longer rejected. 3MF projects from the slicer (Bambu Studio, OrcaSlicer) with several plates are checked plate by plate instead of as one big block. If the whole thing doesn’t fit but each part does on its own, there is only a notice and the workshop decides.
+- **More compact G-code list:** Under “Send to printer” each G-code file is one row with its CFS slot and small buttons to send, download and remove it. Upload and “Other G-code file” are collapsed, and the duplicate G-code card is gone.
 
 ## [1.15.0] – 2026-12-09
 

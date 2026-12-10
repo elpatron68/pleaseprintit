@@ -1993,6 +1993,10 @@ with patch.object(A.moonraker, "cached_status", return_value={
     page = admin.get(f"/entry/{k2_id}").data.decode()
 assert "zwei farben.gcode" in page and "platte 2.gcode" in page and "PETG" in page
 assert page.count('name="gcode_id"') == 2 and page.count('name="slot-2"') == 1, "je Datei ein Formular mit ihren Werkzeugen"
+# kompakte Liste: Senden, Herunterladen, Entfernen je Zeile, keine zweite G-code-Karte daneben
+assert 'id="gcode" class="gc-list"' in page and '<section class="card" id="gcode"' not in page
+assert page.count(f'formaction="/entry/{k2_id}/gcode/') == 2 and page.count('class="btn btn-icon btn-primary"') == 2
+assert page.count('<span class="cfs-label sr-only">') == 2, "Fach-Beschriftung bei einem Werkzeug nur für Screenreader"
 assert "zwei farben.gcode" not in anna.get(f"/entry/{k2_id}").data.decode()
 with patch.object(A.moonraker, "upload", side_effect=read_sent) as uploaded, patch.object(A.moonraker, "gcode_root",
         return_value="/mnt/UDISK/printer_data/gcodes"),         patch.object(A.creality, "slots", return_value=SLOTS), patch.object(A.creality, "begin") as began:

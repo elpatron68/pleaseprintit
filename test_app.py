@@ -593,6 +593,18 @@ photo = con.execute("SELECT photo FROM links WHERE id = ?", (q1,)).fetchone()[0]
 assert photo and ben.get(f"/img/{photo}").data == PNG and anon.get(f"/img/{photo}").status_code == 403
 admin.post(f"/entry/{q1}/photo", data={"photo": (io.BytesIO(PNG), "g.png")}, content_type="multipart/form-data")
 assert not os.path.exists(os.path.join(A.IMAGES, photo)), "altes Foto wird ersetzt, nicht liegen gelassen"
+# Vorschaubild ersetzen nimmt das Foto vom fertigen Druck mit (nur Formular der Werkstatt, nicht das Auto-Vorschaubild)
+photo = con.execute("SELECT photo FROM links WHERE id = ?", (q1,)).fetchone()[0]
+assert "Ersetzt auch das Foto" in admin.get(f"/entry/{q1}").data.decode()
+assert "Ersetzt auch das Foto" not in ben.get(f"/entry/{q1}").data.decode()
+admin.post(f"/links/{q1}/image", data={"image": (io.BytesIO(PNG), "a.png")}, content_type="multipart/form-data")
+assert con.execute("SELECT photo FROM links WHERE id = ?", (q1,)).fetchone()[0] == photo, "Auto-Vorschaubild lässt das Foto"
+ben.post(f"/links/{q1}/image", data={"image": (io.BytesIO(PNG), "b.png"), "also_photo": "1"}, content_type="multipart/form-data")
+assert con.execute("SELECT photo FROM links WHERE id = ?", (q1,)).fetchone()[0] == photo, "Freund ersetzt das Foto nicht"
+NEW = PNG[:8] + bytes([2]) * 20
+admin.post(f"/links/{q1}/image", data={"image": (io.BytesIO(NEW), "c.png"), "also_photo": "1"}, content_type="multipart/form-data")
+photo2 = con.execute("SELECT photo FROM links WHERE id = ?", (q1,)).fetchone()[0]
+assert photo2 != photo and not os.path.exists(os.path.join(A.IMAGES, photo)) and ben.get(f"/img/{photo2}").data == NEW
 assert place(ben, q1) is not None and 'Nochmal drucken' not in ben.get(f"/entry/{q1}").data.decode()
 admin.post(f"/entry/{q1}/status", data={"status": "gedruckt"})
 att = [p for p in sent[-1].iter_attachments()]

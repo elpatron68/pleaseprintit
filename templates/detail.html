@@ -343,6 +343,8 @@
       <form method="post" enctype="multipart/form-data" action="{{ url_for('replace_image', link_id=e.id) }}">
         <label for="img">{{ _('Neues Bild') }} <small>{{ _('(JPG, PNG, GIF oder WebP, bis 5 MB; oder mit Strg+V einfügen)') }}</small></label>
         <input id="img" type="file" name="image" accept="image/jpeg,image/png,image/gif,image/webp" required>
+        {% if g.admin and e.photo %}<input type="hidden" name="also_photo" value="1">
+        <p class="hint">{{ _('Ersetzt auch das Foto vom fertigen Druck.') }}</p>{% endif %}
         <button class="btn" style="margin-top:var(--s3)">{{ _('Bild ersetzen') }}</button>
       </form>
     </details>

@@ -17,6 +17,7 @@ Alle wichtigen Änderungen an PleasePrintit. Versionen folgen [Semantic Versioni
 - **G-code-Liste kompakter:** Unter „An den Drucker senden“ steht jede G-code-Datei in einer Zeile mit ihrem CFS-Fach und kleinen Knöpfen zum Senden, Herunterladen und Entfernen. Hochladen und „Andere G-code-Datei“ sind eingeklappt, die doppelte G-code-Karte entfällt.
 
 ### Behoben
+- **Vorschaubild ersetzen:** Hat ein Auftrag schon ein Foto vom fertigen Druck, ersetzt die Werkstatt es mit dem neuen Vorschaubild gleich mit. Bisher zeigte der Auftrag weiter das alte Foto.
 - **Vorschaubild ersetzen:** Ein neu hochgeladenes Vorschaubild erscheint sofort, statt dass der Browser weiter das alte aus dem Zwischenspeicher zeigt.
 - **Nach Updates sofort aktuell:** CSS und Skripte bekommen ihren Stand in die Adresse, deshalb zeigen Browser und installierte App nach einem Update gleich das neue Aussehen statt das alte aus dem Cache.
 - **G-code-Liste:** Die Knöpfe zum Senden, Herunterladen und Entfernen stehen jetzt bündig neben der Fach-Auswahl statt ein Stück darunter, auch im Design „Aurora“.

@@ -605,6 +605,8 @@ NEW = PNG[:8] + bytes([2]) * 20
 admin.post(f"/links/{q1}/image", data={"image": (io.BytesIO(NEW), "c.png"), "also_photo": "1"}, content_type="multipart/form-data")
 photo2 = con.execute("SELECT photo FROM links WHERE id = ?", (q1,)).fetchone()[0]
 assert photo2 != photo and not os.path.exists(os.path.join(A.IMAGES, photo)) and ben.get(f"/img/{photo2}").data == NEW
+# Auftragsliste lädt das Skript für das vergrößerte Vorschaubild
+assert "zoom.js" in ben.get("/").data.decode()
 assert place(ben, q1) is not None and 'Nochmal drucken' not in ben.get(f"/entry/{q1}").data.decode()
 admin.post(f"/entry/{q1}/status", data={"status": "gedruckt"})
 att = [p for p in sent[-1].iter_attachments()]

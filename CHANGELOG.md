@@ -15,6 +15,7 @@ Alle wichtigen Änderungen an PleasePrintit. Versionen folgen [Semantic Versioni
 ### Geändert
 - **Größenprüfung beim Hochladen:** Modelle, die nur gedreht aufs Druckbett passen, werden nicht mehr abgelehnt. 3MF-Projekte aus dem Slicer (Bambu Studio, OrcaSlicer) mit mehreren Platten werden Platte für Platte geprüft statt als ein großer Block. Passt das Ganze nicht, aber jedes Teil einzeln, gibt es nur einen Hinweis, und die Werkstatt entscheidet.
 - **G-code-Liste kompakter:** Unter „An den Drucker senden“ steht jede G-code-Datei in einer Zeile mit ihrem CFS-Fach und kleinen Knöpfen zum Senden, Herunterladen und Entfernen. Hochladen und „Andere G-code-Datei“ sind eingeklappt, die doppelte G-code-Karte entfällt.
+- **Vorschaubild vergrößern:** Fährt man in der Auftragsliste mit der Maus über ein Vorschaubild, erscheint es groß und unbeschnitten daneben.
 
 ### Behoben
 - **Vorschaubild ersetzen:** Hat ein Auftrag schon ein Foto vom fertigen Druck, ersetzt die Werkstatt es mit dem neuen Vorschaubild gleich mit. Bisher zeigte der Auftrag weiter das alte Foto.

@@ -408,6 +408,8 @@ T = {
     "Datei hinterlegen": ("Attach file", "Joindre le fichier"),
     "Vorschaubild ersetzen": ("Replace preview image", "Remplacer l’aperçu"),
     "Neues Bild": ("New image", "Nouvelle image"),
+    "Ersetzt auch das Foto vom fertigen Druck.": ("Also replaces the photo of the finished print.",
+                                                  "Remplace aussi la photo de l’impression terminée."),
     "(JPG, PNG, GIF oder WebP, bis 5 MB)": ("(JPG, PNG, GIF or WebP, up to 5 MB)", "(JPG, PNG, GIF ou WebP, jusqu’à 5 Mo)"),
     "Bild ersetzen": ("Replace image", "Remplacer l’image"),
     "Auftrag ändern": ("Edit request", "Modifier la demande"),

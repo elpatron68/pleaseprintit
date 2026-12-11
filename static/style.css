@@ -365,6 +365,9 @@ button:disabled,.btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
 
 /* Vorschaubilder */
 .thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.thumb-zoom{position:fixed;z-index:50;pointer-events:none;padding:4px;background:var(--surface);border:1px solid var(--line);
+  border-radius:var(--r);box-shadow:var(--shadow-lift)}
+.thumb-zoom img{display:block;max-width:min(360px,45vw);max-height:min(360px,60vh);border-radius:var(--r-sm)}
 .picture{width:100%;aspect-ratio:4/3;object-fit:cover;display:block;border-radius:var(--r);border:1px solid var(--line);background:var(--surface-2)}
 div.picture{display:grid;place-items:center;color:var(--ink-3);position:relative;overflow:hidden}
 div.picture::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,var(--layer) 0 1px,transparent 1px 4px)}

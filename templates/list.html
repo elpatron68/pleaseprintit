@@ -69,4 +69,5 @@
   <p style="margin-bottom:var(--s4)">{{ _('Ein Link (Printables, Instagram, Etsy …) oder eine STL-, 3MF- oder STEP-Datei genügt.') }}</p>
   <a class="btn btn-primary" href="{{ url_for('new') }}">{{ icon('plus') }}{{ _('Ersten Wunsch einreichen') }}</a></div>
 {% endif %}
+<script src="{{ url_for('static', filename='zoom.js') }}" defer></script>
 {% endblock %}

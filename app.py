@@ -1668,13 +1668,7 @@ def save_photo(link_id):
     if not ext or len(data) > MAX_IMAGE:
         abort(400, _("Nur JPG, PNG, GIF oder WebP bis 5 MB."))
     with db() as con:
-        old = get_entry(con, link_id)["photo"]
-        name = f"{link_id}-foto-{secrets.token_hex(4)}.{ext}"   # neuer Name: Browser zeigen nicht das alte Bild
-        with open(os.path.join(IMAGES, name), "wb") as out:
-            out.write(data)
-        con.execute("UPDATE links SET photo = ? WHERE id = ?", (name, link_id))
-        if old:
-            os.remove(os.path.join(IMAGES, old))
+        store_photo(con, link_id, data, ext)
     return redirect(url_for("entry", link_id=link_id))
 
 
@@ -1762,6 +1756,16 @@ def choose_window(link_id):
             when, name = window_label(row), g.user["name"]
             notify_workshop(con, e, lambda: _("{name} hat einen Abholtermin gewählt.", name=name), comment=when)
     return redirect(url_for("entry", link_id=link_id))
+
+
+def store_photo(con, link_id, data, ext):
+    old = get_entry(con, link_id)["photo"]
+    name = f"{link_id}-foto-{secrets.token_hex(4)}.{ext}"   # neuer Name: Browser zeigen nicht das alte Bild
+    with open(os.path.join(IMAGES, name), "wb") as out:
+        out.write(data)
+    con.execute("UPDATE links SET photo = ? WHERE id = ?", (name, link_id))
+    if old:
+        os.remove(os.path.join(IMAGES, old))
 
 
 @app.post("/entry/<int:link_id>/status")
@@ -2570,6 +2574,11 @@ def replace_image(link_id):
         abort(400, _("Nur JPG, PNG, GIF oder WebP bis 5 MB."))
     with db() as con:
         save_image(con, link_id, data, ext)
+        # Gibt es schon ein Foto vom fertigen Druck, ersetzt die Werkstatt es gleich mit, sonst zeigt
+        # der Auftrag weiter das alte. Nur aus dem Formular: das automatische Vorschaubild aus der
+        # 3D-Ansicht (viewer.js) schickt das Feld nicht und überschreibt so nie ein echtes Foto.
+        if g.admin and request.form.get("also_photo") and get_entry(con, link_id)["photo"]:
+            store_photo(con, link_id, data, ext)
     return redirect(url_for("entry", link_id=link_id))
 
 

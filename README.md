@@ -2,7 +2,7 @@
   <img src="static/logo.svg" alt="PleasePrintit-Logo" width="112">
 </p>
 
-<h1 align="center">PleasePrintit</h1>
+<h1 align="center">PleasePrintit – 3D-Druck-Aufträge verwalten, selbst gehostet</h1>
 
 <p align="center"><b>Deutsch</b> · <a href="README.en.md">English</a></p>
 
@@ -13,12 +13,8 @@
 
 <p align="center">
   <a href="https://github.com/neodk2004/pleaseprintit/actions/workflows/ci.yml"><img src="https://github.com/neodk2004/pleaseprintit/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <img src="https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white" alt="Python 3.13">
-  <img src="https://img.shields.io/badge/Flask-3.1-000000?logo=flask&logoColor=white" alt="Flask 3.1">
   <img src="https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white" alt="Docker Compose">
-  <img src="https://img.shields.io/badge/Dockhand-bereit-e8620f" alt="Dockhand bereit">
   <img src="https://img.shields.io/badge/Raspberry%20Pi-ARM64-C51A4A?logo=raspberrypi&logoColor=white" alt="Läuft auf Raspberry Pi (ARM64)">
-  <img src="https://img.shields.io/badge/Sprachen-DE%20%C2%B7%20EN%20%C2%B7%20FR-e8620f" alt="Deutsch, Englisch, Französisch">
   <a href="LICENSE"><img src="https://img.shields.io/badge/Lizenz-MIT-green" alt="Lizenz: MIT"></a>
 </p>
 <p align="center">
@@ -26,38 +22,73 @@
 </p>
 
 <p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/hero-dark.png">
+    <img src="docs/hero-light.png" alt="Warteschlange, Auftrag mit 3D-Vorschau und Handy-Ansicht von PleasePrintit" width="100%">
+  </picture>
+</p>
+
+<p align="center">
+  <a href="#live-demo">Live-Demo</a> ·
+  <a href="#aktivität">Aktivität</a> ·
   <a href="#so-läufts-ab">So läuft's ab</a> ·
+  <a href="#screenshots">Screenshots</a> ·
   <a href="#funktionen">Funktionen</a> ·
-  <a href="#welches-tool-passt-zu-dir">Vergleich</a> ·
+  <a href="#welches-tool-passt-zu-dir">Vergleich</a>
+</p>
+<p align="center">
   <a href="docs/HANDBUCH.md">Handbuch</a> ·
   <a href="#starten">Starten</a> ·
   <a href="#nur-mit-dem-fertigen-image-ohne-git">Fertiges Image</a> ·
   <a href="#alternative-mit-dockhand">Dockhand</a> ·
+  <a href="#erste-schritte-als-admin">Erste Schritte</a> ·
+  <a href="#update">Update</a> ·
   <a href="#daten-und-sicherung">Sicherung</a> ·
-  <a href="#aktivität">Aktivität</a> ·
   <a href="#mitmachen">Mitmachen</a>
 </p>
 
 ---
 
 > [!TIP]
-> **Mehr als ein Drucker?** Die Edition **[PleasePrintit Farm](https://github.com/neodk2004/pleaseprintit-farm)** läuft gerade als **Beta**: mehrere Drucker mit eigener Warteschlange, Zuweisung per Drag-and-drop und Anmeldung per OpenID Connect. Tester sind willkommen, Rückmeldungen bitte als [Issue im Farm-Repo](https://github.com/neodk2004/pleaseprintit-farm/issues).
+> **Mehr als ein Drucker?** Die Edition **[PleasePrintit Farm](https://github.com/neodk2004/pleaseprintit-farm)** ist als **Version 1.0** erschienen: mehrere Drucker mit eigener Warteschlange, Zuweisung per Drag-and-drop und Anmeldung per OpenID Connect (SSO). Rückmeldungen gern als [Issue im Farm-Repo](https://github.com/neodk2004/pleaseprintit-farm/issues).
 
 Wer einen 3D-Drucker hat, kennt das: „Kannst du mir das mal drucken?“, dazu ein Link, irgendwo zwischen Urlaubsfotos und Sprachnachrichten. **PleasePrintit** sammelt diese Wünsche an einem Ort. Freunde melden sich über einen persönlichen Einladungslink an, reichen Modelle mit Filament, Farbe und Stückzahl ein und sehen jederzeit, wie weit ihr Auftrag ist. Du bekommst eine aufgeräumte Liste mit Vorschau und arbeitest sie in Ruhe ab.
 
 Gedacht für den privaten Kreis von einer Handvoll bis etwa 50 Leuten, selbst gehostet mit Docker, ohne Cloud und ohne Tracking. Läuft auf dem NAS, einem kleinen Server oder einem **Raspberry Pi**: fertiges Image, ein Befehl, keine Datenbank einzurichten.
 
-<p align="center">
-  <img src="docs/auftraege.png" alt="Auftragsliste der Werkstatt mit Status, Filament, Gewicht und Materialkosten" width="49%">
-  <img src="docs/auftrag-3d.png" alt="Auftrag mit drehbarer 3D-Vorschau, Fortschritt und Kostenschätzung im dunklen Design" width="49%">
-</p>
-<p align="center">
-  <img src="docs/rueckfragen.png" alt="Auftrag aus Sicht eines Freundes mit Platz in der Warteschlange und Rückfragen an die Werkstatt" width="49%">
-  <img src="docs/foto-nochmal.png" alt="Gedruckter Auftrag mit Foto vom fertigen Druck und Knopf „Nochmal drucken“ im dunklen Design" width="49%">
-</p>
-<p align="center"><sub>Oben links: die Warteschlange der Werkstatt. Oben rechts: ein Auftrag mit 3D-Vorschau. Unten links: Platz in der Warteschlange und Rückfragen. Unten rechts: Foto vom fertigen Druck und „Nochmal drucken“. Alle Namen, Modelle und Fotos sind Demodaten.</sub></p>
-
 > **In English:** PleasePrintit is a self-hosted **3D print request queue** for people who own a 3D printer and keep getting “can you print this for me?” messages. Friends join via invite link and submit print requests from Printables, MakerWorld or Thingiverse links or their own STL/3MF files, pick filament and color, and track the status (submitted → planned → printed). You get a sorted queue with an in-browser 3D model viewer, build-plate fit check, filament weight and cost estimate, e-mail notifications and daily backups. Runs as a hardened Docker container (Flask, SQLite, three.js) with a prebuilt multi-arch image (amd64 and arm64, so a Raspberry Pi works too) and deploys with Docker Compose or Dockhand. The user interface is available in German, English and French. **→ [Full English guide](README.en.md)**
+
+## Live-Demo
+
+Zum Ausprobieren, ganz ohne Installation: **[demo.neodk.ipv64.de](https://demo.neodk.ipv64.de)**
+
+| Anmelden als | Name | Passwort |
+| --- | --- | --- |
+| Werkstatt (Admin) | `admin` | `demo1234` |
+| Freundin | `clara` | `demo1234` |
+
+Die Demo enthält Beispieldaten und wird alle 3 Stunden zurückgesetzt. Mail, Links, Einstellungen und neue Konten sind gesperrt. Bitte trage nichts Echtes ein.
+
+## Aktivität
+
+<p align="center">
+  <a href="https://github.com/neodk2004/pleaseprintit/commits/main"><img src="https://img.shields.io/github/last-commit/neodk2004/pleaseprintit?label=letzter%20Commit&color=e8620f" alt="Letzter Commit"></a>
+  <a href="https://github.com/neodk2004/pleaseprintit/graphs/commit-activity"><img src="https://img.shields.io/github/commit-activity/m/neodk2004/pleaseprintit?label=Commits%20pro%20Monat&color=e8620f" alt="Commits pro Monat"></a>
+  <a href="https://github.com/neodk2004/pleaseprintit/issues"><img src="https://img.shields.io/github/issues/neodk2004/pleaseprintit?label=offene%20Issues" alt="Offene Issues"></a>
+  <a href="https://github.com/neodk2004/pleaseprintit/pulls"><img src="https://img.shields.io/github/issues-pr/neodk2004/pleaseprintit?label=offene%20PRs" alt="Offene Pull Requests"></a>
+  <img src="https://img.shields.io/github/repo-size/neodk2004/pleaseprintit?label=Gr%C3%B6%C3%9Fe" alt="Größe des Repos">
+</p>
+<p align="center">
+  <a href="https://github.com/neodk2004/pleaseprintit/stargazers"><img src="https://img.shields.io/github/stars/neodk2004/pleaseprintit?style=social" alt="GitHub-Sterne"></a>
+  <a href="https://github.com/neodk2004/pleaseprintit/watchers"><img src="https://img.shields.io/github/watchers/neodk2004/pleaseprintit?style=social" alt="Beobachter"></a>
+  <a href="https://github.com/neodk2004/pleaseprintit/forks"><img src="https://img.shields.io/github/forks/neodk2004/pleaseprintit?style=social" alt="Forks"></a>
+</p>
+
+<p align="center">
+  <img src="https://repobeats.axiom.co/api/embed/9b0f452afa10ecb07d7a3c37da9e1453b1e60937.svg" alt="Aktivität des Repos (Repobeats)" width="100%">
+</p>
+
+<p align="right"><a href="#readme">↑ Nach oben</a></p>
 
 ## So läuft's ab
 
@@ -75,6 +106,22 @@ flowchart LR
 | **1** | Einladungslink öffnen, Name und Passwort wählen | Unter **Freunde** einen Einladungslink erzeugen und verschicken |
 | **2** | **Neuer Auftrag:** Link einfügen oder STL, 3MF oder STEP hochladen, Filament, Farbe und Stückzahl wählen | Die Warteschlange mit Vorschau, Gewicht und Kosten ansehen |
 | **3** | Status verfolgen, auf Wunsch per E-Mail | Auftrag planen, drucken, abhaken |
+
+<p align="right"><a href="#readme">↑ Nach oben</a></p>
+
+## Screenshots
+
+<p align="center">
+  <img src="docs/auftraege.png" alt="Auftragsliste der Werkstatt mit Status, Filament, Gewicht und Materialkosten" width="49%">
+  <img src="docs/auftrag-3d.png" alt="Auftrag mit drehbarer 3D-Vorschau, Fortschritt und Kostenschätzung im dunklen Design" width="49%">
+</p>
+<p align="center">
+  <img src="docs/rueckfragen.png" alt="Auftrag aus Sicht eines Freundes mit Platz in der Warteschlange und Rückfragen an die Werkstatt" width="49%">
+  <img src="docs/foto-nochmal.png" alt="Gedruckter Auftrag mit Foto vom fertigen Druck und Knopf „Nochmal drucken“ im dunklen Design" width="49%">
+</p>
+<p align="center"><sub>Oben links: die Warteschlange der Werkstatt. Oben rechts: ein Auftrag mit 3D-Vorschau. Unten links: Platz in der Warteschlange und Rückfragen. Unten rechts: Foto vom fertigen Druck und „Nochmal drucken“. Alle Namen, Modelle und Fotos sind Demodaten.</sub></p>
+
+<p align="right"><a href="#readme">↑ Nach oben</a></p>
 
 ## Funktionen
 
@@ -98,7 +145,7 @@ flowchart LR
 </tr>
 <tr>
 <td align="center" width="33%">🧵<br><b>Spoolman</b><br><sub>Bestand, Farben, Preise</sub></td>
-<td align="center" width="33%">🔄<br><b>Bambuddy</b><br><sub>Farben, Preise, Bestand (experimentell)</sub></td>
+<td align="center" width="33%">🔄<br><b>Bambuddy</b><br><sub>Farben, Preise, Bestand</sub></td>
 <td align="center" width="33%">💾<br><b>Sicherung per Knopf</b><br><sub>Herunterladen und wiederherstellen</sub></td>
 </tr>
 </table>
@@ -132,6 +179,8 @@ flowchart LR
 - 📱 **Als App auf den Startbildschirm:** Auf Handy und Tablet zeigt die App nach der Anmeldung, wie das geht.
 - 🖨️ **In Slicer öffnen:** Ein Klick im Auftrag öffnet die 3D-Datei direkt in OrcaSlicer, Bambu Studio oder Creality Print an deinem PC, bei mehreren Dateien fragt der Knopf, welche. Welche Knöpfe erscheinen, wählst du in den Einstellungen.
 - 🖨️ **Creality K2 über Moonraker (optional):** Druckerstatus in der Warteschlange, geslictes G-code direkt aus dem Auftrag an den Drucker schicken und mit gewähltem CFS-Fach starten. Mit einer go2rtc-Kamera gibt es Livebild, Standbild und Zeitraffer im Auftrag (**Einstellungen → Drucker**).
+- ❓ **Hilfe für Einsteiger:** Die Seite „So funktioniert’s“ erklärt neuen Freunden den Ablauf (FAQ, Hausregeln, Drucker). Texte und eine Begrüßung auf der Anmeldeseite passt du unter **Einstellungen → Werkstatt** an.
+- ✅ **Druckplatten im Blick:** Hinterlegte G-code-Dateien stehen in einer klappbaren Liste und werden als gedruckt abgehakt, von Hand oder über Moonraker.
 - 📦 **Archiv mit Suche:** Gedruckte und abgelehnte Aufträge wandern nach einer einstellbaren Frist oder per Knopf (auch mehrere auf einmal) ins Archiv. Dort findest du sie über die Suche nach Titel, Datei oder Freund und über einen Zeitraum wieder.
 - 📈 **Statistik:** Für dich Aufträge, Gramm und Materialkosten pro Monat, beliebte Filamente und Farben, Wartezeit und Ablehnungsgründe. Jeder Freund sieht seine eigenen Zahlen im Profil.
 - 🎨 **Eigenes Aussehen:** Unter Einstellungen → Werkstatt gibst du deiner Werkstatt einen **eigenen Namen** und wählst eines von **neun Designs** mit eigenem Layout, hell und dunkel: Werkstatt, Wald, Blueprint, Glas, Aurora, Panel, Terminal, Zeitung und Pop. Name, Akzentfarbe, Schrift und Logo-Farbe kommen auch in die **Status-Mails** (mit Klartext-Fassung), damit sie erkennbar von deiner Werkstatt kommen.
@@ -144,8 +193,8 @@ flowchart LR
 - 📊 **Klarer Status:** Eingereicht → Geplant → Gedruckt (danach entweder Abholung → Abgeholt, oder bei Versand Unterwegs → Zugestellt mit Sendungsnummer), oder Abgelehnt mit Grund, als Ablauf-Leiste mit Sechsecken und einem Filament-Faden, der von Schritt zu Schritt dicker wird. Auf Wunsch per E-Mail, jederzeit pausierbar. Freunde sehen ihren Platz in der Warteschlange.
 - 📦 **Versand oder Abholung:** Nach „Gedruckt“ folgen beim Versand **Unterwegs** und **Zugestellt**. Beim Setzen auf „Unterwegs“ trägst du eine Sendungsnummer oder einen Verfolgungs-Link ein, der Freund bekommt ihn in der Mail und sieht ihn im Auftrag. Wer abholt, bekommt von der Werkstatt zwei bis vier Zeitfenster, wählt eines, und du markierst den Auftrag danach als abgeholt.
 - 💬 **Rückfragen am Auftrag:** Freund und Werkstatt schreiben sich direkt am Auftrag, die andere Seite bekommt eine Mail. Dazu eine interne Notiz, die nur du siehst.
-- 🔄 **Filamente aus Bambuddy (optional, experimentell):** Sorten, Farben, Kilopreise und Bestand per Knopf oder im Intervall aus deinem [Bambuddy](https://wiki.bambuddy.cool) abgleichen; leere Farben verschwinden, niedriger Bestand wird markiert (**Einstellungen → Verbindungen** und **Filamente**, API-Schlüssel mit „Read Status“ genügt). Bei anderer Währung rechnet die App mit Referenzkursen von Frankfurter um.
-- 🧵 **Spoolman (optional, experimentell):** Sorten (auch eigene wie „PLA Basic“), Farben, Bestand und Preise per Knopf oder im Intervall aus [Spoolman](https://github.com/Donkie/Spoolman) übernehmen; aufgebrauchte oder entfernte Farben sehen Freunde nicht mehr, Umbenennungen werden nachgezogen.
+- 🔄 **Filamente aus Bambuddy (optional):** Sorten, Farben, Kilopreise und Bestand per Knopf oder im Intervall aus deinem [Bambuddy](https://wiki.bambuddy.cool) abgleichen; leere Farben verschwinden, niedriger Bestand wird markiert (**Einstellungen → Verbindungen** und **Filamente**, API-Schlüssel mit „Read Status“ genügt). Bei anderer Währung rechnet die App mit Referenzkursen von Frankfurter um.
+- 🧵 **Spoolman (optional):** Sorten (auch eigene wie „PLA Basic“), Farben, Bestand und Preise per Knopf oder im Intervall aus [Spoolman](https://github.com/Donkie/Spoolman) übernehmen; aufgebrauchte oder entfernte Farben sehen Freunde nicht mehr, Umbenennungen werden nachgezogen.
 - 📬 **Mail oder Push bei neuem Wunsch:** Du bekommst Bescheid, sobald jemand etwas einreicht oder eine Rückfrage schreibt, per Mail und/oder als Push-Nachricht aufs Handy über [ntfy](https://ntfy.sh) (auch mit eigenem Server, siehe [Anleitung](#optional-push-nachrichten-über-ntfy)).
 - 🔔 **Freunde wählen ihren Weg:** Im Profil richtet jeder Freund E-Mail, ntfy (Server der Werkstatt), Apprise oder Push-Nachrichten direkt in der App (unter HTTPS) ein und wählt, ob er jede Änderung, nur den Abschluss oder keine Status-Meldungen bekommt. Wer keinen Weg hat, sieht einen Hinweis, und du siehst ihn in der Freundesliste.
 - 📸 **Foto vom fertigen Druck:** Der Freund sieht es im Auftrag und bekommt es mit der Mail „Gedruckt“. Mit **„Nochmal drucken“** bestellt er dasselbe mit einem Klick erneut.
@@ -170,13 +219,15 @@ flowchart LR
 - ⚖️ **Faire Grenzen:** standardmäßig höchstens 50 offene Aufträge (einstellbar) und 500 MB 3D-Dateien pro Person.
 - 🌍 **Deutsch, Englisch, Französisch:** Jeder wählt seine Sprache unten auf der Seite oder im Profil. Sie gilt für die ganze App und für die Status-Mails, die immer in der Sprache des Empfängers rausgehen.
 - 📱 **Handy-tauglich:** als App auf dem Startbildschirm installierbar (PWA), mit hellem und dunklem Design.
-- 📄 **Impressum und Datenschutz** direkt in der App, für Adress-Sammler unlesbar.
+- 📄 **Impressum und Datenschutz** direkt in der App, für Adress-Sammler unlesbar. Die Datenschutzseite ergänzt sich selbst, sobald ntfy oder Apprise genutzt werden.
 - 🍓 **Läuft fast überall:** fertiges Image für x86 und ARM64, also auch Raspberry Pi 4/5 mit 64-Bit-System. Rund 50 MB Arbeitsspeicher im Leerlauf, SQLite statt Datenbankserver, HTTPS optional.
 - 💾 **Tägliche Sicherung** mit Prüffunktion, die letzten 14 bleiben liegen.
 - 📦 **Systemsicherung per Knopf:** herunterladen und nach einer Neuinstallation wieder hochladen; 3D-Dateien auf Wunsch auf eigenem Laufwerk.
 - 🔒 **Sicher eingestellt:** Schutz gegen SSRF beim Abruf von Vorschauen, CSP- und HSTS-Header, Bremse gegen Passwort-Raten, Container ohne Sonderrechte und mit schreibgeschütztem System. Der STEP-Leser läuft abgeschottet in einem Web Worker.
 
 </details>
+
+<p align="right"><a href="#readme">↑ Nach oben</a></p>
 
 ## Welches Tool passt zu dir?
 
@@ -202,10 +253,10 @@ Es gibt inzwischen drei freie, selbst gehostete Tools für Druckwünsche. Sie si
 | **💶 Kosten und Planung** | | | |
 | Materialkosten | ✅ pro Auftrag und pro Freund | ➖ | ➖ |
 | Vorab zahlen (Haken oder Guthaben) | ✅ optional, pro Freund | ➖ | ➖ |
-| Spoolman / Bambuddy | ✅ Import per Knopf (experimentell) | ➖ | ✅ Spoolman-Bestand, Druckmeldungen aus Bambuddy |
-| Mehrere Drucker | 🟡 [Farm-Edition](https://github.com/neodk2004/pleaseprintit-farm) (Beta) | ➖ | ✅ mit Auto-Zuteilung |
+| Spoolman / Bambuddy | ✅ Import per Knopf | ➖ | ✅ Spoolman-Bestand, Druckmeldungen aus Bambuddy |
+| Mehrere Drucker | 🟡 [Farm-Edition](https://github.com/neodk2004/pleaseprintit-farm) | ➖ | ✅ mit Auto-Zuteilung |
 | **🔒 Betrieb** | | | |
-| Anmeldung | Einladung + Passwort | Einladung, Passkeys, SSO | Einladung, SSO, 2FA |
+| Anmeldung | Einladung + Passwort, in der Farm auch SSO | Einladung, Passkeys, SSO | Einladung, SSO, 2FA |
 | Sicherung | ✅ täglich, Download und Wiederherstellen in der Oberfläche | 🟡 von Hand nach Anleitung | ✅ automatisch |
 | Raspberry Pi (ARM64) | ✅ | 🟡 nur x86 | ✅ |
 | Server-Bedarf | **SQLite, ~50 MB RAM** | Postgres, ~1 GB RAM, HTTPS Pflicht | SQLite oder Postgres |
@@ -214,13 +265,16 @@ Es gibt inzwischen drei freie, selbst gehostete Tools für Druckwünsche. Sie si
 
 <sub>Stand November 2026 (Spoolman/Bambuddy und Sicherung: Dezember 2026), nach den Angaben in den READMEs der Projekte. Etwas falsch? Bitte ein Issue aufmachen.</sub>
 
-**Was PleasePrintit bewusst nicht hat:** Single Sign-on, eine Programmierschnittstelle, mehrere Drucker (dafür gibt es die Farm-Beta), echte Bezahlabwicklung (Zahlungsdienste, Bankdaten). Das hält die App klein: wenige Python-Dateien, die man an einem Abend durchgelesen hat, und ein Start mit einem Befehl.
+**Was PleasePrintit bewusst nicht hat:** eine Programmierschnittstelle, Single Sign-on und mehrere Drucker (die beiden letzten gibt es in der Farm), echte Bezahlabwicklung (Zahlungsdienste, Bankdaten). Das hält die App klein: wenige Python-Dateien, die man an einem Abend durchgelesen hat, und ein Start mit einem Befehl.
 
 | Du … | Dann passt |
 |---|---|
 | 🧑‍🤝‍🧑 druckst für **Freunde und Familie** und willst wissen, was es kostet | **PleasePrintit** |
+| 🖨️ druckst für Freunde auf **mehreren Druckern**, willst Aufträge verteilen und hast schon SSO | **[PleasePrintit Farm](https://github.com/neodk2004/pleaseprintit-farm)** |
 | 🏢 hast **einen Drucker im Büro**, willst am Auftrag diskutieren und hast schon SSO | **PrettyPleasePrint** |
 | 🏭 betreibst **mehrere Drucker oder eine kleine Druckfarm** | **STL Quest** |
+
+<p align="right"><a href="#readme">↑ Nach oben</a></p>
 
 ## Starten
 
@@ -238,6 +292,8 @@ docker compose up -d
 Compose lädt das fertige Image von `ghcr.io/neodk2004/pleaseprintit`. Lieber selbst bauen? Dann `docker compose up -d --build`.
 
 Danach läuft die App unter `http://<dein-rechner>:8080` (anderer Port: `PORT` in der `.env`). Melde dich mit dem Namen **admin** und deinem `ADMIN_PASSWORD` an.
+
+<p align="right"><a href="#readme">↑ Nach oben</a></p>
 
 ## Nur mit dem fertigen Image (ohne Git)
 
@@ -275,6 +331,8 @@ Wer lieber selbst entscheidet, wann ein Update kommt, ersetzt in der `compose.ya
 
 **Update:** `docker compose pull && docker compose up -d`. Die Daten in `./data` bleiben dabei erhalten.
 
+<p align="right"><a href="#readme">↑ Nach oben</a></p>
+
 ## Alternative: mit Dockhand
 
 Ist [Dockhand](https://dockhand.pro) im Einsatz, braucht es kein Terminal:
@@ -299,10 +357,14 @@ Bei dieser Variante liegen die Daten und Sicherungen in Docker-Volumes (`<stack>
 > [!CAUTION]
 > **Volumes beim Löschen des Stacks nicht mitlöschen, sonst sind die Daten weg.**
 
+<p align="right"><a href="#readme">↑ Nach oben</a></p>
+
 ## Erste Schritte als Admin
 
 1. Unter **Einstellungen** dein Druckbett, deine Filamente und das Impressum eintragen.
 2. Unter **Freunde** für jeden Freund auf **Einladungslink erzeugen** klicken und ihm den Link schicken. Ein Link gilt 7 Tage und nur einmal.
+
+<p align="right"><a href="#readme">↑ Nach oben</a></p>
 
 ## Optional: Vorschau für Thingiverse und Cults3D
 
@@ -319,6 +381,8 @@ Printables funktioniert ohne Zusatz. Thingiverse und Cults3D sperren den Abruf i
 
 Die Werte werden **verschlüsselt** gespeichert (der Schlüssel dazu wird aus deinem `SECRET_KEY` abgeleitet) und nie wieder angezeigt. Ein leeres Feld lässt den gespeicherten Wert unverändert, „Entfernen“ löscht ihn. Änderst du den `SECRET_KEY`, musst du die Zugänge neu eingeben. Alternativ setzt du `THINGIVERSE_TOKEN`, `CULTS3D_USER` und `CULTS3D_KEY` in der `.env`, das hat Vorrang. Ohne Zugang bleibt es beim Fallback: Der Freund gibt Titel und Bild beim Einreichen selbst an.
 
+<p align="right"><a href="#readme">↑ Nach oben</a></p>
+
 ## Optional: Push-Nachrichten über ntfy
 
 Statt oder zusätzlich zur Mail schickt PleasePrintit dir eine Push-Nachricht aufs Handy, sobald ein Freund einen Druckwunsch einreicht oder eine Rückfrage schreibt. Das läuft über [ntfy](https://ntfy.sh), entweder über ntfy.sh oder über deinen eigenen ntfy-Server (auch im Heimnetz, z. B. `http://192.168.1.5:8081/druck`). Ein SMTP-Zugang ist dafür nicht nötig.
@@ -330,9 +394,13 @@ Statt oder zusätzlich zur Mail schickt PleasePrintit dir eine Push-Nachricht au
 
 Die Nachricht nennt den Auftrag, Filament und Stückzahl (bei Rückfragen den Text). Ein Tipp darauf öffnet den Auftrag. Mit gesetzter `PUBLIC_URL` zeigt sie auch das App-Symbol. Der Zugang wird wie die Link-Vorschau-Zugänge **verschlüsselt** gespeichert und nie wieder angezeigt. Alternativ setzt du `NTFY_TOKEN` in der `.env`, das hat Vorrang. Mit „Push-Nachrichten pausieren“ bleibt alles gespeichert, es geht aber nichts raus. Ein leeres Adressfeld schaltet ntfy ab.
 
+<p align="right"><a href="#readme">↑ Nach oben</a></p>
+
 ## Von außen erreichbar machen
 
 Stell die App hinter einen Reverse Proxy mit HTTPS, z. B. Nginx Proxy Manager, Caddy oder Traefik, und trag die Adresse als `PUBLIC_URL` in die `.env` ein. Ist der Proxy da, kann der Port in `compose.yaml` auf `127.0.0.1:${PORT:-8080}:8000` beschränkt werden.
+
+<p align="right"><a href="#readme">↑ Nach oben</a></p>
 
 ## Daten und Sicherung
 
@@ -341,6 +409,8 @@ Stell die App hinter einen Reverse Proxy mit HTTPS, z. B. Nginx Proxy Manager, C
 - Sofort sichern: `docker compose run --rm backup python backup.py --once`
 - Sicherung prüfen: `docker compose run --rm backup python backup.py --check /backups/<datei>.tar.gz`
 - Wiederherstellen: App stoppen, Archiv nach `./data` auspacken, App starten.
+
+<p align="right"><a href="#readme">↑ Nach oben</a></p>
 
 ## Update
 
@@ -351,6 +421,8 @@ docker compose up -d
 ```
 
 Wer selbst baut, nimmt stattdessen `git pull && docker compose up -d --build`.
+
+<p align="right"><a href="#readme">↑ Nach oben</a></p>
 
 ## Tests
 
@@ -366,20 +438,7 @@ python test_app.py && python test_models.py && python test_preview.py && python 
 
 Bei jedem Push laufen die Tests, die Prüfung der Compose-Dateien und ein Probestart des Docker-Images auf x86 und ARM64 automatisch über GitHub Actions. Sind alle grün, wird das fertige Image auf ghcr.io aktualisiert. Dependabot meldet einmal pro Woche veraltete Abhängigkeiten.
 
-## Aktivität
-
-<p align="center">
-  <a href="https://github.com/neodk2004/pleaseprintit/commits/main"><img src="https://img.shields.io/github/last-commit/neodk2004/pleaseprintit?label=letzter%20Commit&color=e8620f" alt="Letzter Commit"></a>
-  <a href="https://github.com/neodk2004/pleaseprintit/graphs/commit-activity"><img src="https://img.shields.io/github/commit-activity/m/neodk2004/pleaseprintit?label=Commits%20pro%20Monat&color=e8620f" alt="Commits pro Monat"></a>
-  <a href="https://github.com/neodk2004/pleaseprintit/issues"><img src="https://img.shields.io/github/issues/neodk2004/pleaseprintit?label=offene%20Issues" alt="Offene Issues"></a>
-  <a href="https://github.com/neodk2004/pleaseprintit/pulls"><img src="https://img.shields.io/github/issues-pr/neodk2004/pleaseprintit?label=offene%20PRs" alt="Offene Pull Requests"></a>
-  <img src="https://img.shields.io/github/repo-size/neodk2004/pleaseprintit?label=Gr%C3%B6%C3%9Fe" alt="Größe des Repos">
-</p>
-<p align="center">
-  <a href="https://github.com/neodk2004/pleaseprintit/stargazers"><img src="https://img.shields.io/github/stars/neodk2004/pleaseprintit?style=social" alt="GitHub-Sterne"></a>
-  <a href="https://github.com/neodk2004/pleaseprintit/watchers"><img src="https://img.shields.io/github/watchers/neodk2004/pleaseprintit?style=social" alt="Beobachter"></a>
-  <a href="https://github.com/neodk2004/pleaseprintit/forks"><img src="https://img.shields.io/github/forks/neodk2004/pleaseprintit?style=social" alt="Forks"></a>
-</p>
+<p align="right"><a href="#readme">↑ Nach oben</a></p>
 
 ## Mitmachen
 
@@ -389,6 +448,8 @@ Bei jedem Push laufen die Tests, die Prüfung der Compose-Dateien und ein Probes
 - 📝 **Was ist neu?** Alle Änderungen pro Version stehen in [CHANGELOG.md](CHANGELOG.md).
 - 🤖 **Mit KI-Agenten am Code arbeiten?** Aufbau, Befehle und Regeln stehen in [AGENTS.md](AGENTS.md).
 - ⭐ **Gefällt dir das Projekt?** Ein Stern hilft anderen, es zu finden. Wer mag, gibt auf [Ko-fi](https://ko-fi.com/E8R028M0YO) einen Kaffee aus.
+
+<p align="right"><a href="#readme">↑ Nach oben</a></p>
 
 ## Lizenz
 

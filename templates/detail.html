@@ -116,7 +116,7 @@
   <form method="post" action="{{ url_for('add_comment', link_id=e.id) }}" style="margin-top:var(--s3)">
     <label for="ctext" class="sr-only">{{ _('Nachricht') }}</label>
     <textarea id="ctext" name="text" maxlength="2000" required placeholder="{{ _('z. B. Geht das auch in Schwarz?') }}"></textarea>
-    <button class="btn btn-primary" style="margin-top:var(--s3)">{{ icon('check') }}{{ _('Senden') }}</button>
+    <button class="btn {{ 'btn-soft' if g.admin else 'btn-primary' }}" style="margin-top:var(--s3)">{{ icon('check') }}{{ _('Senden') }}</button>
   </form>
 </section>
 {% endmacro %}
@@ -164,98 +164,6 @@
     {% else %}
       {{ picture(e) }}
     {% endif %}
-    {% if parts|length > 1 or (g.admin and parts) %}
-    <div class="card" style="margin-top:var(--s4)">
-      <p class="label-t">{{ icon('file') }} {{ _('3D-Dateien') }}{% if g.admin %} <small>{{ _('(Häkchen: zählt für den Preis)') }}</small>{% endif %}</p>
-      <form id="priced" method="post" action="{{ url_for('price_parts', link_id=e.id) }}"></form>
-      <ul style="list-style:none;padding:0;margin:var(--s3) 0">
-        {% for p in parts %}<li class="row" style="flex-wrap:wrap;align-items:center;gap:var(--s3);margin-bottom:var(--s3)">
-          {% if g.admin %}<input type="checkbox" form="priced" name="priced" value="{{ p.id }}" aria-label="{{ _('Für den Preis zählen: {name}', name=p.file_name) }}"{% if p.priced %} checked{% endif %}>{% endif %}
-          <a class="mono grow" style="overflow-wrap:anywhere{% if p.id == part.id %};font-weight:700{% endif %}" href="{{ url_for('entry', link_id=e.id, part=p.id) }}"{% if p.id == part.id %} aria-current="true"{% endif %}>{{ p.file_name }}</a>
-          {% if p.dims %}<small class="mono">{{ dec(p.dims) }} mm</small>{% endif %}
-          {% if g.admin %}<a href="{{ url_for('model_file', link_id=e.id, part=p.id, download=1) }}" title="{{ _('Datei herunterladen') }}" aria-label="{{ _('Datei herunterladen') }}">{{ icon('download') }}</a>
-          {% if parts|length > 1 or e.url %}<form method="post" action="{{ url_for('delete_part', link_id=e.id, part_id=p.id) }}">
-            <button class="btn" title="{{ _('Datei löschen') }}" aria-label="{{ _('Datei löschen') }}">{{ icon('x') }}</button></form>{% endif %}{% endif %}
-        </li>{% endfor %}
-      </ul>
-      {% if g.admin %}<button class="btn" form="priced">{{ _('Auswahl speichern') }}</button>{% endif %}
-    </div>
-    {% endif %}
-    {% if live %}<figure class="card photo" id="livebild" style="margin-top:var(--s4)">
-      <img id="live" src="{{ url_for('order_camera', link_id=e.id) }}" alt="{{ _('Livebild vom Drucker') }}">
-      <figcaption class="hint">{{ icon('image') }} {{ _('Livebild vom Drucker') }}</figcaption></figure>
-      <script src="{{ url_for('static', filename='camera.js') }}" defer></script>{% endif %}
-    {% if e.photo %}<figure class="card photo" style="margin-top:var(--s4)">
-      <img src="{{ url_for('image', name=e.photo) }}" alt="{{ _('Foto vom fertigen Druck') }}" loading="lazy">
-      <figcaption class="hint">{{ icon('image') }} {{ _('Foto vom fertigen Druck') }}</figcaption></figure>{% endif %}
-    {% if e.video %}<figure class="card photo" style="margin-top:var(--s4)">
-      <video controls preload="metadata" src="{{ url_for('order_video', name=e.video) }}"></video>
-      <figcaption class="hint">{{ icon('image') }} {{ _('Zeitraffer') }}</figcaption></figure>{% endif %}
-
-    {% macro slot_rows(tools, row, column, slots, want_hex) %}
-            {% for t in tools %}{% set want = t.color or want_hex %}{% set choice = saved_slot(row, t.extruder, column) %}
-            <label class="cfs-line"><span class="swatch{% if not want %} random{% endif %}"{% if want %} style="background:{{ want }}"{% endif %}></span><span class="cfs-label{% if tools|length == 1 %} sr-only{% endif %}">{% if tools|length == 1 %}{{ _('Fach') }}{% else %}{{ _('Werkzeug {n}', n=t.extruder) }}{% if t.type %} · {{ _('im G-code: {type}', type=t.type) }}{% endif %}{% endif %}</span>
-              <select name="slot-{{ t.extruder }}" required>{% for s in slots %}<option value="{{ s.slot }}"{% if s.color %} data-color="{{ s.color }}"{% endif %}{% if choice == s.slot or (not choice and want and s.color == want|upper) %} selected{% endif %}>{{ s.slot }}{% if s.type %} · {{ s.type }}{% endif %}{% if s.name %} · {{ s.name }}{% endif %}{% if s.percent is not none %} · {{ s.percent }} %{% endif %}</option>{% endfor %}<option value="ext"{% if choice == "ext" %} selected{% endif %}>{{ _('Spulenhalter') }}</option></select></label>{% endfor %}
-    {% endmacro %}
-    {% set sendable = g.admin and e.status == 'geplant' and machine.configured %}
-    {% macro gcode_upload(open) %}
-      <details class="gc-more"{% if open %} open{% endif %}><summary>{{ icon('plus') }}{{ _('G-code-Dateien hinzufügen') }}</summary>
-      <form method="post" action="{{ url_for('save_gcode', link_id=e.id) }}" enctype="multipart/form-data">
-        <input type="file" name="gcode" accept=".gcode,application/octet-stream" multiple required aria-label="{{ _('G-code-Dateien hinzufügen') }}">
-        <p class="hint">{{ _('Mehrere Dateien möglich, z. B. eine je Druckplatte. Eine Datei mit gleichem Namen wird ersetzt.') }}</p>
-        <button class="btn btn-sm btn-primary">{{ icon('upload') }}{{ _('Hochladen') }}</button>
-      </form></details>
-    {% endmacro %}
-    {% macro gcode_tools(gc, delete_in_form) %}
-          <a class="btn btn-icon" href="{{ url_for('download_gcode', link_id=e.id, gcode_id=gc.id) }}" title="{{ _('Herunterladen') }}" aria-label="{{ _('Herunterladen') }}: {{ gc.name }}">{{ icon('download') }}</a>
-          {% if delete_in_form %}<button class="btn btn-icon" formaction="{{ url_for('delete_gcode', link_id=e.id, gcode_id=gc.id) }}" formnovalidate title="{{ _('G-code entfernen') }}" aria-label="{{ _('G-code entfernen') }}: {{ gc.name }}">{{ icon('trash') }}</button>
-          {% else %}<form method="post" action="{{ url_for('delete_gcode', link_id=e.id, gcode_id=gc.id) }}"><button class="btn btn-icon" title="{{ _('G-code entfernen') }}" aria-label="{{ _('G-code entfernen') }}: {{ gc.name }}">{{ icon('trash') }}</button></form>{% endif %}
-    {% endmacro %}
-    {% if g.admin and e.status != 'abgelehnt' and not sendable %}
-    <section class="card" id="gcode" style="margin-top:var(--s4)">
-      <h3>{{ icon('file') }} {{ _('G-code') }}</h3>
-      {% for gc in gcodes %}<div class="gc-row"><div class="gc-file"><span class="mono">{{ gc.name }}</span></div><div class="gc-act">{{ gcode_tools(gc, False) }}</div></div>
-      {% else %}<p class="hint">{{ _('Hinterleg den geslicten G-code (.gcode, bis 100 MB). Er bleibt am Auftrag und lässt sich später an den Drucker senden.') }}</p>{% endfor %}
-      {{ gcode_upload(not gcodes) }}
-    </section>
-    {% endif %}
-
-    {% if sendable %}
-    <section class="card" id="drucker" style="margin-top:var(--s4)">
-      <h3>{{ icon('upload') }} {{ _('An den Drucker senden') }}</h3>
-      {% if request.args.get('druck') == 'gestartet' %}<p class="ok-msg" role="status">{{ icon('check') }}{{ _('Druck gestartet.') }}</p>{% endif %}
-      {{ printer_state(machine) }}
-      {% if cfs and not cfs.ok %}<p class="hint">{{ _('Die CFS-Fächer sind gerade nicht abrufbar. Ohne Fach startet der Druck nicht.') }}</p>{% endif %}
-      <div id="gcode" class="gc-list">
-      {% for gc in gcodes %}
-      <form class="gc-row gcode-send" method="post" action="{{ url_for('start_print', link_id=e.id) }}">
-        <input type="hidden" name="gcode_id" value="{{ gc.id }}">
-        <div class="gc-file"><span class="mono">{{ gc.name }}</span>{% if gc.sent %}<span class="hint">{{ _('Zuletzt gesendet: {when}', when=gc.sent) }}</span>{% endif %}</div>
-        {% if cfs and cfs.ok %}<div class="gc-slots">{{ slot_rows(gc.tools, gc, 'slots', cfs.slots, e.color_hex) }}</div>{% endif %}
-        <div class="gc-act">
-          {% if not cfs or cfs.ok %}<button class="btn btn-icon btn-primary" title="{{ _('An den Drucker senden') }}" aria-label="{{ _('An den Drucker senden') }}: {{ gc.name }}">{{ icon('go') }}</button>{% endif %}
-          {{ gcode_tools(gc, True) }}
-        </div>
-      </form>
-      {% else %}<p class="hint">{{ _('Hinterleg den geslicten G-code (.gcode, bis 100 MB). Er bleibt am Auftrag und lässt sich später an den Drucker senden.') }}</p>
-      {% endfor %}
-      </div>
-      {{ gcode_upload(False) }}
-      <details class="gc-more"><summary>{{ icon('file') }}{{ _('Andere G-code-Datei') }}</summary>
-      <form method="post" action="{{ url_for('start_print', link_id=e.id) }}" enctype="multipart/form-data">
-        <input type="file" name="gcode" accept=".gcode,application/octet-stream" required aria-label="{{ _('Andere G-code-Datei') }}">
-        {% if cfs and cfs.ok %}
-        <div id="cfs-map" data-one="{{ _('Fach') }}" data-tool="{{ _('Werkzeug {n}', n='__N__') }}" data-type="{{ _('im G-code: {type}', type='__T__') }}" data-want="{{ e.color_hex or '' }}" data-slots="{{ e.print_slots or '' }}">
-          <select id="cfs-proto" hidden>{% for s in cfs.slots %}<option value="{{ s.slot }}"{% if s.color %} data-color="{{ s.color }}"{% endif %}>{{ s.slot }}{% if s.type %} · {{ s.type }}{% endif %}{% if s.name %} · {{ s.name }}{% endif %}{% if s.percent is not none %} · {{ s.percent }} %{% endif %}</option>{% endfor %}<option value="ext">{{ _('Spulenhalter') }}</option></select>
-          <div id="cfs-rows" class="cfs-rows">{{ slot_rows([{'extruder': 1, 'type': '', 'color': ''}], e, 'print_slots', cfs.slots, e.color_hex) }}</div>
-        </div>
-        {% endif %}
-        {% if not cfs or cfs.ok %}<button class="btn btn-sm btn-primary" style="margin-top:var(--s3)">{{ icon('go') }}{{ _('An den Drucker senden') }}</button>{% endif %}
-      </form></details>
-      <p class="hint" style="margin-top:var(--s3)">{{ _('G-code aus Creality Print (.gcode, bis 100 MB). Das CFS-Fach gilt nur für diesen Druck. Der Auftrag bleibt auf „geplant“, bis du ihn als gedruckt markierst.') }}</p>
-      {% if cfs and cfs.ok %}<script src="{{ url_for('static', filename='cfs.js') }}" defer></script>{% endif %}
-    </section>
-    {% endif %}
     {% if g.admin %}
     <form class="card status" method="post" action="{{ url_for('set_status', link_id=e.id) }}" style="margin-top:var(--s4)">
       {% set reject = url_for('set_status', link_id=e.id, status='abgelehnt') %}
@@ -302,13 +210,112 @@
     </form>
     {% endif %}
     {% endif %}
+    {% if parts|length > 1 or (g.admin and parts) %}
+    <div class="card" style="margin-top:var(--s4)">
+      <p class="label-t">{{ icon('file') }} {{ _('3D-Dateien') }}{% if g.admin %} <small>{{ _('(Häkchen: zählt für den Preis)') }}</small>{% endif %}</p>
+      <form id="priced" method="post" action="{{ url_for('price_parts', link_id=e.id) }}"></form>
+      <ul style="list-style:none;padding:0;margin:var(--s3) 0">
+        {% for p in parts %}<li class="row" style="flex-wrap:wrap;align-items:center;gap:var(--s3);margin-bottom:var(--s3)">
+          {% if g.admin %}<input type="checkbox" form="priced" name="priced" value="{{ p.id }}" aria-label="{{ _('Für den Preis zählen: {name}', name=p.file_name) }}"{% if p.priced %} checked{% endif %}>{% endif %}
+          <a class="mono grow" style="overflow-wrap:anywhere{% if p.id == part.id %};font-weight:700{% endif %}" href="{{ url_for('entry', link_id=e.id, part=p.id) }}"{% if p.id == part.id %} aria-current="true"{% endif %}>{{ p.file_name }}</a>
+          {% if p.dims %}<small class="mono">{{ dec(p.dims) }} mm</small>{% endif %}
+          {% if g.admin %}<a href="{{ url_for('model_file', link_id=e.id, part=p.id, download=1) }}" title="{{ _('Datei herunterladen') }}" aria-label="{{ _('Datei herunterladen') }}">{{ icon('download') }}</a>
+          {% if parts|length > 1 or e.url %}<form method="post" action="{{ url_for('delete_part', link_id=e.id, part_id=p.id) }}">
+            <button class="btn" title="{{ _('Datei löschen') }}" aria-label="{{ _('Datei löschen') }}">{{ icon('x') }}</button></form>{% endif %}{% endif %}
+        </li>{% endfor %}
+      </ul>
+      {% if g.admin %}<button class="btn" form="priced">{{ _('Auswahl speichern') }}</button>{% endif %}
+    </div>
+    {% endif %}
+    {% if live %}<figure class="card photo" id="livebild" style="margin-top:var(--s4)">
+      <img id="live" src="{{ url_for('order_camera', link_id=e.id) }}" alt="{{ _('Livebild vom Drucker') }}">
+      <figcaption class="hint">{{ icon('image') }} {{ _('Livebild vom Drucker') }}</figcaption></figure>
+      <script src="{{ url_for('static', filename='camera.js') }}" defer></script>{% endif %}
+    {% if e.photo %}<figure class="card photo" style="margin-top:var(--s4)">
+      <img src="{{ url_for('image', name=e.photo) }}" alt="{{ _('Foto vom fertigen Druck') }}" loading="lazy">
+      <figcaption class="hint">{{ icon('image') }} {{ _('Foto vom fertigen Druck') }}</figcaption></figure>{% endif %}
+    {% if e.video %}<figure class="card photo" style="margin-top:var(--s4)">
+      <video controls preload="metadata" src="{{ url_for('order_video', name=e.video) }}"></video>
+      <figcaption class="hint">{{ icon('image') }} {{ _('Zeitraffer') }}</figcaption></figure>{% endif %}
+
+    {% macro slot_rows(tools, row, column, slots, want_hex) %}
+            {% for t in tools %}{% set want = t.color or want_hex %}{% set choice = saved_slot(row, t.extruder, column) %}
+            <label class="cfs-line"><span class="swatch{% if not want %} random{% endif %}"{% if want %} style="background:{{ want }}"{% endif %}></span><span class="cfs-label">{% if tools|length == 1 %}{{ _('Fach') }}{% else %}{{ _('Werkzeug {n}', n=t.extruder) }}{% if t.type %} · {{ _('im G-code: {type}', type=t.type) }}{% endif %}{% endif %}</span>
+              <select name="slot-{{ t.extruder }}" required>{% for s in slots %}<option value="{{ s.slot }}"{% if s.color %} data-color="{{ s.color }}"{% endif %}{% if choice == s.slot or (not choice and want and s.color == want|upper) %} selected{% endif %}>{{ s.slot }}{% if s.type %} · {{ s.type }}{% endif %}{% if s.name %} · {{ s.name }}{% endif %}{% if s.percent is not none %} · {{ s.percent }} %{% endif %}</option>{% endfor %}<option value="ext"{% if choice == "ext" %} selected{% endif %}>{{ _('Spulenhalter') }}</option></select></label>{% endfor %}
+    {% endmacro %}
+    {% set sendable = g.admin and e.status == 'geplant' and machine.configured %}
+    {% macro gcode_list() %}
+      {% set done = gcodes|selectattr('printed')|list|length %}
+      <details class="gc-box" id="gcode"{% if gcodes|length <= 3 or request.args.get('gc') or request.args.get('druck') %} open{% endif %}>
+      <summary>{{ _('G-code-Dateien: {done} von {n} gedruckt', done=done, n=gcodes|length) }}</summary>
+      {% for gc in gcodes %}
+      <form class="gc-row{% if sendable %} gcode-send{% endif %}{% if gc.printed %} is-printed{% endif %}" method="post" action="{% if sendable %}{{ url_for('start_print', link_id=e.id) }}{% else %}{{ url_for('mark_gcode', link_id=e.id, gcode_id=gc.id) }}{% endif %}">
+        <input type="hidden" name="gcode_id" value="{{ gc.id }}">
+        <details class="gc-item"{% if gcodes|length == 1 %} open{% endif %}>
+        <summary class="gc-file"><span class="mono">{{ gc.name }}</span>
+          {% if gc.printed %}<span class="hint gc-badge">{{ icon('check') }}{{ _('Gedruckt: {when}', when=gc.printed) }}</span>
+          {% elif gc.sent %}<span class="hint">{{ _('Zuletzt gesendet: {when}', when=gc.sent) }}</span>{% endif %}</summary>
+        <div class="gc-body">
+        {% if sendable and cfs and cfs.ok %}<div class="gc-slots">{{ slot_rows(gc.tools, gc, 'slots', cfs.slots, e.color_hex) }}</div>{% endif %}
+        <div class="gc-act">
+          {% if sendable and (not cfs or cfs.ok) %}<button class="btn btn-icon btn-soft" title="{{ _('An den Drucker senden') }}" aria-label="{{ _('An den Drucker senden') }}: {{ gc.name }}">{{ icon('go') }}</button>{% endif %}
+          <button class="btn btn-icon gc-done" name="done" value="{{ '0' if gc.printed else '1' }}" formaction="{{ url_for('mark_gcode', link_id=e.id, gcode_id=gc.id) }}" formnovalidate aria-pressed="{{ 'true' if gc.printed else 'false' }}" title="{{ _('Gedruckt') }}" aria-label="{{ _('Gedruckt') }}: {{ gc.name }}">{{ icon('check') }}</button>
+          <a class="btn btn-icon" href="{{ url_for('download_gcode', link_id=e.id, gcode_id=gc.id) }}" title="{{ _('Herunterladen') }}" aria-label="{{ _('Herunterladen') }}: {{ gc.name }}">{{ icon('download') }}</a>
+          <button class="btn btn-icon" formaction="{{ url_for('delete_gcode', link_id=e.id, gcode_id=gc.id) }}" formnovalidate title="{{ _('G-code entfernen') }}" aria-label="{{ _('G-code entfernen') }}: {{ gc.name }}">{{ icon('trash') }}</button>
+        </div>
+        </div>
+        </details>
+      </form>
+      {% endfor %}
+      </details>
+    {% endmacro %}
+    {% macro gcode_upload(open) %}
+      <details class="gc-more"{% if open %} open{% endif %}><summary>{{ icon('plus') }}{{ _('G-code-Dateien hinzufügen') }}</summary>
+      <form method="post" action="{{ url_for('save_gcode', link_id=e.id) }}" enctype="multipart/form-data">
+        <input type="file" name="gcode" accept=".gcode,application/octet-stream" multiple required aria-label="{{ _('G-code-Dateien hinzufügen') }}">
+        <p class="hint">{{ _('Mehrere Dateien möglich, z. B. eine je Druckplatte. Eine Datei mit gleichem Namen wird ersetzt.') }}</p>
+        <button class="btn btn-sm btn-soft">{{ icon('upload') }}{{ _('Hochladen') }}</button>
+      </form></details>
+    {% endmacro %}
+    {% if g.admin and e.status != 'abgelehnt' and not sendable %}
+    <section class="card" style="margin-top:var(--s4)">
+      <h3>{{ icon('file') }} {{ _('G-code') }}</h3>
+      {% if gcodes %}{{ gcode_list() }}{% else %}<p class="hint" id="gcode">{{ _('Hinterleg den geslicten G-code (.gcode, bis 100 MB). Er bleibt am Auftrag und lässt sich später an den Drucker senden.') }}</p>{% endif %}
+      {{ gcode_upload(not gcodes) }}
+    </section>
+    {% endif %}
+
+    {% if sendable %}
+    <section class="card" id="drucker" style="margin-top:var(--s4)">
+      <h3>{{ icon('upload') }} {{ _('An den Drucker senden') }}</h3>
+      {% if request.args.get('druck') == 'gestartet' %}<p class="ok-msg" role="status">{{ icon('check') }}{{ _('Druck gestartet.') }}</p>{% endif %}
+      {{ printer_state(machine) }}
+      {% if cfs and not cfs.ok %}<p class="hint">{{ _('Die CFS-Fächer sind gerade nicht abrufbar. Ohne Fach startet der Druck nicht.') }}</p>{% endif %}
+      {% if gcodes %}{{ gcode_list() }}{% else %}<p class="hint" id="gcode">{{ _('Hinterleg den geslicten G-code (.gcode, bis 100 MB). Er bleibt am Auftrag und lässt sich später an den Drucker senden.') }}</p>{% endif %}
+      {{ gcode_upload(False) }}
+      <details class="gc-more"{% if not gcodes %} open{% endif %}><summary>{{ icon('file') }}{{ _('Andere G-code-Datei') if gcodes else _('G-code-Datei') }}</summary>
+      <form method="post" action="{{ url_for('start_print', link_id=e.id) }}" enctype="multipart/form-data">
+        <input type="file" name="gcode" accept=".gcode,application/octet-stream" required aria-label="{{ _('G-code-Datei') }}">
+        {% if cfs and cfs.ok %}
+        <div id="cfs-map" data-one="{{ _('Fach') }}" data-tool="{{ _('Werkzeug {n}', n='__N__') }}" data-type="{{ _('im G-code: {type}', type='__T__') }}" data-want="{{ e.color_hex or '' }}" data-slots="{{ e.print_slots or '' }}">
+          <select id="cfs-proto" hidden>{% for s in cfs.slots %}<option value="{{ s.slot }}"{% if s.color %} data-color="{{ s.color }}"{% endif %}>{{ s.slot }}{% if s.type %} · {{ s.type }}{% endif %}{% if s.name %} · {{ s.name }}{% endif %}{% if s.percent is not none %} · {{ s.percent }} %{% endif %}</option>{% endfor %}<option value="ext">{{ _('Spulenhalter') }}</option></select>
+          <div id="cfs-rows" class="cfs-rows">{{ slot_rows([{'extruder': 1, 'type': '', 'color': ''}], e, 'print_slots', cfs.slots, e.color_hex) }}</div>
+        </div>
+        <p class="hint">{{ _('Fach im CFS. Die Zuordnung gilt nur für diesen Druck.') }}</p>
+        {% endif %}
+        {% if not cfs or cfs.ok %}<button class="btn btn-sm btn-soft" style="margin-top:var(--s3)">{{ icon('go') }}{{ _('An den Drucker senden') }}</button>{% endif %}
+      </form></details>
+      <p class="hint" style="margin-top:var(--s3)">{{ _('G-code aus Creality Print (.gcode, bis 100 MB). Das CFS-Fach gilt nur für diesen Druck. Der Auftrag bleibt auf „geplant“, bis du ihn als gedruckt markierst.') }}</p>
+      {% if cfs and cfs.ok %}<script src="{{ url_for('static', filename='cfs.js') }}" defer></script>{% endif %}
+    </section>
+    {% endif %}
     {{ talk() }}
   </div>
 
   <aside class="rise" style="--i:2">
     <div class="card">{{ specs() }}
       <div class="actions">
-        {% if g.admin and parts|length == 1 %}<a class="btn btn-primary btn-wide" href="{{ url_for('model_file', link_id=e.id, download=1) }}">{{ icon('download') }}{{ _('Datei herunterladen') }}</a>{% endif %}
+        {% if g.admin and parts|length == 1 %}<a class="btn btn-soft btn-wide" href="{{ url_for('model_file', link_id=e.id, download=1) }}">{{ icon('download') }}{{ _('Datei herunterladen') }}</a>{% endif %}
         {% for name, files in slicers %}
         {% if files|length == 1 %}<a class="btn btn-wide" href="{{ files[0][1] }}">{{ icon('external') }}{{ _('In {name} öffnen', name=name) }}</a>
         {% else %}<details><summary class="btn btn-wide">{{ icon('external') }}{{ _('In {name} öffnen', name=name) }}</summary>

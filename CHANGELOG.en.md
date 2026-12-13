@@ -9,18 +9,41 @@ All notable changes to PleasePrintit. Versions follow [Semantic Versioning](http
 ### Added
 - **Pickup:** After “Printed”, the workshop can suggest two to four pickup times instead of shipping. The friend picks one, and the workshop then marks the request as picked up.
 - **Push notifications in the app:** When PleasePrintit runs on HTTPS, each friend turns on push for their device in the profile and gets status changes and messages as notifications, without an extra app. The workshop turns on push under Settings → Notifications and gets new requests and comments. On iPhone and iPad the app must be added to the home screen first (iOS 16.4 or later).
-- **Several G-code files per request:** The workshop stores any number of sliced G-code files with a request (e.g. one per build plate, up to 20), downloads them, replaces one by uploading a file with the same name, or removes them one by one. Each file is sent to the printer on its own and remembers its own CFS spool assignment.
 
 ### Changed
-- **Size check on upload:** Models that only fit the print bed when rotated are no longer rejected. 3MF projects from the slicer (Bambu Studio, OrcaSlicer) with several plates are checked plate by plate instead of as one big block. If the whole thing doesn’t fit but each part does on its own, there is only a notice and the workshop decides.
-- **More compact G-code list:** Under “Send to printer” each G-code file is one row with its CFS slot and small buttons to send, download and remove it. Upload and “Other G-code file” are collapsed, and the duplicate G-code card is gone.
 - **Larger preview image:** Hovering over a preview image in the request list shows it large and uncropped next to it.
 
 ### Fixed
 - **Replace preview image:** If a request already has a photo of the finished print, the workshop now replaces it together with the preview image. Until now the request kept showing the old photo.
 - **Replace preview image:** A newly uploaded preview image shows up right away instead of the browser keeping the old one from its cache.
 - **Up to date right after updates:** CSS and scripts carry their version in the address, so browsers and the installed app show the new look right after an update instead of the old one from the cache.
-- **G-code list:** The send, download and remove buttons now sit flush with the slot dropdown instead of slightly below it, including in the “Aurora” design.
+
+## [1.17.0] – 2026-12-13
+
+### Added
+- **“How it works”:** A help page for beginners, readable without signing in, with the tabs FAQ, House rules and The printer (your own text, a table of technical data, largest print size, filaments in stock). All texts can be edited under **Settings → Workshop**, and addresses become links. The idea comes from elpatron68’s onboarding site, thank you!
+- **Start card and welcome:** New friends see three steps to their first print. The workshop can show its own welcome text on the sign-in page.
+- **G-code “printed”:** Each file can be ticked off as printed. When the printer reports “complete” through Moonraker, this happens by itself.
+- **Demo mode (`DEMO=1`):** for a public showcase. Requests can be viewed and worked on; settings, mail, links and new accounts are locked.
+
+### Changed
+- **G-code list:** compact and collapsible, each file on its own by its title. The slot selection stays readable with several tools. Thanks to elpatron68 for the suggestion and the template.
+- **Settings:** “Workshop” has a second row of tabs: General, Welcome and help, Prices and payment, Backup.
+- **Headings:** “Workshop -- settings” instead of the middle dot.
+
+## [1.16.0] – 2026-12-11
+
+### Added
+- **Several G-code files per request:** The workshop stores any number of sliced G-code files with a request (e.g. one per build plate, up to 20), downloads them, replaces one by uploading a file with the same name, or removes them one by one. Each file is sent to the printer on its own and remembers its own CFS spool assignment.
+- **Privacy page adapts:** If the workshop uses ntfy (for friends or for itself) or a friend has entered an Apprise address, the privacy page automatically appends a matching paragraph to your own text (German, English, French). A hint appears where it is entered in the profile and in the settings, and the profile text “What is stored” now also names the ntfy topic and the Apprise address.
+
+### Changed
+- **Statistics:** Empty months are gone. Earlier years appear as one “Total 2025” row, the current year by month. This also applies on the profile.
+- **Interface polish:** On the request page “Next step” sits above the 3D files, only “Accept” is bright orange and secondary actions are muted. Small headings use normal case, the radio buttons in the profile line up, the sign-in page has a wider headline, and the “no notifications” hint is a single line that no longer shows on the profile.
+- **Dependencies:** `apprise` 2.4.0 and `cryptography` 51.0.1 (Dependabot, #36 and #37), checked with `pip-audit`.
+- **Size check on upload:** Models that only fit the print bed when rotated are no longer rejected. 3MF projects from the slicer (Bambu Studio, OrcaSlicer) with several plates are checked plate by plate instead of as one big block. If the whole thing doesn’t fit but each part does on its own, there is only a notice and the workshop decides.
+
+### Fixed
 
 ## [1.15.0] – 2026-12-09
 
@@ -258,7 +281,9 @@ First self-hosting release.
 - Tests, compose validation and a Docker test run via GitHub Actions, Dependabot for dependencies.
 - MIT license, `SECURITY.md`, issue templates and `AGENTS.md`.
 
-[Unreleased]: https://github.com/neodk2004/pleaseprintit/compare/v1.15.0...HEAD
+[Unreleased]: https://github.com/neodk2004/pleaseprintit/compare/v1.17.0...HEAD
+[1.17.0]: https://github.com/neodk2004/pleaseprintit/compare/v1.16.0...v1.17.0
+[1.16.0]: https://github.com/neodk2004/pleaseprintit/compare/v1.15.0...v1.16.0
 [1.15.0]: https://github.com/neodk2004/pleaseprintit/compare/v1.14.2...v1.15.0
 [1.14.2]: https://github.com/neodk2004/pleaseprintit/compare/v1.13.0...v1.14.2
 [1.13.0]: https://github.com/neodk2004/pleaseprintit/compare/v1.11.3...v1.13.0

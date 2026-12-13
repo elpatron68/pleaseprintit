@@ -82,7 +82,7 @@ p{margin:0 0 var(--s3)}
 a{color:var(--signal);text-underline-offset:3px}
 small,.muted{color:var(--ink-2)}
 .mono,.nr{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
-.eyebrow{font-family:var(--font-mono);font-size:.75rem;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-2)}
+.eyebrow{font-family:var(--font-mono);font-size:.75rem;color:var(--ink-2)}
 :focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:4px}
 .icon{width:1.15em;height:1.15em;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
@@ -102,7 +102,7 @@ small,.muted{color:var(--ink-2)}
   transition:background-color var(--t-fast) var(--ease),color var(--t-fast) var(--ease)}
 .nav a:hover,.nav button:hover{background:var(--surface-2);color:var(--ink)}
 .nav a[aria-current]{color:var(--ink);background:var(--surface-2)}
-.role{font:600 .7rem/1 var(--font-mono);letter-spacing:.1em;text-transform:uppercase;padding:.35rem .55rem;border-radius:99px;
+.role{font:600 .75rem/1 var(--font-mono);padding:.35rem .55rem;border-radius:99px;
   background:var(--signal-soft);color:var(--signal);margin-right:var(--s2)}
 @media (max-width:560px){.nav .label,.brand span{display:none}}
 
@@ -276,8 +276,8 @@ label,.label-t{display:block;font-weight:600;font-size:.9rem;margin:0 0 .35rem}
 .auth .art::before{content:"";position:absolute;inset:0;
   background-image:linear-gradient(rgba(255,255,255,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.05) 1px,transparent 1px);background-size:32px 32px}
 .auth .art > *{position:relative}
-.auth .art h1{color:#fff;max-width:14ch}
-.auth .art p{color:rgba(255,255,255,.7);max-width:38ch}
+.auth .art h1{color:#fff;max-width:22ch;text-wrap:balance}
+.auth .art p{color:rgba(255,255,255,.7);max-width:30rem;text-wrap:balance}
 .auth .form{display:grid;place-items:center;padding:var(--s6) var(--s4)}
 .auth .form > div{width:100%;max-width:22rem}
 .empty{text-align:center;padding:var(--s7) var(--s4);color:var(--ink-2)}
@@ -397,7 +397,7 @@ details.card form{padding:var(--s4)}
 .dropzone input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer}
 .dropzone{position:relative}
 .dropzone .file{font:500 .85rem var(--font-mono);color:var(--ink)}
-.or-line{display:flex;align-items:center;gap:var(--s3);color:var(--ink-3);font:500 .75rem var(--font-mono);letter-spacing:.1em;text-transform:uppercase;margin:var(--s4) 0}
+.or-line{display:flex;align-items:center;gap:var(--s3);color:var(--ink-3);font:500 .75rem var(--font-mono);margin:var(--s4) 0}
 .or-line::before,.or-line::after{content:"";flex:1;border-top:1px solid var(--line)}
 .picker-group + .picker-group{margin-top:var(--s4)}
 
@@ -714,22 +714,50 @@ textarea{min-height:8rem;resize:vertical;line-height:1.5;font-size:.92rem}
 #cfs-proto[hidden]{display:none}
 
 .people .warn{color:var(--abgelehnt,#e5484d);font-weight:600}
-/* G-code-Liste: eine Zeile je Datei, Fächer darunter, kleine Icon-Knöpfe rechts */
-.gc-row{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"file act" "slots act";gap:.3rem .75rem;align-items:center;padding:.6rem 0;border-top:1px solid var(--line)}
-.gc-row:first-child{border-top:0}
-.gc-file{grid-area:file;display:flex;flex-wrap:wrap;align-items:baseline;gap:.1rem .6rem;min-width:0}
-.gc-file .mono{overflow-wrap:anywhere;font-size:.9rem}
-.gc-file .hint{margin:0;font-size:.78rem}
-.gc-slots{grid-area:slots;min-width:0}
-.gc-slots .cfs-line{margin:0;gap:var(--s2)}
-.gc-slots .cfs-line + .cfs-line{margin-top:.3rem}
-.gc-slots select{min-height:34px;padding-top:0;padding-bottom:0;font-size:.85rem}
-.gc-act{grid-area:act;align-self:end;display:flex;gap:.3rem;align-items:center}
-.gc-act form{margin:0}
-.btn.btn-icon{min-height:34px;width:34px;padding:0;flex:none}
-.gc-list{border-bottom:1px solid var(--line);margin-bottom:var(--s3)}
-.gc-more{margin-top:var(--s2)}
-.gc-more summary{display:inline-flex;align-items:center;gap:.4rem;cursor:pointer;font-weight:600;font-size:.9rem;color:var(--ink-2);padding:.3rem 0}
-.gc-more summary:hover{color:var(--ink)}
-.gc-more[open] summary{margin-bottom:var(--s2)}
+
+/* Nebenaktionen: gedämpftes Orange (steht am Ende, damit es auch in den anderen Designs gilt) */
+.btn.btn-soft{background:color-mix(in srgb,var(--signal) 22%,var(--surface));border-color:transparent;color:var(--ink)}
+.btn.btn-soft:hover{background:color-mix(in srgb,var(--signal) 34%,var(--surface))}
+/* Auswahlpunkte: Text bleibt neben dem Punkt, auch wenn er umbricht */
+label.opt{display:flex;gap:var(--s2);align-items:flex-start}
+label.opt input{flex:none;margin:.2em 0 0}
+.months .year th,.months .year td{font-weight:600}
+/* G-code-Liste: einklappbar, je Datei Name, Fächer (volle Breite, wenn es eng wird) und Icon-Knöpfe */
+.gc-box>summary,.gc-more>summary{cursor:pointer;font-weight:600;font-size:.9rem;padding:.4rem 0}
+.gc-more>summary{display:flex;align-items:center;gap:.4rem;color:var(--ink-2)}
 .gc-more .hint{margin:.4rem 0}
+.gc-row{padding:.35rem 0;border-top:1px solid var(--line)}
+.gc-file{cursor:pointer;padding:.15rem 0}
+.gc-file .hint{display:inline-flex;align-items:center;gap:.25rem;margin-left:.6rem;vertical-align:middle}
+.gc-body{display:flex;flex-wrap:wrap;align-items:flex-end;gap:.4rem .75rem;padding:.4rem 0 .25rem}
+.gc-file .mono{overflow-wrap:anywhere;font-size:.9rem}
+.gc-file .hint{font-size:.78rem}
+.gc-slots{flex:1 1 16rem;min-width:0}
+.gc-slots .cfs-line{flex-wrap:wrap;margin:0;gap:.2rem var(--s2)}
+.gc-slots .cfs-line + .cfs-line{margin-top:.4rem}
+.gc-slots select{flex:1 1 13rem;min-height:34px;padding-top:0;padding-bottom:0;font-size:.85rem}
+.gc-act{display:flex;gap:.3rem;margin-left:auto}
+.btn.btn-icon{min-height:34px;width:34px;padding:0;flex:none}
+.gc-file .hint.gc-badge{color:var(--gedruckt);background:var(--gedruckt-bg);padding:.1rem .5rem;border-radius:var(--r-sm);font-weight:600}
+.btn.gc-done[aria-pressed=true]{background:var(--gedruckt-bg);border-color:var(--gedruckt);color:var(--gedruckt)}
+.gc-row.is-printed .gc-file .mono{color:var(--gedruckt)}
+/* Hilfeseite, Begrüßung und Startkarte für neue Freunde */
+.help-text{white-space:pre-line;line-height:1.65}
+.help-block{margin-bottom:var(--s4)}
+.help-part{border-top:1px solid var(--line)}
+.help-part:first-of-type{border-top:0}
+.help-part summary{cursor:pointer;padding:.6rem 0}
+.help-part summary h3{display:inline;margin:0}
+.help-part .help-text{margin:0 0 var(--s3)}
+.start-steps{list-style:none;padding:0;margin:var(--s4) auto;max-width:26rem;text-align:left}
+.start-steps li{display:flex;gap:var(--s3);margin-bottom:var(--s3)}
+.start-steps .step-n{flex:none}
+.help-color{display:inline-flex;align-items:center;gap:.3rem;margin-left:.6rem}
+.help-stock{margin:var(--s4) 0 var(--s2)}
+.specs-table{width:100%;border-collapse:collapse}
+.specs-table th,.specs-table td{text-align:left;vertical-align:top;padding:.4rem .6rem .4rem 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.specs-table th{width:40%;font-weight:600}
+.specs-table .specs-group{padding-top:var(--s3);color:var(--ink-2)}
+/* zweite Reiterreihe: kleiner als die erste */
+.subtabs{margin:0;flex-wrap:wrap}
+.subtabs .tab{min-height:32px;font-size:.85rem}

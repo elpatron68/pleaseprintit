@@ -2,7 +2,7 @@
 {% from "_macros.html" import icon with context %}
 {% block title %}{{ _('Einstellungen') }} · {% endblock %}
 {% block body %}
-<div class="pagehead rise"><div><p class="eyebrow">{{ _('Werkstatt · Einstellungen') }}</p><h1>{{ _('Einstellungen') }}</h1></div></div>
+<div class="pagehead rise"><div><p class="eyebrow">{{ _('Werkstatt -- Einstellungen') }}</p><h1>{{ _('Einstellungen') }}</h1></div></div>
 
 {# Tabs ohne JavaScript: ?tab=…; nach dem Speichern führt der Server zurück in denselben Tab #}
 <nav class="tabs rise" aria-label="{{ _('Bereiche der Einstellungen') }}">
@@ -61,6 +61,11 @@
 </section>
 
 {% elif tab == 'werkstatt' %}
+<nav class="tabs subtabs rise" style="grid-column:1/-1" aria-label="{{ _('Bereiche der Werkstatt') }}">
+  {% for key, label in [('allgemein', _('Allgemein')), ('hilfe', _('Begrüßung und Hilfe')), ('preise', _('Preise und Zahlung')), ('sicherung', _('Sicherung'))] %}
+  <a class="tab" href="{{ url_for('settings', tab='werkstatt', sub=key) }}"{% if sub == key %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+</nav>
+{% if sub == 'allgemein' %}
 <section class="card rise" style="--i:1">
   <h3>{{ icon('archive') }} {{ _('Archiv') }}</h3>
   <p class="hint" style="margin-bottom:var(--s3)">{{ _('Gedruckte und abgelehnte Aufträge verschwinden nach so vielen Tagen aus der Warteschlange und liegen im Archiv, mit Suche. 0 = nie automatisch, nur per Knopf.') }}</p>
@@ -88,20 +93,46 @@
 </section>
 
 <section class="card rise" style="--i:1">
-  <h3>{{ icon('coin') }} {{ _('Währung') }}</h3>
-  <p class="hint" style="margin-bottom:var(--s3)">{{ _('Für Preise, Guthaben und Mails. Gespeicherte Auftragsbeträge und manuelle Preise werden nicht umgerechnet. Bambuddy-Preise werden beim nächsten Abgleich neu übernommen.') }}</p>
-  <form class="row" method="post" action="{{ url_for('save_currency') }}">
-    <label style="max-width:14rem">{{ _('Währung') }} <select name="currency">{% for c in currencies %}<option value="{{ c }}"{% if c == cur_code() %} selected{% endif %}>{{ c }}</option>{% endfor %}</select></label>
-    <button class="btn btn-primary">{{ _('Speichern') }}</button>
-  </form>
-</section>
-
-<section class="card rise" style="--i:1">
   <h3>{{ icon('layers') }} {{ _('Limit offener Aufträge') }}</h3>
   <p class="hint" style="margin-bottom:var(--s3)">{{ _('So viele Aufträge darf ein Freund gleichzeitig offen haben (neu oder geplant). Die Werkstatt hat kein Limit.') }}</p>
   <form class="row" method="post" action="{{ url_for('save_bed') }}">
     <label style="max-width:14rem">{{ _('Offene Aufträge pro Freund') }} <input type="number" name="max_open" min="1" max="1000" step="1"
       value="{{ max_open }}" inputmode="numeric"></label>
+    <button class="btn btn-primary">{{ _('Speichern') }}</button>
+  </form>
+</section>
+
+{% elif sub == 'hilfe' %}
+<section class="card rise" id="hilfe-texte" style="--i:1">
+  <h3>{{ icon('info') }} {{ _('Begrüßung und Hilfe') }}</h3>
+  <p class="hint" style="margin-bottom:var(--s3)">{{ _('Alles ist freiwillig. Die Hilfeseite ist ohne Anmeldung lesbar, schreib dort nichts Privates hinein. In eigenen Texten gilt: Leerzeile = neuer Abschnitt, erste Zeile = Überschrift. Adressen mit https:// werden anklickbar, mit eigenem Wort so: [Wort](https://…). Eigene Texte erscheinen nur in der Sprache, in der du sie schreibst.') }}</p>
+  <form method="post" action="{{ url_for('save_help') }}">
+    <div class="field"><label for="hello">{{ _('Begrüßung auf der Anmeldeseite') }}</label>
+      <textarea id="hello" name="hello_text" maxlength="600" style="min-height:5rem">{{ hello }}</textarea>
+      <p class="hint">{{ _('Leer = keine Begrüßung.') }}</p></div>
+    <div class="field"><label for="tips">{{ _('Einsteiger-Tipps') }}</label>
+      <textarea id="tips" name="help_text" maxlength="6000" rows="14">{{ help_text }}</textarea>
+      <p class="hint">{{ _('Leer oder unverändert = Standardtext in der Sprache des Besuchers.') }}</p></div>
+    <div class="field"><label for="rules">{{ _('Hausregeln, Kosten, Abholung') }}</label>
+      <textarea id="rules" name="house_rules" maxlength="6000" placeholder="{{ _('Kosten') }}&#10;{{ _('Ich nehme nur, was Material und Strom kosten.') }}&#10;&#10;{{ _('Abholung') }}&#10;{{ _('Nach Absprache.') }}">{{ house_rules }}</textarea>
+      <p class="hint">{{ _('Der graue Text ist nur ein Beispiel. Leer = kein Reiter.') }}</p></div>
+    <div class="field"><label for="printer-text">{{ _('Der Drucker') }}</label>
+      <textarea id="printer-text" name="printer_text" maxlength="6000">{{ printer_text }}</textarea>
+      <p class="hint">{{ _('Freiwillig. Druckgröße und vorrätige Filamente erscheinen dort von selbst.') }}</p></div>
+    <div class="field"><label for="specs">{{ _('Technische Daten') }}</label>
+      <textarea id="specs" name="printer_specs" maxlength="3000" placeholder="{{ _('Düsentemperatur: bis 300 °C') }}&#10;{{ _('Druckbett: bis 100 °C') }}&#10;{{ _('Materialien: PLA, PETG, ABS') }}&#10;{{ _('Düse: 0,4 mm') }}">{{ printer_specs }}</textarea>
+      <p class="hint">{{ _('Eine Zeile je Eintrag, „Name: Wert“. Daraus wird eine Tabelle. Leer = keine Tabelle.') }}</p></div>
+    <div class="row"><button class="btn btn-primary">{{ _('Speichern') }}</button>
+      <a class="btn" href="{{ url_for('help_page') }}">{{ _("So funktioniert's") }}</a></div>
+  </form>
+</section>
+
+{% elif sub == 'preise' %}
+<section class="card rise" style="--i:1">
+  <h3>{{ icon('coin') }} {{ _('Währung') }}</h3>
+  <p class="hint" style="margin-bottom:var(--s3)">{{ _('Für Preise, Guthaben und Mails. Gespeicherte Auftragsbeträge und manuelle Preise werden nicht umgerechnet. Bambuddy-Preise werden beim nächsten Abgleich neu übernommen.') }}</p>
+  <form class="row" method="post" action="{{ url_for('save_currency') }}">
+    <label style="max-width:14rem">{{ _('Währung') }} <select name="currency">{% for c in currencies %}<option value="{{ c }}"{% if c == cur_code() %} selected{% endif %}>{{ c }}</option>{% endfor %}</select></label>
     <button class="btn btn-primary">{{ _('Speichern') }}</button>
   </form>
 </section>
@@ -186,6 +217,7 @@
   </form>
 </section>
 
+{% elif sub == 'sicherung' %}
 <section class="card rise" id="sicherung" style="--i:3">
   <h3>{{ icon('layers') }} {{ _('Sicherung des Systems') }}</h3>
   <p class="hint" style="margin-bottom:var(--s3)">{{ _('Konten, Aufträge, Einstellungen, Guthaben und Bilder. 3D-Dateien sind nicht enthalten. Die Datei enthält E-Mail-Adressen und Passwort-Hashes, bewahre sie sicher auf.') }}</p>
@@ -202,6 +234,8 @@
     <button class="btn">{{ _('Wiederherstellen') }}</button>
   </form>
 </section>
+
+{% endif %}
 
 {% elif tab == 'meldungen' %}
 <section class="card rise" id="benachrichtigung" style="--i:2">
@@ -232,7 +266,7 @@
       {% if ntfy_token in ('db', 'broken') %}<label><input type="checkbox" name="clear_token" value="1"> {{ _('Entfernen') }}</label>{% endif %}</div>
     <div class="field"><label for="ntfy-friends">{{ _('ntfy-Server für deine Freunde (optional)') }}</label>
       <input id="ntfy-friends" type="url" name="ntfy_friends" maxlength="300" value="{{ ntfy_friends }}" placeholder="https://ntfy.sh">
-      <p class="hint">{{ _('Wenn du hier einen Server einträgst, können Freunde in ihrem Profil ein eigenes Thema angeben und bekommen darüber Meldungen zu ihren Aufträgen. Ist es dein eigener Server mit Zugang, gilt dein Zugang auch für sie. Leer = Freunde können ntfy nicht nutzen.') }}</p></div>
+      <p class="hint">{{ _('Wenn du hier einen Server einträgst, können Freunde in ihrem Profil ein eigenes Thema angeben und bekommen darüber Meldungen zu ihren Aufträgen. Ist es dein eigener Server mit Zugang, gilt dein Zugang auch für sie. Leer = Freunde können ntfy nicht nutzen.') }} {{ _('Sobald hier ein Server steht, hängt die Datenschutzseite automatisch einen Absatz dazu an.') }}</p></div>
     <label><input type="checkbox" name="mute" value="1"{% if ntfy_mute %} checked{% endif %}> {{ _('Push-Nachrichten pausieren (Adresse bleibt gespeichert)') }}</label>
     <div class="row" style="margin-top:var(--s3)">
       <button class="btn btn-primary">{{ _('Speichern') }}</button>
@@ -407,6 +441,9 @@
 
     <div class="field" style="margin-top:var(--s5)"><label for="lg-ds">{{ _('Datenschutz') }}</label>
       <textarea id="lg-ds" name="datenschutz" rows="14" maxlength="10000">{{ datenschutz or template }}</textarea>
+      <p class="hint">{{ _('Nutzt jemand ntfy oder Apprise, hängt die Seite dafür automatisch einen Absatz an deinen Text an (siehe Vorschau). Er steht nicht in diesem Feld.') }}</p>
+      {% if privacy_extra %}<details><summary class="hint" style="cursor:pointer">{{ _('Wird automatisch angehängt') }}</summary><p class="legal-text hint">{{ privacy_extra }}</p></details>
+      {% else %}<p class="hint">{{ _('Im Moment nutzt niemand ntfy oder Apprise, also hängt die Seite nichts an.') }}</p>{% endif %}
       {% if not datenschutz %}<p class="hint">{{ _('Noch nicht gespeichert – oben steht die Vorlage. Lies sie einmal durch, pass sie an und speichere.') }}</p>{% else %}
       <p class="hint"><a href="{{ url_for('legal', page='datenschutz') }}" target="_blank">{{ _('Datenschutz ansehen') }} {{ icon('external') }}</a></p>{% endif %}</div>
     <button class="btn btn-primary">{{ _('Speichern') }}</button>

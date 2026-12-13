@@ -11,6 +11,6 @@
 <section class="form"><div class="rise">
   <div class="brand mobile-only" style="margin-bottom:var(--s5)">{{ logo(36) }}<span>{{ brandname() }}</span></div>
   {% block form %}{% endblock %}
-  <div class="legal-links"><a href="{{ url_for('legal', page='impressum') }}">{{ _('Impressum') }}</a><span aria-hidden="true">·</span><a href="{{ url_for('legal', page='datenschutz') }}">{{ _('Datenschutz') }}</a><span aria-hidden="true">·</span>{{ langs() }}</div>
+  <div class="legal-links"><a href="{{ url_for('help_page') }}">{{ _("So funktioniert's") }}</a><span aria-hidden="true">·</span><a href="{{ url_for('legal', page='impressum') }}">{{ _('Impressum') }}</a><span aria-hidden="true">·</span><a href="{{ url_for('legal', page='datenschutz') }}">{{ _('Datenschutz') }}</a><span aria-hidden="true">·</span>{{ langs() }}</div>
 </div></section>
 {% endblock %}

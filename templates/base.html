@@ -32,12 +32,14 @@
     {% else %}
     <a href="{{ url_for('profile') }}" aria-label="{{ _('Profil') }}"{% if ep == 'profile' %} aria-current="page"{% endif %}>{{ icon('user') }}<span class="label">{{ _('Profil') }}</span></a>
     {% endif %}
+    {% if not g.admin %}<a href="{{ url_for('help_page') }}" aria-label="{{ _("So funktioniert's") }}" title="{{ _("So funktioniert's") }}"{% if ep == 'help_page' %} aria-current="page"{% endif %}>{{ icon('info') }}</a>{% endif %}
     <button type="button" data-theme-toggle aria-label="{{ _('Hell/Dunkel umschalten') }}">{{ icon('moon') }}</button>
     <form method="post" action="{{ url_for('logout') }}"><button aria-label="{{ _('Abmelden') }}">{{ icon('logout') }}<span class="label">{{ _('Abmelden') }}</span></button></form>
   </nav>
 </div></header>
 {% endif %}
 <main id="inhalt" class="{% block main_class %}{% endblock %}">
+{% if demo and not self.main_class() %}<p class="hint" role="note" style="margin:0 0 var(--s4)">{{ icon('info') }} {{ _('Demo: Hier kannst du alles ausprobieren. Die Daten werden regelmäßig zurückgesetzt, bitte trage nichts Echtes ein.') }}</p>{% endif %}
 {% if error and not self.main_class() %}<p class="err" role="alert">{{ icon('info') }}{{ error }}</p>{% endif %}
 {% if g.admin or g.user %}
 <aside id="homescreen" class="card" style="margin-bottom:var(--s4)" hidden>
@@ -53,10 +55,8 @@
   </div>
 </aside>
 {% endif %}
-{% if g.user and not has_way(g.user) %}
-<aside class="card" role="note" style="margin-bottom:var(--s4)">
-  <p style="margin:0">{{ icon('info') }} {{ _('Du bekommst keine Meldungen zu deinen Aufträgen. Schau selbst im Auftrag nach dem Status – oder hinterlege in deinem Profil einen Weg, über den wir dich erreichen.') }} <a href="{{ url_for('profile') }}">{{ _('Zum Profil') }}</a></p>
-</aside>
+{% if g.user and request.endpoint != 'profile' and not has_way(g.user) %}
+<p class="hint" role="note" style="margin:0 0 var(--s4)">{{ icon('info') }} {{ _('Du bekommst keine Meldungen zu deinen Aufträgen.') }} <a href="{{ url_for('profile') }}">{{ _('Benachrichtigung einrichten') }}</a></p>
 {% endif %}
 {% block body %}{% endblock %}
 </main>

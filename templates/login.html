@@ -1,8 +1,10 @@
 {% extends "_auth.html" %}
 {% from "_macros.html" import icon with context %}
 {% block form %}
-<p class="eyebrow">{{ _('Privat · nur auf Einladung') }}</p>
+<p class="eyebrow">{{ _('Privat -- nur auf Einladung') }}</p>
 <h2 style="margin:.3rem 0 var(--s5)">{{ _('Anmelden') }}</h2>
+{% set hello = hello_text() %}
+{% if hello %}<p class="help-text" style="margin-bottom:var(--s5)">{{ hello|links }}</p>{% endif %}
 {% if request.values.next %}<p class="hint" style="margin:calc(-1 * var(--s3)) 0 var(--s4)">{{ _('Melde dich an, dann geht es direkt weiter – genau dorthin, wo du hinwolltest.') }}</p>{% endif %}
 {% if error %}<p class="err" role="alert">{{ icon('info') }}{{ error }}</p>{% endif %}
 <form method="post" action="{{ url_for('login') }}">
@@ -14,5 +16,6 @@
     <p class="hint" style="text-align:right"><a href="{{ url_for('forgot') }}">{{ _('Passwort vergessen?') }}</a></p></div>
   <button class="btn btn-primary btn-wide">{{ _('Anmelden') }}</button>
 </form>
+{% if demo %}<p class="hint" style="margin-top:var(--s4)">{{ _('Demo-Zugänge: Werkstatt admin / demo1234, Freundin clara / demo1234.') }}</p>{% endif %}
 <p class="hint" style="margin-top:var(--s4)">{{ _('Noch kein Konto? Du brauchst einen Einladungslink von der Werkstatt.') }}</p>
 {% endblock %}

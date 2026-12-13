@@ -3,7 +3,7 @@
 {% block title %}{{ _('Freunde') }} · {% endblock %}
 {% block body %}
 <div class="pagehead rise">
-  <div><p class="eyebrow">{{ _('Werkstatt · Zugänge') }}</p><h1>{{ _('Freunde') }}<span class="count">{{ '%02d'|format(people|length) }}</span></h1></div>
+  <div><p class="eyebrow">{{ _('Werkstatt -- Zugänge') }}</p><h1>{{ _('Freunde') }}<span class="count">{{ '%02d'|format(people|length) }}</span></h1></div>
   <form method="post" action="{{ url_for('create_invite') }}"><button class="btn btn-primary">{{ icon('plus') }}{{ _('Einladungslink erzeugen') }}</button></form>
 </div>
 

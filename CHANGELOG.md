@@ -9,18 +9,41 @@ Alle wichtigen Änderungen an PleasePrintit. Versionen folgen [Semantic Versioni
 ### Neu
 - **Abholung:** Nach „Gedruckt“ kann die Werkstatt statt des Versands zwei bis vier Abholzeiten vorschlagen. Der Freund wählt eine, die Werkstatt markiert den Auftrag danach als abgeholt.
 - **Push-Nachrichten in der App:** Läuft PleasePrintit unter HTTPS, schaltet jeder Freund im Profil Push für sein Gerät ein und bekommt Statusänderungen und Nachrichten als Benachrichtigung, ohne zusätzliche App. Die Werkstatt schaltet Push unter Einstellungen → Benachrichtigungen ein und bekommt neue Aufträge und Kommentare. Auf iPhone und iPad muss die App dafür zum Home-Bildschirm hinzugefügt sein (iOS 16.4 oder neuer).
-- **Mehrere G-code-Dateien je Auftrag:** Die Werkstatt hinterlegt beliebig viele geslicte G-code-Dateien an einem Auftrag (z. B. eine je Druckplatte, bis zu 20), lädt sie herunter, ersetzt sie über den gleichen Dateinamen oder entfernt sie einzeln. Jede Datei wird für sich an den Drucker gesendet und merkt sich ihre eigene Spulenzuordnung im CFS.
 
 ### Geändert
-- **Größenprüfung beim Hochladen:** Modelle, die nur gedreht aufs Druckbett passen, werden nicht mehr abgelehnt. 3MF-Projekte aus dem Slicer (Bambu Studio, OrcaSlicer) mit mehreren Platten werden Platte für Platte geprüft statt als ein großer Block. Passt das Ganze nicht, aber jedes Teil einzeln, gibt es nur einen Hinweis, und die Werkstatt entscheidet.
-- **G-code-Liste kompakter:** Unter „An den Drucker senden“ steht jede G-code-Datei in einer Zeile mit ihrem CFS-Fach und kleinen Knöpfen zum Senden, Herunterladen und Entfernen. Hochladen und „Andere G-code-Datei“ sind eingeklappt, die doppelte G-code-Karte entfällt.
 - **Vorschaubild vergrößern:** Fährt man in der Auftragsliste mit der Maus über ein Vorschaubild, erscheint es groß und unbeschnitten daneben.
 
 ### Behoben
 - **Vorschaubild ersetzen:** Hat ein Auftrag schon ein Foto vom fertigen Druck, ersetzt die Werkstatt es mit dem neuen Vorschaubild gleich mit. Bisher zeigte der Auftrag weiter das alte Foto.
 - **Vorschaubild ersetzen:** Ein neu hochgeladenes Vorschaubild erscheint sofort, statt dass der Browser weiter das alte aus dem Zwischenspeicher zeigt.
 - **Nach Updates sofort aktuell:** CSS und Skripte bekommen ihren Stand in die Adresse, deshalb zeigen Browser und installierte App nach einem Update gleich das neue Aussehen statt das alte aus dem Cache.
-- **G-code-Liste:** Die Knöpfe zum Senden, Herunterladen und Entfernen stehen jetzt bündig neben der Fach-Auswahl statt ein Stück darunter, auch im Design „Aurora“.
+
+## [1.17.0] – 2026-12-13
+
+### Neu
+- **„So funktioniert’s“:** Eine Hilfeseite für Einsteiger, auch ohne Anmeldung lesbar, mit den Reitern FAQ, Hausregeln und Der Drucker (eigener Text, Tabelle mit technischen Daten, größte Druckgröße, vorrätige Filamente). Alle Texte sind unter **Einstellungen → Werkstatt** anpassbar, Adressen werden anklickbar. Die Idee stammt von der Einstiegsseite von elpatron68, danke!
+- **Startkarte und Begrüßung:** Neue Freunde sehen drei Schritte zum ersten Druck. Auf der Anmeldeseite kann die Werkstatt eine eigene Begrüßung zeigen.
+- **G-code „Gedruckt“:** Jede Datei lässt sich als gedruckt abhaken. Meldet der Drucker über Moonraker „fertig“, passiert das von selbst.
+- **Demo-Modus (`DEMO=1`):** für eine öffentliche Vorführung. Aufträge lassen sich ansehen und bearbeiten, Einstellungen, Mail, Links und neue Konten sind gesperrt.
+
+### Geändert
+- **G-code-Liste:** kompakt und einklappbar, jede Datei einzeln per Titel. Die Fach-Auswahl bleibt auch bei mehreren Werkzeugen lesbar. Danke an elpatron68 für Vorschlag und Vorlage.
+- **Einstellungen:** „Werkstatt“ hat eine zweite Reiterreihe: Allgemein, Begrüßung und Hilfe, Preise und Zahlung, Sicherung.
+- **Überschriften:** „Werkstatt -- Einstellungen“ statt Mittelpunkt.
+
+## [1.16.0] – 2026-12-11
+
+### Neu
+- **Mehrere G-code-Dateien je Auftrag:** Die Werkstatt hinterlegt beliebig viele geslicte G-code-Dateien an einem Auftrag (z. B. eine je Druckplatte, bis zu 20), lädt sie herunter, ersetzt sie über den gleichen Dateinamen oder entfernt sie einzeln. Jede Datei wird für sich an den Drucker gesendet und merkt sich ihre eigene Spulenzuordnung im CFS.
+- **Datenschutzseite passt sich an:** Nutzt die Werkstatt ntfy (für Freunde oder für sich) oder hat ein Freund eine Apprise-Adresse eingetragen, hängt die Datenschutzseite automatisch einen passenden Absatz an den eigenen Text an (Deutsch, Englisch, Französisch). Beim Eintragen im Profil und in den Einstellungen steht ein Hinweis dazu, und der Profiltext „Was gespeichert wird“ nennt jetzt auch ntfy-Thema und Apprise-Adresse.
+
+### Geändert
+- **Statistik:** Leere Monate entfallen. Frühere Jahre erscheinen als eine Zeile „Total 2025“, das laufende Jahr nach Monaten. Das gilt auch im Profil.
+- **Oberfläche nachpoliert:** Auf der Auftragsseite steht „Nächster Schritt“ über den 3D-Dateien, nur „Annehmen“ ist kräftig orange, Nebenaktionen sind gedämpft. Kleine Überschriften sind in normaler Schreibweise, die Auswahlpunkte im Profil stehen bündig, die Anmeldeseite hat eine breitere Überschrift, und der Hinweis „keine Meldungen“ ist eine Zeile und fehlt im Profil.
+- **Abhängigkeiten:** `apprise` 2.4.0 und `cryptography` 51.0.1 (Dependabot, #36 und #37), geprüft mit `pip-audit`.
+- **Größenprüfung beim Hochladen:** Modelle, die nur gedreht aufs Druckbett passen, werden nicht mehr abgelehnt. 3MF-Projekte aus dem Slicer (Bambu Studio, OrcaSlicer) mit mehreren Platten werden Platte für Platte geprüft statt als ein großer Block. Passt das Ganze nicht, aber jedes Teil einzeln, gibt es nur einen Hinweis, und die Werkstatt entscheidet.
+
+### Behoben
 
 ## [1.15.0] – 2026-12-09
 
@@ -258,7 +281,9 @@ Erste Version zum Selbsthosten.
 - Tests, Compose-Prüfung und Docker-Probestart per GitHub Actions, Dependabot für Abhängigkeiten.
 - MIT-Lizenz, `SECURITY.md`, Issue-Vorlagen und `AGENTS.md`.
 
-[Unreleased]: https://github.com/neodk2004/pleaseprintit/compare/v1.15.0...HEAD
+[Unreleased]: https://github.com/neodk2004/pleaseprintit/compare/v1.17.0...HEAD
+[1.17.0]: https://github.com/neodk2004/pleaseprintit/compare/v1.16.0...v1.17.0
+[1.16.0]: https://github.com/neodk2004/pleaseprintit/compare/v1.15.0...v1.16.0
 [1.15.0]: https://github.com/neodk2004/pleaseprintit/compare/v1.14.2...v1.15.0
 [1.14.2]: https://github.com/neodk2004/pleaseprintit/compare/v1.13.0...v1.14.2
 [1.13.0]: https://github.com/neodk2004/pleaseprintit/compare/v1.11.3...v1.13.0

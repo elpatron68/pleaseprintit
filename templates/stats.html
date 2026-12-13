@@ -2,7 +2,7 @@
 {% from "_macros.html" import icon, badge, month_bars with context %}
 {% block title %}{{ _('Statistik') }} · {% endblock %}
 {% block body %}
-<div class="pagehead rise"><div><p class="eyebrow">{{ _('Werkstatt · Statistik') }}</p><h1>{{ _('Statistik') }}</h1></div></div>
+<div class="pagehead rise"><div><p class="eyebrow">{{ _('Werkstatt -- Statistik') }}</p><h1>{{ _('Statistik') }}</h1></div></div>
 
 {% set t = st.total %}
 {% if t.orders %}
@@ -15,7 +15,7 @@
 </dl>
 
 <section class="card rise" style="--i:2;margin-top:var(--s4)">
-  <h3>{{ icon('calendar') }} {{ _('Letzte 12 Monate') }}</h3>
+  <h3>{{ icon('calendar') }} {{ _('Nach Monaten') }}</h3>
   <p class="hint" style="margin-bottom:var(--s3)">{{ _('Eingereicht zählt nach Datum des Auftrags, Gedruckt nach Datum des Drucks. Material und Kosten sind grob aus dem Modellvolumen geschätzt.') }}</p>
   {{ month_bars(st) }}
 </section>

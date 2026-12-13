@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, logo with context %}
+{% block title %}{{ _("So funktioniert's") }} · {% endblock %}
+{# Abschnitte mit Überschrift sind klappbar (ohne JavaScript), Text ohne Überschrift steht immer da #}
+{% macro sections(blocks, open_first) %}
+  {% for head, body in blocks %}{% if head %}<details class="help-part"{% if open_first and loop.first %} open{% endif %}><summary><h3>{{ head }}</h3></summary><p class="help-text">{{ body|links }}</p></details>
+  {% else %}<p class="help-text">{{ body|links }}</p>{% endif %}{% endfor %}
+{% endmacro %}
+{% block body %}
+<div style="max-width:42rem;margin:0 auto">
+{% if not (g.admin or g.user) %}<a class="brand" href="{{ url_for('index') }}" style="margin-bottom:var(--s4)">{{ logo(32) }}<span>Please<b>Print</b>it</span></a>{% endif %}
+<a class="back" href="{{ url_for('index') }}">{{ icon('back') }}{{ _('Zurück') if (g.admin or g.user) else _('Zur Anmeldung') }}</a>
+<div class="pagehead"><div><h1>{{ _("So funktioniert's") }}</h1></div></div>
+{% if tabs|length > 1 %}<nav class="tabs" aria-label="{{ _("So funktioniert's") }}">
+  {% for key, label in tabs %}<a class="tab" href="{{ url_for('help_page', tab=key) }}"{% if tab == key %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+</nav>{% endif %}
+<section class="card help-block">
+{% if tab == 'regeln' %}
+  {{ sections(rules, True) }}
+{% elif tab == 'drucker' %}
+  {{ sections(printer, True) }}
+  {% if specs %}<h3 class="help-stock">{{ _('Technische Daten') }}</h3>
+  <table class="specs-table">{% for name, value in specs %}<tr>{% if value is none %}<th colspan="2" class="specs-group">{{ name }}</th>{% else %}<th scope="row">{{ name }}</th><td>{{ value|links }}</td>{% endif %}</tr>{% endfor %}</table>{% endif %}
+  {% if bed|select|list %}<p class="hint">{{ icon('ruler') }} {{ _('Größte Druckgröße: {dims} mm', dims=dec(fmt_dims(bed))) }}{% if not bed|min %} {{ _('(0 = beliebig)') }}{% endif %}</p>{% endif %}
+  {% if stock %}<h3 class="help-stock">{{ _('Vorrätige Filamente') }}</h3>
+  {% for name, colors in stock %}<p><b>{{ name }}</b>
+    {% for _v, cname, hex, _low in colors %}<span class="help-color"><span class="swatch"{% if hex %} style="background:{{ hex }}"{% endif %}></span>{{ cname }}</span>{% endfor %}</p>{% endfor %}{% endif %}
+{% else %}
+  {{ sections(tips, True) }}
+  {% include "_modelsites.html" %}
+{% endif %}
+</section>
+{% if g.user %}<a class="btn btn-primary" href="{{ url_for('new') }}">{{ icon('plus') }}{{ _('Neuer Auftrag') }}</a>{% endif %}
+</div>
+{% endblock %}

@@ -31,7 +31,7 @@
     <div><dt>{{ _('Ø Wartezeit') }}</dt><dd>{{ _('{n} Tage', n=num(st.wait, 1)) if st.wait is not none else '–' }}</dd></div>
     {% if st.filaments %}<div><dt>{{ _('Lieblings-Filament') }}</dt><dd>{{ st.filaments[0][0] }}</dd></div>{% endif %}
   </dl>
-  <p class="label-t" style="margin-top:var(--s4)">{{ _('Letzte 6 Monate') }}</p>
+  <p class="label-t" style="margin-top:var(--s4)">{{ _('Nach Monaten') }}</p>
   {{ month_bars(st) }}
 </section>
 {% endif %}
@@ -45,16 +45,18 @@
     {% else %}<p class="muted">{{ _('Die Werkstatt hat den Mailversand noch nicht eingerichtet.') }}</p>{% endif %}
     {% if friends_ntfy() %}<div class="field"><label for="ntfy-topic">{{ _('ntfy-Thema') }}</label>
       <input id="ntfy-topic" name="ntfy_topic" maxlength="64" value="{{ request.form.ntfy_topic if error else (g.user.ntfy_topic or '') }}" placeholder="{{ _('z. B. druck-von-anna-7f3k') }}">
-      <p class="hint">{{ _('Abonniere dasselbe Thema in der ntfy-App auf {server}. Wähl einen Namen, den niemand errät, er dient als Passwort.', server=friends_ntfy()) }}</p></div>{% endif %}
+      <p class="hint">{{ _('Abonniere dasselbe Thema in der ntfy-App auf {server}. Wähl einen Namen, den niemand errät, er dient als Passwort.', server=friends_ntfy()) }}</p>
+      <p class="hint">{{ _('Deine Meldungen (Auftragsnummer, Titel, Nachrichten der Werkstatt, Link) laufen dann über diesen ntfy-Server. Dessen Datenschutzregeln gelten zusätzlich.') }}</p></div>{% endif %}
     <div class="field"><label for="apprise-url">{{ _('Apprise-Adresse') }}{% if g.user.apprise_url %} <small>{{ _('✓ gesetzt') }}</small>{% endif %}</label>
       <input id="apprise-url" type="password" name="apprise_url" maxlength="300" autocomplete="new-password" placeholder="tgram://BOT-TOKEN/CHAT-ID">
       <p class="hint">{{ _('Telegram (tgram://), Discord (discord://), Slack (slack://), Pushover (pover://) oder Pushbullet (pbul://). Die Adresse wird nie wieder angezeigt; leer lassen = unverändert.') }}</p>
+      <p class="hint">{{ _('Deine Meldungen (Auftragsnummer, Titel, Nachrichten der Werkstatt, Link) gehen dann an den Dienst hinter dieser Adresse, z. B. Telegram. Dessen Datenschutzregeln gelten zusätzlich.') }}</p>
       {% if g.user.apprise_url %}<label><input type="checkbox" name="clear_apprise" value="1"> {{ _('Entfernen') }}</label>{% endif %}</div>
-    <fieldset style="margin-top:var(--s3);border:0;padding:0"><legend>{{ _('Wann soll ich eine Meldung bekommen?') }}</legend>
+    <fieldset style="margin-top:var(--s3);border:0;padding:0"><legend class="label-t" style="padding:0">{{ _('Wann soll ich eine Meldung bekommen?') }}</legend>
       {% for v, t in (('all', _('Bei jeder Statusänderung')), ('done', _('Nur wenn ein Auftrag fertig oder abgelehnt ist')), ('messages', _('Keine Status-Meldungen'))) %}
-      <label style="display:block"><input type="radio" name="level" value="{{ v }}"{% if g.user.notify_level == v %} checked{% endif %}> {{ t }}</label>{% endfor %}
+      <label class="opt"><input type="radio" name="level" value="{{ v }}"{% if g.user.notify_level == v %} checked{% endif %}> {{ t }}</label>{% endfor %}
       <p class="muted" style="margin:.4em 0 0">{{ _('Nachrichten, Angebote und Zuteilungen der Werkstatt bekommst du immer.') }}</p></fieldset>
-    <label style="margin-top:var(--s3)"><input type="checkbox" name="mute" value="1"{% if g.user.mute %} checked{% endif %}> {{ _('Meldungen pausieren (Zugänge bleiben gespeichert)') }}</label>
+    <label class="opt" style="margin-top:var(--s3)"><input type="checkbox" name="mute" value="1"{% if g.user.mute %} checked{% endif %}> {{ _('Meldungen pausieren (Zugänge bleiben gespeichert)') }}</label>
     <div class="row" style="margin-top:var(--s3)"><button class="btn btn-primary">{{ _('Speichern') }}</button></div>
   </form>
   <div class="row" style="margin-top:var(--s3);gap:var(--s3);flex-wrap:wrap">
@@ -73,7 +75,7 @@
 
 <section class="card rise" style="--i:2">
   <h3>{{ icon('info') }} {{ _('Was gespeichert wird') }}</h3>
-  <p class="muted" style="margin:0">{{ _('Dein Name, dein Passwort (nur verschlüsselt), deine Aufträge mit Dateien, deine Sprache und – falls eingetragen – deine E-Mail-Adresse. Nur die Werkstatt sieht deine Aufträge. Die Adresse wird nur für Status-Mails genutzt und nicht weitergegeben.') }}</p>
+  <p class="muted" style="margin:0">{{ _('Dein Name, dein Passwort (nur verschlüsselt), deine Aufträge mit Dateien, deine Sprache und – falls eingetragen – deine E-Mail-Adresse, dein ntfy-Thema und deine Apprise-Adresse. Nur die Werkstatt sieht deine Aufträge. Diese Angaben dienen nur den Meldungen zu deinen Aufträgen und gehen nur an den Weg, den du selbst einträgst.') }}</p>
 </section>
 </div>
 {% endblock %}

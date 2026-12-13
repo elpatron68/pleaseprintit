@@ -2,7 +2,7 @@
   <img src="static/logo.svg" alt="PleasePrintit logo" width="112">
 </p>
 
-<h1 align="center">PleasePrintit</h1>
+<h1 align="center">PleasePrintit – Self-Hosted 3D Print Request &amp; Queue Manager</h1>
 
 <p align="center"><a href="README.md">Deutsch</a> · <b>English</b></p>
 
@@ -13,12 +13,8 @@
 
 <p align="center">
   <a href="https://github.com/neodk2004/pleaseprintit/actions/workflows/ci.yml"><img src="https://github.com/neodk2004/pleaseprintit/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <img src="https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white" alt="Python 3.13">
-  <img src="https://img.shields.io/badge/Flask-3.1-000000?logo=flask&logoColor=white" alt="Flask 3.1">
   <img src="https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white" alt="Docker Compose">
-  <img src="https://img.shields.io/badge/Dockhand-ready-e8620f" alt="Dockhand ready">
   <img src="https://img.shields.io/badge/Raspberry%20Pi-ARM64-C51A4A?logo=raspberrypi&logoColor=white" alt="Runs on Raspberry Pi (ARM64)">
-  <img src="https://img.shields.io/badge/UI-DE%20%C2%B7%20EN%20%C2%B7%20FR-e8620f" alt="UI languages: German, English, French">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green" alt="License: MIT"></a>
 </p>
 <p align="center">
@@ -26,22 +22,35 @@
 </p>
 
 <p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/hero-en-dark.png">
+    <img src="docs/hero-en-light.png" alt="Queue, order with 3D preview and phone view of PleasePrintit" width="100%">
+  </picture>
+</p>
+
+<p align="center">
+  <a href="#live-demo">Live demo</a> ·
+  <a href="#activity">Activity</a> ·
   <a href="#how-it-works">How it works</a> ·
+  <a href="#screenshots">Screenshots</a> ·
   <a href="#features">Features</a> ·
-  <a href="#which-tool-is-right-for-you">Comparison</a> ·
+  <a href="#which-tool-is-right-for-you">Comparison</a>
+</p>
+<p align="center">
   <a href="docs/MANUAL.md">Manual</a> ·
   <a href="#getting-started">Getting started</a> ·
   <a href="#prebuilt-image-only-no-git">Prebuilt image</a> ·
   <a href="#alternative-with-dockhand">Dockhand</a> ·
+  <a href="#first-steps-as-admin">First steps</a> ·
+  <a href="#updating">Updating</a> ·
   <a href="#data-and-backups">Backups</a> ·
-  <a href="#activity">Activity</a> ·
   <a href="#contributing">Contributing</a>
 </p>
 
 ---
 
 > [!TIP]
-> **More than one printer?** The **[PleasePrintit Farm](https://github.com/neodk2004/pleaseprintit-farm)** edition is currently in **beta**: several printers with their own queues, drag-and-drop assignment and sign-in with OpenID Connect. Testers are welcome, please report feedback as an [issue in the Farm repo](https://github.com/neodk2004/pleaseprintit-farm/issues).
+> **More than one printer?** The **[PleasePrintit Farm](https://github.com/neodk2004/pleaseprintit-farm)** edition is out as **version 1.0**: several printers with their own queues, drag-and-drop assignment and sign-in with OpenID Connect (SSO). Feedback is welcome as an [issue in the Farm repo](https://github.com/neodk2004/pleaseprintit-farm/issues).
 
 If you own a 3D printer, you know the drill: “Could you print this for me?”, plus a link, somewhere between holiday photos and voice messages. **PleasePrintit** collects those requests in one place. Friends sign up through a personal invite link, submit models with filament, color and quantity, and can check the progress of their request at any time. You get a tidy queue with previews and work through it at your own pace.
 
@@ -49,15 +58,37 @@ Built for a private circle of a handful up to about 50 people, self-hosted with 
 
 > **Note:** The app speaks **German, English and French** – everyone picks their language at the bottom of the page or in their profile. Menu names in this guide are given in German with the English meaning in brackets.
 
+## Live demo
+
+Try it yourself, no installation needed: **[demo.neodk.ipv64.de](https://demo.neodk.ipv64.de)**
+
+| Sign in as | Name | Password |
+| --- | --- | --- |
+| Workshop (admin) | `admin` | `demo1234` |
+| Friend | `clara` | `demo1234` |
+
+The demo holds sample data and resets every 3 hours. Mail, links, settings and new accounts are disabled. Please do not enter anything real.
+
+## Activity
+
 <p align="center">
-  <img src="docs/auftraege.en.png" alt="Print queue with status, filament, weight and material cost" width="49%">
-  <img src="docs/auftrag-3d.en.png" alt="Print request with rotatable 3D preview, progress and cost estimate in dark mode" width="49%">
+  <a href="https://github.com/neodk2004/pleaseprintit/commits/main"><img src="https://img.shields.io/github/last-commit/neodk2004/pleaseprintit?color=e8620f" alt="Last commit"></a>
+  <a href="https://github.com/neodk2004/pleaseprintit/graphs/commit-activity"><img src="https://img.shields.io/github/commit-activity/m/neodk2004/pleaseprintit?color=e8620f" alt="Commits per month"></a>
+  <a href="https://github.com/neodk2004/pleaseprintit/issues"><img src="https://img.shields.io/github/issues/neodk2004/pleaseprintit" alt="Open issues"></a>
+  <a href="https://github.com/neodk2004/pleaseprintit/pulls"><img src="https://img.shields.io/github/issues-pr/neodk2004/pleaseprintit" alt="Open pull requests"></a>
+  <img src="https://img.shields.io/github/repo-size/neodk2004/pleaseprintit" alt="Repository size">
 </p>
 <p align="center">
-  <img src="docs/rueckfragen.en.png" alt="A request as a friend sees it, with the position in the queue and questions to the workshop" width="49%">
-  <img src="docs/foto-nochmal.en.png" alt="A printed request with a photo of the finished print and a “Print again” button in dark mode" width="49%">
+  <a href="https://github.com/neodk2004/pleaseprintit/stargazers"><img src="https://img.shields.io/github/stars/neodk2004/pleaseprintit?style=social" alt="GitHub stars"></a>
+  <a href="https://github.com/neodk2004/pleaseprintit/watchers"><img src="https://img.shields.io/github/watchers/neodk2004/pleaseprintit?style=social" alt="Watchers"></a>
+  <a href="https://github.com/neodk2004/pleaseprintit/forks"><img src="https://img.shields.io/github/forks/neodk2004/pleaseprintit?style=social" alt="Forks"></a>
 </p>
-<p align="center"><sub>Top left: the print queue. Top right: a request with 3D preview. Bottom left: position in the queue and questions. Bottom right: photo of the finished print and “Print again”. All names, models and photos are demo data. The screenshots show the German interface.</sub></p>
+
+<p align="center">
+  <img src="https://repobeats.axiom.co/api/embed/9b0f452afa10ecb07d7a3c37da9e1453b1e60937.svg" alt="Repository activity (Repobeats)" width="100%">
+</p>
+
+<p align="right"><a href="#readme">↑ Back to top</a></p>
 
 ## How it works
 
@@ -75,6 +106,22 @@ flowchart LR
 | **1** | Open the invite link, choose a name and password | Create an invite link under **Freunde** (friends) and send it |
 | **2** | **Neuer Auftrag** (new request): paste a link or upload STL, 3MF or STEP, pick filament, color and quantity | Review the queue with preview, weight and cost |
 | **3** | Follow the status, optionally by e-mail | Plan, print, mark as done |
+
+<p align="right"><a href="#readme">↑ Back to top</a></p>
+
+## Screenshots
+
+<p align="center">
+  <img src="docs/auftraege.en.png" alt="Print queue with status, filament, weight and material cost" width="49%">
+  <img src="docs/auftrag-3d.en.png" alt="Print request with rotatable 3D preview, progress and cost estimate in dark mode" width="49%">
+</p>
+<p align="center">
+  <img src="docs/rueckfragen.en.png" alt="A request as a friend sees it, with the position in the queue and questions to the workshop" width="49%">
+  <img src="docs/foto-nochmal.en.png" alt="A printed request with a photo of the finished print and a “Print again” button in dark mode" width="49%">
+</p>
+<p align="center"><sub>Top left: the print queue. Top right: a request with 3D preview. Bottom left: position in the queue and questions. Bottom right: photo of the finished print and “Print again”. All names, models and photos are demo data. The screenshots show the German interface.</sub></p>
+
+<p align="right"><a href="#readme">↑ Back to top</a></p>
 
 ## Features
 
@@ -98,7 +145,7 @@ flowchart LR
 </tr>
 <tr>
 <td align="center" width="33%">🧵<br><b>Spoolman</b><br><sub>Stock, colours, prices</sub></td>
-<td align="center" width="33%">🔄<br><b>Bambuddy</b><br><sub>Colours, prices, stock (experimental)</sub></td>
+<td align="center" width="33%">🔄<br><b>Bambuddy</b><br><sub>Colours, prices, stock</sub></td>
 <td align="center" width="33%">💾<br><b>One-click backup</b><br><sub>Download and restore</sub></td>
 </tr>
 </table>
@@ -132,6 +179,8 @@ flowchart LR
 - 📱 **App on the home screen:** on phones and tablets the app shows after sign-in how to add it.
 - 🖨️ **Open in slicer:** one click on a request opens the 3D file directly in OrcaSlicer, Bambu Studio or Creality Print on your computer; with several files the button asks which one. Pick which buttons appear in the settings.
 - 🖨️ **Creality K2 via Moonraker (optional):** printer status in the queue, send sliced G-code straight from the request and start it with the chosen CFS slot. With a go2rtc camera you get a live view, a still and a timelapse on the request (**Settings → Printer**).
+- ❓ **Help for beginners:** The “How it works” page explains the process to new friends (FAQ, house rules, printer). Edit its texts and a sign-in welcome under **Settings → Workshop**.
+- ✅ **Track your build plates:** Stored G-code files sit in a collapsible list and are ticked off as printed, by hand or through Moonraker.
 - 📦 **Archive with search:** printed and rejected requests move to the archive after a configurable period or with a button (several at once). Find them again by title, file, friend or date range.
 - 📈 **Statistics:** requests, grams and material cost per month, popular filaments and colors, waiting time and rejection reasons for you. Every friend sees their own numbers on their profile.
 - 🎨 **Your own look:** Under Settings → Workshop you give your workshop its **own name** and pick one of **nine designs** with their own layout, in light and dark: Workshop, Forest, Blueprint, Glass, Aurora, Panel, Terminal, Newspaper and Pop. The name, accent colour, font and logo colour also go into the **status emails** (with a plain-text version), so they are clearly recognisable as coming from your workshop.
@@ -143,8 +192,8 @@ flowchart LR
 
 - 📊 **Clear status:** submitted → planned → printed (then either pickup → picked up, after the workshop suggests two to four times and the friend picks one, or for shipped requests on its way → delivered, with a tracking number), or rejected with a reason, shown as a progress bar of hexagons with a filament thread that gets thicker from step to step. Optional e-mail notifications that can be paused anytime. Friends see their position in the queue.
 - 💬 **Questions on a request:** friend and workshop write to each other right on the request, and the other side gets an e-mail. Plus an internal note only you can see.
-- 🔄 **Filaments from Bambuddy (optional, experimental):** sync types, colours, prices per kg and stock from your [Bambuddy](https://wiki.bambuddy.cool) by button or on a schedule; used-up colours disappear and low stock is flagged (**Settings → Connections** and **Filaments**, an API key with “Read Status” is enough). If the currencies differ, the app converts with Frankfurter reference rates.
-- 🧵 **Spoolman (optional, experimental):** import materials (including custom ones such as “PLA Basic”), colours, stock and prices from [Spoolman](https://github.com/Donkie/Spoolman) by button or on a schedule; friends no longer see used-up or removed colours, and renames are followed.
+- 🔄 **Filaments from Bambuddy (optional):** sync types, colours, prices per kg and stock from your [Bambuddy](https://wiki.bambuddy.cool) by button or on a schedule; used-up colours disappear and low stock is flagged (**Settings → Connections** and **Filaments**, an API key with “Read Status” is enough). If the currencies differ, the app converts with Frankfurter reference rates.
+- 🧵 **Spoolman (optional):** import materials (including custom ones such as “PLA Basic”), colours, stock and prices from [Spoolman](https://github.com/Donkie/Spoolman) by button or on a schedule; friends no longer see used-up or removed colours, and renames are followed.
 - 📬 **E-mail or push on new requests:** you're notified as soon as someone submits something or asks a question, by e-mail and/or as a push notification on your phone via [ntfy](https://ntfy.sh) (self-hosted works too, see the [guide](#optional-push-notifications-via-ntfy)).
 - 🔔 **Friends choose their way:** In their profile each friend sets up e-mail, ntfy (the workshop’s server), Apprise or push notifications straight in the app (on HTTPS) and chooses whether they get every change, only the result or no status notifications. Anyone without a way sees a notice, and you see them in the friends list.
 - 📸 **Photo of the finished print:** your friend sees it on the request and gets it with the “Printed” e-mail. With **“Print again”** they can reorder the same thing in one click.
@@ -169,13 +218,15 @@ flowchart LR
 - ⚖️ **Fair limits:** by default at most 50 open requests (adjustable) and 500 MB of 3D files per person.
 - 🌍 **German, English, French:** everyone picks their language at the bottom of the page or in their profile. It applies to the whole app and to status emails, which are always sent in the recipient’s language.
 - 📱 **Mobile friendly:** installable on the home screen (PWA), with light and dark theme.
-- 📄 **Legal notice and privacy page** (German *Impressum* / *Datenschutz*) built in, unreadable for address scrapers.
+- 📄 **Legal notice and privacy page** (German *Impressum* / *Datenschutz*) built in, unreadable for address scrapers. The privacy page extends itself as soon as ntfy or Apprise are used.
 - 🍓 **Runs almost anywhere:** prebuilt image for x86 and ARM64, including a Raspberry Pi 4/5 with a 64-bit OS. About 50 MB of RAM when idle, SQLite instead of a database server, HTTPS optional.
 - 💾 **Daily backups** with a verification tool, the last 14 are kept.
 - 📦 **One-click system backup:** download it and upload it again after a reinstall; 3D files on their own drive if you like.
 - 🔒 **Secure by default:** SSRF protection when fetching previews, CSP and HSTS headers, brute-force throttling on logins, container without extra privileges and with a read-only file system. The STEP reader runs isolated in a Web Worker.
 
 </details>
+
+<p align="right"><a href="#readme">↑ Back to top</a></p>
 
 ## Which tool is right for you?
 
@@ -201,10 +252,10 @@ There are now three free, self-hosted tools for print requests. They come in dif
 | **💶 Cost and planning** | | | |
 | Material cost | ✅ per request and per friend | ➖ | ➖ |
 | Pay in advance (tick or credit) | ✅ optional, per friend | ➖ | ➖ |
-| Spoolman / Bambuddy | ✅ import by button (experimental) | ➖ | ✅ Spoolman stock, print reports from Bambuddy |
-| Several printers | 🟡 [Farm edition](https://github.com/neodk2004/pleaseprintit-farm) (beta) | ➖ | ✅ with auto-assignment |
+| Spoolman / Bambuddy | ✅ import by button | ➖ | ✅ Spoolman stock, print reports from Bambuddy |
+| Several printers | 🟡 [Farm edition](https://github.com/neodk2004/pleaseprintit-farm) | ➖ | ✅ with auto-assignment |
 | **🔒 Operation** | | | |
-| Sign-in | invite + password | invite, passkeys, SSO | invite, SSO, 2FA |
+| Sign-in | invite + password, SSO in the Farm edition | invite, passkeys, SSO | invite, SSO, 2FA |
 | Backup | ✅ daily, download and restore in the web interface | 🟡 manual, following the guide | ✅ automatic |
 | Raspberry Pi (ARM64) | ✅ | 🟡 x86 only | ✅ |
 | Server needs | **SQLite, ~50 MB RAM** | Postgres, ~1 GB RAM, HTTPS required | SQLite or Postgres |
@@ -213,13 +264,16 @@ There are now three free, self-hosted tools for print requests. They come in dif
 
 <sub>As of November 2026 (Spoolman/Bambuddy and backup: December 2026), based on each project's README. Something wrong? Please open an issue.</sub>
 
-**What PleasePrintit deliberately leaves out:** single sign-on, an API, multiple printers (that is what the Farm beta is for), real payment processing (payment services, bank details). That keeps it small: a handful of Python files you can read in an evening, started with one command.
+**What PleasePrintit deliberately leaves out:** an API, single sign-on and multiple printers (the last two are in the Farm edition), real payment processing (payment services, bank details). That keeps it small: a handful of Python files you can read in an evening, started with one command.
 
 | You … | Then pick |
 |---|---|
 | 🧑‍🤝‍🧑 print for **friends and family** and want to know what it costs | **PleasePrintit** |
+| 🖨️ print for friends on **several printers**, want to spread requests over them and already have SSO | **[PleasePrintit Farm](https://github.com/neodk2004/pleaseprintit-farm)** |
 | 🏢 have **one printer in an office**, want to discuss requests and already have SSO | **PrettyPleasePrint** |
 | 🏭 run **several printers or a small print farm** | **STL Quest** |
+
+<p align="right"><a href="#readme">↑ Back to top</a></p>
 
 ## Getting started
 
@@ -260,6 +314,8 @@ python -c "import secrets; print(secrets.token_urlsafe(32))"
 | `SMTP_FROM` | no | sender, e.g. `PleasePrintit <print@example.org>` |
 | `NTFY_TOKEN` | no | access token for ntfy push notifications, alternative to the settings ([guide](#optional-push-notifications-via-ntfy)) |
 
+<p align="right"><a href="#readme">↑ Back to top</a></p>
+
 ## Prebuilt image only (no Git)
 
 The image is published as a [GitHub package](https://github.com/neodk2004/pleaseprintit/pkgs/container/pleaseprintit) at `ghcr.io/neodk2004/pleaseprintit`. It is public, no login needed. You don't need the source code, two files are enough:
@@ -296,6 +352,8 @@ If you'd rather decide yourself when to update, replace both `:latest` in `compo
 
 **Update:** `docker compose pull && docker compose up -d`. Your data in `./data` is kept.
 
+<p align="right"><a href="#readme">↑ Back to top</a></p>
+
 ## Alternative: with Dockhand
 
 If you use [Dockhand](https://dockhand.pro), no terminal is needed:
@@ -320,10 +378,14 @@ With this variant, data and backups live in Docker volumes (`<stack>_data`, `<st
 > [!CAUTION]
 > **Do not delete the volumes when removing the stack, or your data is gone.**
 
+<p align="right"><a href="#readme">↑ Back to top</a></p>
+
 ## First steps as admin
 
 1. Under **Einstellungen** (settings), enter your build plate size, your filaments and colors, and the legal notice.
 2. Under **Freunde** (friends), click **Einladungslink erzeugen** (create invite link) for each friend and send them the link. A link is valid for 7 days and can be used once.
+
+<p align="right"><a href="#readme">↑ Back to top</a></p>
 
 ## Optional: preview for Thingiverse and Cults3D
 
@@ -340,6 +402,8 @@ Printables works without any extra setup. Thingiverse and Cults3D block fetching
 
 The values are stored **encrypted** (the key is derived from your `SECRET_KEY`) and never shown again. An empty field keeps the stored value, “Entfernen” (remove) deletes it. If you change `SECRET_KEY`, enter the access again. Alternatively set `THINGIVERSE_TOKEN`, `CULTS3D_USER` and `CULTS3D_KEY` in `.env`, which takes precedence. Without access it stays at the fallback: your friend enters title and image when submitting.
 
+<p align="right"><a href="#readme">↑ Back to top</a></p>
+
 ## Optional: push notifications via ntfy
 
 Instead of or in addition to e-mail, PleasePrintit sends a push notification to your phone whenever a friend submits a print request or asks a question. This uses [ntfy](https://ntfy.sh), either ntfy.sh or your own ntfy server (also on your home network, e.g. `http://192.168.1.5:8081/print`). No SMTP access is needed for this.
@@ -351,6 +415,8 @@ Instead of or in addition to e-mail, PleasePrintit sends a push notification to 
 
 The notification names the request, filament and quantity (for questions, the text). Tapping it opens the request. With `PUBLIC_URL` set it also shows the app icon. Like the link preview access, the token is stored **encrypted** and never shown again. Alternatively set `NTFY_TOKEN` in `.env`, which takes precedence. “Pause push notifications” keeps everything saved but sends nothing. An empty address turns ntfy off.
 
+<p align="right"><a href="#readme">↑ Back to top</a></p>
+
 ## How it works for your friends
 
 1. Open the personal invite link and choose a name and a password (at least 8 characters).
@@ -358,9 +424,13 @@ The notification names the request, filament and quantity (for questions, the te
 3. Follow the status: **Eingereicht** (submitted) → **Geplant** (planned) → **Gedruckt** (printed), or **Abgelehnt** (rejected) with a reason.
 4. Optional: add an e-mail address under **Profil** (profile) to get status updates and to be able to reset a forgotten password.
 
+<p align="right"><a href="#readme">↑ Back to top</a></p>
+
 ## Making it reachable from the internet
 
 Put the app behind a reverse proxy with HTTPS, e.g. Nginx Proxy Manager, Caddy or Traefik, and set the address as `PUBLIC_URL` in `.env`. Once the proxy is in place, you can restrict the port in `compose.yaml` to `127.0.0.1:${PORT:-8080}:8000`.
+
+<p align="right"><a href="#readme">↑ Back to top</a></p>
 
 ## Data and backups
 
@@ -369,6 +439,8 @@ Put the app behind a reverse proxy with HTTPS, e.g. Nginx Proxy Manager, Caddy o
 - Back up now: `docker compose run --rm backup python backup.py --once`
 - Verify a backup: `docker compose run --rm backup python backup.py --check /backups/<file>.tar.gz`
 - Restore: stop the app, extract the archive into `./data`, start the app.
+
+<p align="right"><a href="#readme">↑ Back to top</a></p>
 
 ## Updating
 
@@ -379,6 +451,8 @@ docker compose up -d
 ```
 
 If you build it yourself, use `git pull && docker compose up -d --build` instead.
+
+<p align="right"><a href="#readme">↑ Back to top</a></p>
 
 ## Tests
 
@@ -394,20 +468,7 @@ python test_app.py && python test_models.py && python test_preview.py && python 
 
 Every push runs the tests, validates the compose files and test-starts the Docker image on x86 and ARM64 via GitHub Actions. When everything is green, the prebuilt image on ghcr.io is updated. Dependabot checks for outdated dependencies once a week.
 
-## Activity
-
-<p align="center">
-  <a href="https://github.com/neodk2004/pleaseprintit/commits/main"><img src="https://img.shields.io/github/last-commit/neodk2004/pleaseprintit?color=e8620f" alt="Last commit"></a>
-  <a href="https://github.com/neodk2004/pleaseprintit/graphs/commit-activity"><img src="https://img.shields.io/github/commit-activity/m/neodk2004/pleaseprintit?color=e8620f" alt="Commits per month"></a>
-  <a href="https://github.com/neodk2004/pleaseprintit/issues"><img src="https://img.shields.io/github/issues/neodk2004/pleaseprintit" alt="Open issues"></a>
-  <a href="https://github.com/neodk2004/pleaseprintit/pulls"><img src="https://img.shields.io/github/issues-pr/neodk2004/pleaseprintit" alt="Open pull requests"></a>
-  <img src="https://img.shields.io/github/repo-size/neodk2004/pleaseprintit" alt="Repository size">
-</p>
-<p align="center">
-  <a href="https://github.com/neodk2004/pleaseprintit/stargazers"><img src="https://img.shields.io/github/stars/neodk2004/pleaseprintit?style=social" alt="GitHub stars"></a>
-  <a href="https://github.com/neodk2004/pleaseprintit/watchers"><img src="https://img.shields.io/github/watchers/neodk2004/pleaseprintit?style=social" alt="Watchers"></a>
-  <a href="https://github.com/neodk2004/pleaseprintit/forks"><img src="https://img.shields.io/github/forks/neodk2004/pleaseprintit?style=social" alt="Forks"></a>
-</p>
+<p align="right"><a href="#readme">↑ Back to top</a></p>
 
 ## Contributing
 
@@ -417,6 +478,8 @@ Every push runs the tests, validates the compose files and test-starts the Docke
 - 📝 **What's new?** All changes per version are listed in [CHANGELOG.en.md](CHANGELOG.en.md).
 - 🤖 **Working on the code with an AI agent?** Layout, commands and conventions are in [AGENTS.md](AGENTS.md).
 - ⭐ **Like the project?** A star helps others find it. If you want, buy me a coffee on [Ko-fi](https://ko-fi.com/E8R028M0YO).
+
+<p align="right"><a href="#readme">↑ Back to top</a></p>
 
 ## License
 

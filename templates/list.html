@@ -2,7 +2,7 @@
 {% from "_macros.html" import icon, badge, nr, filament_chip, thumb, grams, printer, printer_state with context %}
 {% block body %}
 <div class="pagehead rise">
-  <div><p class="eyebrow">{{ _('Werkstatt · Archiv') if arch else _('Werkstatt · Warteschlange') if g.admin else _('Hallo {name}', name=g.user.name) }}</p>
+  <div><p class="eyebrow">{{ _('Werkstatt -- Archiv') if arch else _('Werkstatt -- Warteschlange') if g.admin else _('Hallo {name}', name=g.user.name) }}</p>
     <h1>{{ _('Archiv') if arch else _('Aufträge') if g.admin else _('Meine Aufträge') }}<span class="count">{{ '%02d'|format(entries|length) }}</span></h1></div>
   <a class="btn btn-primary" href="{{ url_for('new') }}">{{ icon('plus') }}{{ _('Neuer Auftrag') }}</a>
 </div>
@@ -63,6 +63,18 @@
 {% elif f %}
 <div class="card empty rise"><h2>{{ _('Nichts gefunden') }}</h2><p>{{ _('Keine Aufträge passen zu diesem Filter.') }}</p>
   <a class="btn" href="{{ url_for('index', archiv=1) if arch else url_for('index') }}">{{ _('Filter zurücksetzen') }}</a></div>
+{% elif g.user %}
+<div class="card empty rise">
+  <h2>{{ _('In drei Schritten zum ersten Druck') }}</h2>
+  <ol class="start-steps">
+    {% for title, text in [(_('Modell aussuchen'), _('Link von einer Modellseite kopieren oder eigene Datei nehmen.')),
+                           (_('Wunsch einreichen'), _('Farbe und Stückzahl wählen, abschicken.')),
+                           (_('Status verfolgen'), _('Du siehst hier, wann dein Druck geplant und fertig ist.'))] %}
+    <li><span class="step-n">{{ loop.index }}</span><span><b>{{ title }}</b><br>{{ text }}</span></li>{% endfor %}
+  </ol>
+  {% include "_modelsites.html" %}
+  <a class="btn btn-primary" href="{{ url_for('new') }}">{{ icon('plus') }}{{ _('Ersten Wunsch einreichen') }}</a>
+  <p style="margin-top:var(--s3)"><a href="{{ url_for('help_page') }}">{{ _("So funktioniert's") }}</a></p></div>
 {% else %}
 <div class="card empty rise">{{ printer() }}
   <h2>{{ _('Noch nichts in der Warteschlange') }}</h2>

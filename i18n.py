@@ -6,10 +6,27 @@ LANGS = {"de": "Deutsch", "en": "English", "fr": "Français"}
 DEFAULT = "de"
 
 T = {
+    "Deine Meldungen (Auftragsnummer, Titel, Nachrichten der Werkstatt, Link) laufen dann über diesen ntfy-Server. Dessen Datenschutzregeln gelten zusätzlich.": (
+        "Your notifications (request number, title, messages from the workshop, link) then go through this ntfy server. Its privacy rules apply as well.",
+        "Tes notifications (numéro de la demande, titre, messages de l’atelier, lien) passent alors par ce serveur ntfy. Ses règles de confidentialité s’appliquent aussi."),
+    "Deine Meldungen (Auftragsnummer, Titel, Nachrichten der Werkstatt, Link) gehen dann an den Dienst hinter dieser Adresse, z. B. Telegram. Dessen Datenschutzregeln gelten zusätzlich.": (
+        "Your notifications (request number, title, messages from the workshop, link) then go to the service behind this address, e.g. Telegram. Its privacy rules apply as well.",
+        "Tes notifications (numéro de la demande, titre, messages de l’atelier, lien) sont alors envoyées au service derrière cette adresse, p. ex. Telegram. Ses règles de confidentialité s’appliquent aussi."),
+    "Sobald hier ein Server steht, hängt die Datenschutzseite automatisch einen Absatz dazu an.": (
+        "As soon as a server is entered here, the privacy page automatically appends a paragraph about it.",
+        "Dès qu’un serveur est saisi ici, la page de confidentialité ajoute automatiquement un paragraphe à ce sujet."),
+    "Nutzt jemand ntfy oder Apprise, hängt die Seite dafür automatisch einen Absatz an deinen Text an (siehe Vorschau). Er steht nicht in diesem Feld.": (
+        "If anyone uses ntfy or Apprise, the page automatically appends a paragraph about it to your text (see preview). It is not part of this field.",
+        "Si quelqu’un utilise ntfy ou Apprise, la page ajoute automatiquement un paragraphe à ton texte (voir l’aperçu). Il ne fait pas partie de ce champ."),
+    "Wird automatisch angehängt": ("Appended automatically", "Ajouté automatiquement"),
+    "Im Moment nutzt niemand ntfy oder Apprise, also hängt die Seite nichts an.": ("Nobody is using ntfy or Apprise at the moment, so nothing is appended.", "Personne n’utilise ntfy ou Apprise pour l’instant, rien n’est ajouté."),
     # --- Allgemein, Navigation ---
-    "Du bekommst keine Meldungen zu deinen Aufträgen. Schau selbst im Auftrag nach dem Status – oder hinterlege in deinem Profil einen Weg, über den wir dich erreichen.":
-        ("You will not be notified about your orders. Check the order for its status yourself – or add a way to reach you in your profile.",
-         "Tu ne recevras aucune notification pour tes commandes. Consulte toi-même l’état de la commande – ou indique dans ton profil comment te joindre."),
+    "In der Demo gesperrt.": ("Disabled in the demo.", "Désactivé dans la démo."),
+    "In der Demo bitte eine 3D-Datei hochladen, Links sind gesperrt.": ("In the demo, please upload a 3D file; links are disabled.", "Dans la démo, envoie un fichier 3D ; les liens sont désactivés."),
+    "Demo: Hier kannst du alles ausprobieren. Die Daten werden regelmäßig zurückgesetzt, bitte trage nichts Echtes ein.": ("Demo: try everything here. The data is reset regularly, so please do not enter anything real.", "Démo : essaie tout ici. Les données sont réinitialisées régulièrement, n'entre rien de réel."),
+    "Demo-Zugänge: Werkstatt admin / demo1234, Freundin clara / demo1234.": ("Demo logins: workshop admin / demo1234, friend clara / demo1234.", "Accès démo : atelier admin / demo1234, amie clara / demo1234."),
+    "Du bekommst keine Meldungen zu deinen Aufträgen.": ("You are not getting any notifications about your requests.", "Tu ne reçois aucune notification sur tes demandes."),
+    "Benachrichtigung einrichten": ("Set up notifications", "Configurer les notifications"),
     "Benachrichtigungen": ("Notifications", "Notifications"),
     "Hinterlege mindestens einen Weg, damit wir dir sagen können, wie es um deine Aufträge steht: E-Mail, ntfy oder Apprise. Alles ist freiwillig; ohne Weg schaust du selbst im Auftrag nach dem Status.":
         ("Add at least one way for us to tell you how your orders are doing: email, ntfy or Apprise. All of it is optional; without one you check the order for its status yourself.",
@@ -39,7 +56,6 @@ T = {
     "Wenn du hier einen Server einträgst, können Freunde in ihrem Profil ein eigenes Thema angeben und bekommen darüber Meldungen zu ihren Aufträgen. Ist es dein eigener Server mit Zugang, gilt dein Zugang auch für sie. Leer = Freunde können ntfy nicht nutzen.":
         ("If you enter a server here, friends can set their own topic in their profile and get notifications about their orders. If it is your own server with access control, your access applies to them too. Empty = friends cannot use ntfy.",
          "Si tu indiques un serveur ici, tes amis peuvent définir leur propre sujet dans leur profil et recevoir des notifications sur leurs commandes. S’il s’agit de ton serveur avec accès protégé, ton accès s’applique aussi à eux. Vide = les amis ne peuvent pas utiliser ntfy."),
-    "Zum Profil": ("Go to profile", "Vers le profil"),
     "Bei jeder Statusänderung": ("On every status change", "À chaque changement d’état"),
     "Nur wenn ein Auftrag fertig oder abgelehnt ist": ("Only when an order is finished or rejected", "Seulement quand une commande est terminée ou refusée"),
     "Nachrichten, Angebote und Zuteilungen der Werkstatt bekommst du immer.": ("You always get messages, offers and assignments from the workshop.", "Tu reçois toujours les messages, offres et attributions de l’atelier."),
@@ -214,7 +230,7 @@ T = {
     "Link oder Datei einreichen, Farbe wählen, Status verfolgen – die Werkstatt erledigt den Rest.":
         ("Send a link or file, pick a colour, follow the status – the workshop does the rest.",
          "Envoie un lien ou un fichier, choisis une couleur, suis le statut – l’atelier s’occupe du reste."),
-    "Privat · nur auf Einladung": ("Private · invite only", "Privé · sur invitation"),
+    "Privat -- nur auf Einladung": ("Private -- invite only", "Privé -- sur invitation"),
     "Anmelden": ("Sign in", "Se connecter"),
     "Melde dich an, dann geht es direkt weiter – genau dorthin, wo du hinwolltest.":
         ("Sign in and you’ll go straight to where you wanted to be.",
@@ -265,7 +281,7 @@ T = {
     "Passwort speichern": ("Save password", "Enregistrer le mot de passe"),
 
     # --- Auftragsliste ---
-    "Werkstatt · Warteschlange": ("Workshop · queue", "Atelier · file d’attente"),
+    "Werkstatt -- Warteschlange": ("Workshop -- queue", "Atelier -- file d’attente"),
     "Hallo {name}": ("Hi {name}", "Salut {name}"),
     "Meine Aufträge": ("My requests", "Mes demandes"),
     "Alle Aufträge": ("All requests", "Toutes les demandes"),
@@ -478,12 +494,12 @@ T = {
     "Gilt für die ganze App und für deine Status-Mails.": ("Applies to the whole app and to your status emails.",
                                                           "S’applique à toute l’application et à tes e-mails de statut."),
     "Was gespeichert wird": ("What is stored", "Ce qui est enregistré"),
-    "Dein Name, dein Passwort (nur verschlüsselt), deine Aufträge mit Dateien, deine Sprache und – falls eingetragen – deine E-Mail-Adresse. Nur die Werkstatt sieht deine Aufträge. Die Adresse wird nur für Status-Mails genutzt und nicht weitergegeben.":
-        ("Your name, your password (hashed only), your requests with files, your language and – if entered – your email address. Only the workshop sees your requests. The address is used for status emails only and never shared.",
-         "Ton nom, ton mot de passe (uniquement chiffré), tes demandes avec fichiers, ta langue et – si tu l’as saisie – ton adresse e-mail. Seul l’atelier voit tes demandes. L’adresse ne sert qu’aux e-mails de statut et n’est jamais transmise."),
+    "Dein Name, dein Passwort (nur verschlüsselt), deine Aufträge mit Dateien, deine Sprache und – falls eingetragen – deine E-Mail-Adresse, dein ntfy-Thema und deine Apprise-Adresse. Nur die Werkstatt sieht deine Aufträge. Diese Angaben dienen nur den Meldungen zu deinen Aufträgen und gehen nur an den Weg, den du selbst einträgst.":
+        ("Your name, your password (hashed only), your requests with files, your language and – if entered – your email address, your ntfy topic and your Apprise address. Only the workshop sees your requests. This information is used only for notifications about your requests and goes only to the channel you enter yourself.",
+         "Ton nom, ton mot de passe (uniquement chiffré), tes demandes avec fichiers, ta langue et – si tu les as saisis – ton adresse e-mail, ton sujet ntfy et ton adresse Apprise. Seul l’atelier voit tes demandes. Ces informations ne servent qu’aux notifications de tes demandes et ne vont qu’au canal que tu saisis toi-même."),
 
     # --- Einstellungen ---
-    "Werkstatt · Einstellungen": ("Workshop · settings", "Atelier · réglages"),
+    "Werkstatt -- Einstellungen": ("Workshop -- settings", "Atelier -- réglages"),
     "Drucker & Material": ("Printer & material", "Imprimante et matériau"),
     "Druckbereich": ("Build volume", "Volume d’impression"),
     "Größtes Modell, das dein Drucker schafft. Freunde können größere Dateien nicht einreichen (Drehen wird berücksichtigt). Leer = keine Grenze.":
@@ -610,20 +626,9 @@ T = {
         ("Not saved yet – the template is shown above. Read it once, adjust it and save.",
          "Pas encore enregistré – le modèle est affiché ci-dessus. Lis-le, adapte-le et enregistre."),
     "Datenschutz ansehen": ("View privacy page", "Voir la page confidentialité"),
-    "Hausregeln": ("House rules", "Règles de la maison"),
-    "Ich habe die Hausregeln gelesen.": ("I have read the house rules.", "J’ai lu les règles de la maison."),
-    "Hausregeln ansehen": ("View house rules", "Voir les règles de la maison"),
-    "Bitte die Hausregeln lesen und bestätigen.": ("Please read the house rules and confirm.",
-                                                   "Lis les règles de la maison et confirme."),
-    "Auf der Einladungsseite, mit Pflicht-Haken, und danach im Menü. {name} wird zum Namen der Werkstatt. Eine leere Sprache fällt auf eine andere zurück. Sind alle drei leer, gibt es keine Hausregeln.":
-        ("On the invite page, with a required tick, and afterwards in the menu. {name} becomes the workshop name. An empty language falls back to another. If all three are empty, there are no house rules.",
-         "Sur la page d’invitation, avec une case obligatoire, puis dans le menu. {name} devient le nom de l’atelier. Une langue vide retombe sur une autre. Si les trois sont vides, il n’y a pas de règles."),
-    "Noch nicht gespeichert – oben steht die Vorlage. Freunde sehen sie schon.":
-        ("Not saved yet – the template is shown above. Friends already see it.",
-         "Pas encore enregistré – le modèle est affiché ci-dessus. Les amis le voient déjà."),
 
     # --- Freunde verwalten ---
-    "Werkstatt · Zugänge": ("Workshop · access", "Atelier · accès"),
+    "Werkstatt -- Zugänge": ("Workshop -- access", "Atelier -- accès"),
     "Einladungslink erzeugen": ("Create invite link", "Créer un lien d’invitation"),
     "Offene Einladungen": ("Open invitations", "Invitations en attente"),
     "Jeder Link funktioniert einmal und gilt {days} Tage. Kopieren und z. B. per WhatsApp schicken.":
@@ -820,6 +825,55 @@ T = {
          "Plusieurs fichiers possibles, par ex. un par plateau. Un fichier du même nom est remplacé."),
     "Andere G-code-Datei": ("Other G-code file", "Autre fichier G-code"),
     "Zuletzt gesendet: {when}": ("Last sent: {when}", "Dernier envoi : {when}"),
+    "Gedruckt": ("Printed", "Imprimé"),
+    "Gedruckt: {when}": ("Printed: {when}", "Imprimé : {when}"),
+    "G-code-Dateien: {done} von {n} gedruckt": ("G-code files: {done} of {n} printed",
+                                                "Fichiers G-code : {done} sur {n} imprimés"),
+    "So funktioniert's": ("How it works", "Comment ça marche"),
+    "Größte Druckgröße: {dims} mm": ("Largest print size: {dims} mm", "Taille d’impression maximale : {dims} mm"),
+    "Modelle finden:": ("Find models:", "Trouver des modèles :"),
+    "Von der Werkstatt": ("From the workshop", "De la part de l’atelier"),
+    "In drei Schritten zum ersten Druck": ("Your first print in three steps", "Ta première impression en trois étapes"),
+    "Modell aussuchen": ("Pick a model", "Choisis un modèle"),
+    "Link von einer Modellseite kopieren oder eigene Datei nehmen.": ("Copy a link from a model site or use your own file.",
+                                                                  "Copie un lien d’un site de modèles ou prends ton fichier."),
+    "Wunsch einreichen": ("Submit your request", "Dépose ta demande"),
+    "Farbe und Stückzahl wählen, abschicken.": ("Choose colour and quantity, send it.", "Choisis la couleur et la quantité, envoie."),
+    "Status verfolgen": ("Follow the status", "Suis le statut"),
+    "Du siehst hier, wann dein Druck geplant und fertig ist.": ("Here you see when your print is planned and done.",
+                                                              "Tu vois ici quand ton impression est prévue et prête."),
+    "Begrüßung und Hilfe": ("Welcome and help", "Accueil et aide"),
+    "Alles ist freiwillig. Die Hilfeseite ist ohne Anmeldung lesbar, schreib dort nichts Privates hinein. In eigenen Texten gilt: Leerzeile = neuer Abschnitt, erste Zeile = Überschrift. Adressen mit https:// werden anklickbar, mit eigenem Wort so: [Wort](https://…). Eigene Texte erscheinen nur in der Sprache, in der du sie schreibst.":
+        ("Everything is optional. The help page can be read without signing in, so put nothing private there. In your own texts: blank line = new section, first line = heading. Addresses with https:// become links, or use your own word: [word](https://…). Your own texts appear only in the language you write them in.",
+         "Tout est facultatif. La page d’aide est lisible sans connexion, n’y mets rien de privé. Dans tes textes : ligne vide = nouvelle section, première ligne = titre. Les adresses en https:// deviennent des liens, ou avec ton propre mot : [mot](https://…). Tes textes n’apparaissent que dans la langue où tu les écris."),
+    "Begrüßung auf der Anmeldeseite": ("Welcome on the sign-in page", "Accueil sur la page de connexion"),
+    "Leer = keine Begrüßung.": ("Empty = no welcome text.", "Vide = pas de message d’accueil."),
+    "Einsteiger-Tipps": ("Tips for beginners", "Conseils pour débuter"),
+    "Leer oder unverändert = Standardtext in der Sprache des Besuchers.": ("Empty or unchanged = default text in the visitor’s language.",
+                                                                          "Vide ou inchangé = texte par défaut dans la langue du visiteur."),
+    "Hausregeln, Kosten, Abholung": ("House rules, costs, pickup", "Règles, coûts, retrait"),
+    "FAQ": ("FAQ", "FAQ"),
+    "Hausregeln": ("House rules", "Règles"),
+    "Der Drucker": ("The printer", "L’imprimante"),
+    "Vorrätige Filamente": ("Filaments in stock", "Filaments en stock"),
+    "Ich nehme nur, was Material und Strom kosten.": ("I only charge material and power.", "Je ne demande que la matière et le courant."),
+    "Abholung": ("Pickup", "Retrait"),
+    "Nach Absprache.": ("By arrangement.", "Sur rendez-vous."),
+    "Der graue Text ist nur ein Beispiel. Leer = kein Reiter.": ("The grey text is only an example. Empty = no tab.",
+                                                                "Le texte gris n’est qu’un exemple. Vide = pas d’onglet."),
+    "Freiwillig. Druckgröße und vorrätige Filamente erscheinen dort von selbst.": (
+        "Optional. Print size and filaments in stock appear there automatically.",
+        "Facultatif. La taille d’impression et les filaments en stock s’affichent automatiquement."),
+    "Technische Daten": ("Technical data", "Données techniques"),
+    "Düsentemperatur: bis 300 °C": ("Nozzle temperature: up to 300 °C", "Température de buse : jusqu’à 300 °C"),
+    "Druckbett: bis 100 °C": ("Print bed: up to 100 °C", "Plateau : jusqu’à 100 °C"),
+    "Materialien: PLA, PETG, ABS": ("Materials: PLA, PETG, ABS", "Matières : PLA, PETG, ABS"),
+    "Düse: 0,4 mm": ("Nozzle: 0.4 mm", "Buse : 0,4 mm"),
+    "Eine Zeile je Eintrag, „Name: Wert“. Daraus wird eine Tabelle. Leer = keine Tabelle.": ("One line per entry, “name: value”. This becomes a table. Empty = no table.", "Une ligne par entrée, « nom : valeur ». Cela devient un tableau. Vide = pas de tableau."),
+    "Bereiche der Werkstatt": ("Workshop sections", "Sections de l’atelier"),
+    "Allgemein": ("General", "Général"),
+    "Preise und Zahlung": ("Prices and payment", "Prix et paiement"),
+    "Sicherung": ("Backup", "Sauvegarde"),
     "Höchstens {n} G-code-Dateien je Auftrag.": ("At most {n} G-code files per request.",
                                                  "Au maximum {n} fichiers G-code par demande."),
     "Zuteilen": ("Assign", "Attribuer"),
@@ -919,7 +973,7 @@ T = {
 
     # --- Archiv ---
     "Archiv": ("Archive", "Archives"),
-    "Werkstatt · Archiv": ("Workshop · Archive", "Atelier · Archives"),
+    "Werkstatt -- Archiv": ("Workshop -- Archive", "Atelier -- Archives"),
     "Archivieren": ("Archive", "Archiver"),
     "Zurückholen": ("Restore", "Restaurer"),
     "Ausgewählte archivieren": ("Archive selected", "Archiver la sélection"),
@@ -975,7 +1029,7 @@ T = {
 
     # --- Statistik ---
     "Statistik": ("Statistics", "Statistiques"),
-    "Werkstatt · Statistik": ("Workshop · Statistics", "Atelier · Statistiques"),
+    "Werkstatt -- Statistik": ("Workshop -- Statistics", "Atelier -- Statistiques"),
     "Deine Statistik": ("Your statistics", "Tes statistiques"),
     "Gedruckte Teile": ("Printed parts", "Pièces imprimées"),
     "Material": ("Material", "Matière"),
@@ -985,8 +1039,8 @@ T = {
     "{n} Tage": ("{n} days", "{n} jours"),
     "Lieblings-Filament": ("Favourite filament", "Filament préféré"),
     "Monat": ("Month", "Mois"),
-    "Letzte 12 Monate": ("Last 12 months", "12 derniers mois"),
-    "Letzte 6 Monate": ("Last 6 months", "6 derniers mois"),
+    "Nach Monaten": ("By month", "Par mois"),
+    "Total {year}": ("Total {year}", "Total {year}"),
     "Eingereicht zählt nach Datum des Auftrags, Gedruckt nach Datum des Drucks. Material und Kosten sind grob aus dem Modellvolumen geschätzt.":
         ("Submitted counts by request date, Printed by print date. Material and cost are rough estimates from the "
          "model volume.",
@@ -1110,109 +1164,6 @@ JS_KEYS = (
     "Privates, nicht-kommerzielles Angebot für einen geschlossenen Freundeskreis.",
 )
 
-# Hausregeln-Vorlage, solange die Werkstatt noch nichts gespeichert hat. {name} = Werkstattname.
-RULES_TEMPLATES = {
-    "de": """# Hausregeln {name}
-
-§1 Es besteht keine kommerzielle Gewinnerzielungs-Absicht, daher gilt:
-  - Alle Preise sind minimal kalkulierte Selbstkostenpreise.
-  - Keine gewerbliche Nutzung der Produkte.
-  - Weiterverkauf mit Gewinnerzielung ist untersagt.
-  - Es gibt keine Rechnungen/Quittungen.
-  - Es gibt keine Garantie.
-  - Es gibt keine Reklamationen oder Erstattungen.
-  - Aus den Beiträgen kauft das Lab neues Filament und anderes Verbrauchsmaterial. Strom und weitere "Nebenkosten" werden nicht berechnet.
-  - Wenn am Ende eines Monats Geld übrig bleibt, wird das an eine gemeinnützige lokale Organisation gespendet.
-  - Tauschhandel nicht ausgeschlossen, ich mag zum Beispiel selbstgemachte Marmelade oder Fruchtsäfte
-
-§2 {name} versteht sich als rein nachbarschaftliches Unterstützungsprojekt.
-
-§3 Im Regelfall werden die Erzeugnisse abgeholt, eine Lieferung per Versand erfolgt nur in begründeten Ausnahmefällen.
-  - Versandkosten sind grundsätzlich im Vorwege zu begleichen.
-  - Versand nur innerhalb Deutschlands.
-  - Versand immer als versichertes DHL-Paket.
-
-§4 Mache dich ein wenig mit den Eigenschaften der unterschiedlichen Materialien (PLA, PETG) vertraut, damit du einschätzen kannst, ob du für dein Modell das richtige Material gewählt hast.
-
-§5 Deine Wunsch-Farbe ist nicht vorhanden? Bestelle einfach eine 1 kg Spule PLA- oder PETG-Filament (1,75mm) und liefere sie ins "Lab". Reste deines Materials bekommst du natürlich mit dem Projekt zurück - oder du spendest sie ans Lab.
-
-§6 Manche 3D-Modelle sind urheberrechtlich geschützt. Falls das der Fall ist, musst du die entsprechende Lizenz besorgen.
-  - Offensichtlich dagegen verstoßende Aufträge werden nicht bearbeitet.
-  - Häufig kannst du Modelle für einen geringen Betrag lizenzieren. Falls du ein geschütztes Modell gedruckt bekommen möchtest, brauche ich das Modell (STL- oder 3MF- Datei) und einen Kaufnachweis.
-
-§7 Das Lab kann deinen Druckauftrag als beliebigen Gründen ablehnen. Meist geschieht dies wegen verletzter Urheberrechte oder aus technischen Gründen.
-
-§8 Bitte kein Zeitdruck. Ich drucke, wenn ich Zeit und Lust dafür habe. Ich mache auch mal Urlaub oder bin mal krank. Oder die Technik streikt und wir warten gemeinsam auf Ersatzteile. Jedenfalls haben wir beide eines: Geduld.
-
-§9 Wir sind einfach aus Prinzip freundlich zueinander. Wer mault, meckert, sich irgendwie verletzend, verachtend, respektlos verhält, kriegt sein Zeug nicht und muss auch nicht wieder kommen.""",
-    "en": """# House rules {name}
-
-§1 There is no intention to make a commercial profit, so:
-  - All prices are minimally calculated cost prices.
-  - No commercial use of the products.
-  - Resale for profit is not allowed.
-  - There are no invoices or receipts.
-  - There is no warranty.
-  - There are no complaints or refunds.
-  - The contributions buy the lab new filament and other consumables. Electricity and other “overheads” are not charged.
-  - If money is left at the end of a month, it is donated to a local non-profit.
-  - Barter is not ruled out. I like homemade jam or fruit juice, for example.
-
-§2 {name} is simply a neighbourhood support project.
-
-§3 As a rule you pick the prints up. Shipping only happens in justified exceptions.
-  - Shipping costs are to be paid in advance.
-  - Shipping only within Germany.
-  - Shipping always as an insured DHL parcel.
-
-§4 Get a little familiar with the properties of the different materials (PLA, PETG), so you can judge whether you picked the right material for your model.
-
-§5 The colour you want is not in stock? Just order a 1 kg spool of PLA or PETG filament (1.75 mm) and bring it to the “lab”. Leftovers of your material come back with the project, of course – or you donate them to the lab.
-
-§6 Some 3D models are protected by copyright. If that is the case, you have to get the matching licence.
-  - Requests that clearly go against this are not processed.
-  - You can often license a model for a small fee. If you want a protected model printed, I need the model (STL or 3MF file) and proof of purchase.
-
-§7 The lab may decline your print request for any reason. That usually happens because of copyright or for technical reasons.
-
-§8 Please don't rush me. I print when I have the time and feel like it. I also take holidays, or I am ill. Or the machine breaks and we wait together for spare parts. Either way, we both have one thing: patience.
-
-§9 We are kind to each other, on principle. Anyone who moans, complains, or behaves in a hurtful, contemptuous or disrespectful way does not get their stuff, and does not need to come back.""",
-    "fr": """# Règles de la maison {name}
-
-§1 Il n'y a aucune intention de faire un bénéfice commercial, donc :
-  - Tous les prix sont des prix de revient calculés au plus juste.
-  - Pas d'usage commercial des objets.
-  - La revente dans un but lucratif est interdite.
-  - Il n'y a ni facture ni reçu.
-  - Il n'y a pas de garantie.
-  - Il n'y a ni réclamation ni remboursement.
-  - Avec les contributions, le lab achète du filament neuf et d'autres consommables. L'électricité et les autres « frais annexes » ne sont pas facturés.
-  - S'il reste de l'argent à la fin d'un mois, il est donné à une organisation locale d'utilité publique.
-  - Le troc n'est pas exclu. J'aime par exemple la confiture maison ou les jus de fruits.
-
-§2 {name} se comprend comme un simple projet d'entraide de voisinage.
-
-§3 En règle générale, les pièces se récupèrent sur place. Un envoi n'a lieu que dans des cas exceptionnels justifiés.
-  - Les frais d'envoi sont à régler d'avance.
-  - Envoi uniquement en Allemagne.
-  - Envoi toujours en colis DHL assuré.
-
-§4 Familiarise-toi un peu avec les propriétés des différents matériaux (PLA, PETG), pour pouvoir juger si tu as choisi le bon matériau pour ton modèle.
-
-§5 Ta couleur n'est pas là ? Commande simplement une bobine de 1 kg de filament PLA ou PETG (1,75 mm) et apporte-la au « lab ». Les restes de ton matériau reviennent bien sûr avec le projet – ou tu les donnes au lab.
-
-§6 Certains modèles 3D sont protégés par le droit d'auteur. Si c'est le cas, tu dois obtenir la licence correspondante.
-  - Les demandes qui vont manifestement à l'encontre de cela ne sont pas traitées.
-  - Tu peux souvent obtenir une licence pour une petite somme. Si tu veux faire imprimer un modèle protégé, il me faut le modèle (fichier STL ou 3MF) et une preuve d'achat.
-
-§7 Le lab peut refuser ta demande d'impression pour n'importe quelle raison. Cela arrive le plus souvent à cause du droit d'auteur ou pour des raisons techniques.
-
-§8 Pas de pression sur le temps, s'il te plaît. J'imprime quand j'ai le temps et l'envie. Il m'arrive aussi de partir en vacances ou d'être malade. Ou la technique lâche et nous attendons ensemble les pièces de rechange. Dans tous les cas, nous avons tous les deux une chose : de la patience.
-
-§9 Nous sommes aimables les uns envers les autres, par principe. Qui râle, ronchonne ou se comporte de façon blessante, méprisante ou irrespectueuse ne reçoit pas ses affaires et n'a pas besoin de revenir.""",
-}
-
 # Datenschutz-Vorlage für die Einstellungen; "de" setzt app.py (DATENSCHUTZ_TEMPLATE)
 PRIVACY_TEMPLATES = {
     "en": """Controller
@@ -1250,6 +1201,136 @@ Sur un serveur privé. Les e-mails de statut passent par le fournisseur e-mail d
 Tes droits
 Accès, rectification et suppression de tes données : un petit message à l'atelier suffit. Tu peux supprimer toi-même ton adresse e-mail dans ton profil à tout moment.""",
 }
+
+PRIVACY_EXTRA = {
+    "de": {
+        "ntfy": """Meldungen über ntfy
+Trägst du in deinem Profil ein ntfy-Thema ein, schickt die Werkstatt Meldungen zu deinen Aufträgen (Auftragsnummer, Titel, Nachrichten der Werkstatt, Link) an den ntfy-Server {server}. Abweichend von „keine Weitergabe an Dritte“ liegen sie dort und gehen an alle, die das Thema abonnieren. Das Thema dient als Passwort. Für den Server gelten zusätzlich die Datenschutzregeln seines Betreibers. Das Thema kannst du jederzeit im Profil löschen.""",
+        "ntfy_own": """Meldungen an die Werkstatt
+Die Werkstatt bekommt Meldungen zu neuen Aufträgen und Rückfragen (mit deinem Namen, dem Titel und einem Link) per ntfy auf ihr Handy. Dafür nutzt sie einen ntfy-Server, für den die Datenschutzregeln seines Betreibers gelten.""",
+        "apprise": """Meldungen über Apprise
+Trägst du in deinem Profil eine Apprise-Adresse ein (z. B. für Telegram, Discord oder Slack), schickt die Werkstatt Meldungen zu deinen Aufträgen (Auftragsnummer, Titel, Nachrichten der Werkstatt, Link) an den Dienst, den diese Adresse nennt. Abweichend von „keine Weitergabe an Dritte“ erfährt dieser Dienst damit davon, und seine Datenschutzregeln gelten zusätzlich. Die Adresse wird nie wieder angezeigt und lässt sich jederzeit im Profil entfernen.""",
+    },
+    "en": {
+        "ntfy": """Notifications through ntfy
+If you enter an ntfy topic in your profile, the workshop sends notifications about your requests (request number, title, messages from the workshop, link) to the ntfy server {server}. Contrary to "no sharing with third parties", they are stored there and reach everyone who subscribes to the topic. The topic works as a password. The server operator's privacy rules apply as well. You can delete the topic in your profile at any time.""",
+        "ntfy_own": """Notifications to the workshop
+The workshop receives notifications about new requests and questions (with your name, the title and a link) on its phone through ntfy. It uses an ntfy server for this, and its operator's privacy rules apply.""",
+        "apprise": """Notifications through Apprise
+If you enter an Apprise address in your profile (e.g. for Telegram, Discord or Slack), the workshop sends notifications about your requests (request number, title, messages from the workshop, link) to the service named in that address. Contrary to "no sharing with third parties", that service learns of them, and its privacy rules apply as well. The address is never shown again and can be removed in your profile at any time.""",
+    },
+    "fr": {
+        "ntfy": """Notifications via ntfy
+Si tu saisis un sujet ntfy dans ton profil, l'atelier envoie des notifications sur tes demandes (numéro, titre, messages de l'atelier, lien) au serveur ntfy {server}. Contrairement à « aucune transmission à des tiers », elles y sont stockées et parviennent à toute personne abonnée au sujet. Le sujet sert de mot de passe. Les règles de confidentialité de l'exploitant du serveur s'appliquent aussi. Tu peux supprimer le sujet dans ton profil à tout moment.""",
+        "ntfy_own": """Notifications pour l'atelier
+L'atelier reçoit sur son téléphone, via ntfy, des notifications sur les nouvelles demandes et questions (avec ton nom, le titre et un lien). Il utilise pour cela un serveur ntfy dont l'exploitant a ses propres règles de confidentialité.""",
+        "apprise": """Notifications via Apprise
+Si tu saisis une adresse Apprise dans ton profil (p. ex. pour Telegram, Discord ou Slack), l'atelier envoie des notifications sur tes demandes (numéro, titre, messages de l'atelier, lien) au service indiqué par cette adresse. Contrairement à « aucune transmission à des tiers », ce service en a connaissance, et ses règles de confidentialité s'appliquent aussi. L'adresse n'est plus jamais affichée et peut être retirée de ton profil à tout moment.""",
+    },
+}
+
+# Standardtext der Seite „So funktioniert's“; die Werkstatt kann ihn in den Einstellungen ersetzen.
+# Leerzeile = neuer Abschnitt, erste Zeile = Überschrift.
+HELP_TEMPLATES = {
+    "de": """In drei Schritten zum Druck
+1. Such dir ein Modell aus oder lade deine eigene Datei hoch.
+2. Reich deinen Wunsch ein, mit Farbe und Stückzahl.
+3. Verfolge den Status. Ist der Druck fertig, holst du ihn ab.
+
+Wo finde ich Modelle?
+Auf Seiten wie Printables, MakerWorld oder Thingiverse. Kopier einfach den Link in deinen Auftrag. Selbst entworfene Teile lädst du als STL-, 3MF- oder STEP-Datei hoch; zum Einsteigen eignet sich Tinkercad.
+
+Worauf sollte ich achten?
+Schau dir die Größe an und ob andere das Modell schon erfolgreich gedruckt haben. Weit überhängende Teile brauchen Stützen, das kostet Material und Nacharbeit. Beachte die Lizenz des Modells.
+
+PLA oder PETG?
+PLA passt für Deko und alles in der Wohnung. PETG ist zäher und verträgt mehr Wärme, gut für draußen oder belastete Teile. Bist du unsicher, schreib kurz dazu, wofür das Teil gedacht ist.
+
+Gut zu wissen
+3D-Drucke sind nicht lebensmittelecht. Ein Druck dauert oft mehrere Stunden, hab also etwas Geduld.
+
+Welche Dateien kann ich hochladen?
+STL, 3MF und STEP. STL ist am weitesten verbreitet. 3MF merkt sich zusätzlich Farben und mehrere Teile.
+
+Kann ich eigene Modelle entwerfen?
+Ja. Mit Tinkercad geht das im Browser und ohne Vorkenntnisse; für genauere Teile gibt es Onshape oder FreeCAD. Speichere dein Teil als STL, 3MF oder STEP.
+
+Geht auch mehrfarbig?
+Oft ja, wenn der Drucker das kann. Am besten als 3MF mit zugewiesenen Farben. Jeder Farbwechsel kostet Zeit und Material.
+
+Was bedeuten die Status?
+Eingereicht: dein Wunsch ist angekommen. Geplant: er steht auf der Liste. Gedruckt: fertig. Bei Versand folgen Unterwegs und Zugestellt. Abgelehnt: den Grund siehst du am Auftrag.
+
+Wie lange dauert es?
+Das hängt von der Größe des Teils und der Warteschlange ab. Den Stand siehst du jederzeit in deinem Auftrag.""",
+    "en": """Three steps to your print
+1. Pick a model or upload your own file.
+2. Submit your request with colour and quantity.
+3. Follow the status. When the print is done, you collect it.
+
+Where do I find models?
+On sites like Printables, MakerWorld or Thingiverse. Just paste the link into your request. Parts you designed yourself go up as STL, 3MF or STEP files; Tinkercad is an easy way to start.
+
+What should I look out for?
+Check the size and whether others have printed the model successfully. Large overhangs need supports, which costs material and clean-up. Respect the model's licence.
+
+PLA or PETG?
+PLA is fine for decoration and anything indoors. PETG is tougher and takes more heat, good for outdoors or parts under load. If you are unsure, add a note saying what the part is for.
+
+Good to know
+3D prints are not food safe. A print often takes several hours, so please be patient.
+
+Which files can I upload?
+STL, 3MF and STEP. STL is the most common. 3MF also remembers colours and several parts.
+
+Can I design my own models?
+Yes. Tinkercad runs in the browser and needs no experience; for precise parts there are Onshape or FreeCAD. Save your part as STL, 3MF or STEP.
+
+Is multi-colour possible?
+Often, if the printer supports it. Best as a 3MF with colours assigned. Every colour change costs time and material.
+
+What do the statuses mean?
+Submitted: your request has arrived. Planned: it is on the list. Printed: done. With shipping, On its way and Delivered follow. Declined: the reason is shown on the request.
+
+How long does it take?
+That depends on the size of the part and the queue. You can see the current state in your request at any time.""",
+    "fr": """Trois étapes jusqu'à l'impression
+1. Choisis un modèle ou envoie ton propre fichier.
+2. Dépose ta demande avec la couleur et la quantité.
+3. Suis le statut. Quand l'impression est prête, tu viens la chercher.
+
+Où trouver des modèles ?
+Sur des sites comme Printables, MakerWorld ou Thingiverse. Colle simplement le lien dans ta demande. Les pièces que tu as dessinées s'envoient en STL, 3MF ou STEP ; Tinkercad est idéal pour débuter.
+
+À quoi faire attention ?
+Regarde la taille et si d'autres ont déjà réussi à imprimer le modèle. Les grands surplombs demandent des supports : plus de matière et de finition. Respecte la licence du modèle.
+
+PLA ou PETG ?
+Le PLA convient à la décoration et à l'intérieur. Le PETG est plus résistant et supporte mieux la chaleur, bien pour l'extérieur ou les pièces sollicitées. En cas de doute, indique à quoi servira la pièce.
+
+Bon à savoir
+Les impressions 3D ne sont pas alimentaires. Une impression prend souvent plusieurs heures, merci pour ta patience.
+
+Quels fichiers puis-je envoyer ?
+STL, 3MF et STEP. Le STL est le plus répandu. Le 3MF garde aussi les couleurs et plusieurs pièces.
+
+Puis-je dessiner mes propres modèles ?
+Oui. Tinkercad fonctionne dans le navigateur, sans expérience ; pour des pièces précises, il y a Onshape ou FreeCAD. Enregistre ta pièce en STL, 3MF ou STEP.
+
+Le multicolore est-il possible ?
+Souvent, si l'imprimante le permet. De préférence en 3MF avec les couleurs attribuées. Chaque changement de couleur coûte du temps et de la matière.
+
+Que signifient les statuts ?
+Envoyée : ta demande est arrivée. Planifiée : elle est sur la liste. Imprimée : c'est prêt. En cas d'envoi suivent En route et Livrée. Refusée : la raison est indiquée sur la demande.
+
+Combien de temps ça prend ?
+Cela dépend de la taille de la pièce et de la file d'attente. Tu vois l'état à tout moment dans ta demande.""",
+}
+
+
+def help_template(lang):
+    return HELP_TEMPLATES.get(lang, HELP_TEMPLATES["de"])
+
 
 _COL = {"en": 0, "fr": 1}
 

@@ -61,6 +61,6 @@
 {% block body %}{% endblock %}
 </main>
 {% if not self.main_class() %}
-<footer class="site-foot"><div>{{ logo(18) }}<span>© {{ year }} PleasePrintit</span><span aria-hidden="true">·</span><span>{{ _('Privat, nur für Freunde') }}</span><span aria-hidden="true">·</span><a href="{{ url_for('legal', page='impressum') }}">{{ _('Impressum') }}</a><span aria-hidden="true">·</span><a href="{{ url_for('legal', page='datenschutz') }}">{{ _('Datenschutz') }}</a><span aria-hidden="true">·</span>{% if g.admin %}<a href="https://github.com/neodk2004/pleaseprintit" target="_blank" rel="noopener noreferrer">{{ icon('github') }} GitHub</a><span aria-hidden="true">·</span>{% endif %}{{ langs() }}</div></footer>
+<footer class="site-foot"><div>{{ logo(18) }}<span>© {{ year }} PleasePrintit</span><span aria-hidden="true">--</span><span>{{ _('Privat, nur für Freunde') }}</span><span aria-hidden="true">--</span><a href="{{ url_for('legal', page='impressum') }}">{{ _('Impressum') }}</a><span aria-hidden="true">--</span><a href="{{ url_for('legal', page='datenschutz') }}">{{ _('Datenschutz') }}</a><span aria-hidden="true">--</span>{% if g.admin %}<a href="https://github.com/neodk2004/pleaseprintit" target="_blank" rel="noopener noreferrer">{{ icon('github') }} GitHub</a><span aria-hidden="true">--</span>{% endif %}{{ langs() }}</div></footer>
 {% endif %}
 </body></html>

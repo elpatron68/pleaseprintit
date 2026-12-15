@@ -23,7 +23,7 @@ services:
       - ./data:/data
     mem_limit: 512m
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/')"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/?autologin=0')"]
       interval: 1m
       timeout: 5s
 

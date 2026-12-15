@@ -23,6 +23,7 @@ from math import isfinite
 from statistics import median
 from urllib.parse import quote, urlparse
 
+from authlib.integrations.flask_client import OAuth
 from cryptography.fernet import Fernet, InvalidToken
 from itsdangerous import BadSignature, URLSafeTimedSerializer
 from PIL import Image
@@ -158,6 +159,9 @@ def db():
         con.execute("ALTER TABLE users ADD COLUMN lang TEXT")    # de/en/fr: Oberfläche und Status-Mails
     if "mute" not in {r["name"] for r in con.execute("PRAGMA table_info(users)")}:
         con.execute("ALTER TABLE users ADD COLUMN mute INTEGER NOT NULL DEFAULT 0")   # 1 = Mails pausiert
+    if "oidc" not in {r["name"] for r in con.execute("PRAGMA table_info(users)")}:
+        con.execute("ALTER TABLE users ADD COLUMN oidc TEXT")   # „Aussteller|sub“ des verknüpften SSO-Kontos
+        con.execute("CREATE UNIQUE INDEX IF NOT EXISTS users_oidc ON users (oidc)")
     if "prepay" not in {r["name"] for r in con.execute("PRAGMA table_info(users)")}:
         con.execute("ALTER TABLE users ADD COLUMN prepay INTEGER NOT NULL DEFAULT 0")   # 1 = zahlt vorab (siehe pay_mode)
     fcols = {r["name"] for r in con.execute("PRAGMA table_info(filaments)")}
@@ -719,7 +723,7 @@ MAX_VOLUME = 1_000_000   # cm³ = 1 m³; mehr kann kein Hobbydrucker
 
 # --- Anmeldung und Rechte -------------------------------------------------
 
-PUBLIC = {"index", "login", "static", "service_worker", "invite", "help_page", "legal", "robots", "forgot", "reset", "set_lang", "slicer_file"}
+PUBLIC = {"oidc_login", "oidc_callback", "index", "login", "static", "service_worker", "invite", "help_page", "legal", "robots", "forgot", "reset", "set_lang", "slicer_file"}
 PAGES = {"entry", "new", "profile", "users", "settings", "stats_page"}   # ohne Anmeldung → Login, danach zurück
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 ADMIN_ONLY = {"save_previews", "save_currency", "save_cost_estimate", "save_print_time", "save_look", "set_status", "propose_windows", "attach_model", "price_parts", "delete_part", "users", "create_invite", "toggle_user", "settings", "save_bed",
@@ -869,18 +873,25 @@ def set_lang():
 @app.before_request
 def load_user():
     g.nonce = secrets.token_urlsafe(16)
-    g.admin = bool(session.get("admin"))
     g.user = None
+    oidc = session.get("oidc")
+    if not LOCAL_LOGIN and not oidc and (session.get("uid") or session.get("admin")):
+        session.clear()
     if uid := session.get("uid"):
         with db() as con:
             g.user = con.execute("SELECT * FROM users WHERE id = ? AND active = 1", (uid,)).fetchone()
             if session.get("epoch", "") != text_setting(con, "session_epoch"):
                 g.user = None   # Stand wurde zurückgespielt: dieselbe ID kann jetzt jemand anderem gehören
-        if not g.user:
+        if not g.user or (oidc and (not OIDC_ISSUER or g.user["oidc"] != oidc)):
             session.clear()
+            g.user = None
+    g.admin = bool(session.get("admin"))
     g.lang = pick_lang()
     if DEMO and request.method == "POST" and request.endpoint not in DEMO_POST:
         abort(403, _("In der Demo gesperrt."))
+    if not LOCAL_LOGIN and (request.endpoint in {"login", "forgot", "reset", "create_reset", "oidc_unlink"}
+                            or (request.endpoint == "invite" and request.method == "POST")):
+        abort(403)
     if request.endpoint not in PUBLIC and not (g.admin or g.user):
         if request.method == "GET" and request.endpoint in PAGES:   # z. B. Link aus einer Status-Mail
             return redirect(url_for("index", next=request.full_path.rstrip("?")))
@@ -1011,7 +1022,9 @@ def helpers():
             "color_name": color_name, "num": num, "dec": dec, "money": money, "PRINTED": PRINTED, "cur": cur, "cur_code": cur_code, "currencies": CURRENCIES, "languages": i18n.LANGS,
             "js_texts": lambda: i18n.js_texts(g.lang), "saved_slot": saved_slot, "window_label": window_label,
             "has_way": has_way, "friends_ntfy": friends_server, "push_key": push_key, "my_devices": my_devices,
-            "demo": DEMO, "hello_text": hello_text, "year": time.localtime().tm_year, "public": public, "max_qty": MAX_QTY}}
+            "demo": DEMO, "hello_text": hello_text, "year": time.localtime().tm_year, "public": public, "max_qty": MAX_QTY,
+            "sso": OIDC_NAME if OIDC_ISSUER else "", "link_key": link_key,
+            "local_login": LOCAL_LOGIN, "oidc_auto_create_users": bool(OIDC_ISSUER and OIDC_AUTO_CREATE_USERS)}}
 
 
 # ponytail: Fehlversuche im Arbeitsspeicher (ein Prozess); nach Neustart leer. Reicht für einen Freundeskreis.
@@ -1041,9 +1054,10 @@ def sign_in(uid):
         session["epoch"] = text_setting(con, "session_epoch")
 
 
-def safe_next():
+def safe_next(nxt=None):
     """Nur Pfade auf dieser Seite, damit niemand über den Login auf fremde Seiten weiterleiten kann."""
-    nxt = request.form.get("next", "")
+    if nxt is None:
+        nxt = request.form.get("next", "")
     # isprintable: Browser werfen Tab und Zeilenumbruch aus URLs, aus "/<Tab>/fremd.example" würde "//fremd.example"
     ok = nxt.isprintable() and nxt.startswith("/") and not nxt.startswith(("//", "/\\"))
     return nxt if ok else url_for("index")
@@ -1071,10 +1085,175 @@ def login():
     return render_template("login.html", error=_("Name oder Passwort falsch.")), 401
 
 
+# --- Farm: Anmeldung per OpenID Connect (Authentik u. a.) ----------------------
+# E-Mail-Adressen werden bewusst nicht zum Zuordnen benutzt.
+
+def env_flag(name, default):
+    value = os.environ.get(name, "").strip().lower()
+    if not value:
+        return default
+    if value in ("1", "true", "yes", "on"):
+        return True
+    if value in ("0", "false", "no", "off"):
+        return False
+    raise ValueError(f"{name}: true/false erwartet")
+
+
+def oidc_group_mapping():
+    raw = os.environ.get("OIDC_GROUP_MAPPING", "").strip()
+    if not raw:
+        return None
+    try:
+        mapping = json.loads(raw)
+    except ValueError as e:
+        raise ValueError("OIDC_GROUP_MAPPING: ungültiges JSON") from e
+    if not isinstance(mapping, dict) or any(
+        role not in {"admin", "user"} or not isinstance(groups, list)
+        or any(not isinstance(group, str) or not group.strip() for group in groups)
+        for role, groups in mapping.items()
+    ):
+        raise ValueError("OIDC_GROUP_MAPPING: JSON-Objekt mit Gruppenlisten für admin und user erwartet")
+    return mapping
+
+
+OIDC_ISSUER = os.environ.get("OIDC_ISSUER", "").strip()
+OIDC_NAME = os.environ.get("OIDC_NAME", "").strip() or "SSO"
+LOCAL_LOGIN = env_flag("LOCAL_LOGIN", True)
+OIDC_AUTO_CREATE_USERS = env_flag("OIDC_AUTO_CREATE_USERS", False)
+OIDC_AUTOLOGIN = env_flag("OIDC_AUTOLOGIN", False)
+OIDC_GROUP_MAPPING = oidc_group_mapping()
+OIDC_SCOPES = os.environ.get("OIDC_SCOPES", "").split() or ["openid", "profile"]
+if not LOCAL_LOGIN and not OIDC_ISSUER:
+    raise ValueError("LOCAL_LOGIN=false benötigt OIDC_ISSUER")
+if not LOCAL_LOGIN and not (OIDC_GROUP_MAPPING or {}).get("admin"):   # sonst kommt niemand mehr in die Werkstatt
+    raise ValueError("LOCAL_LOGIN=false benötigt OIDC_GROUP_MAPPING mit einer admin-Gruppe")
+if "openid" not in OIDC_SCOPES:
+    raise ValueError("OIDC_SCOPES benötigt openid")
+
+oauth = OAuth(app)
+if OIDC_ISSUER:
+    oauth.register("sso", client_id=os.environ.get("OIDC_CLIENT_ID"), client_secret=os.environ.get("OIDC_CLIENT_SECRET"),
+                   server_metadata_url=OIDC_ISSUER.rstrip("/") + "/.well-known/openid-configuration",
+                   client_kwargs={"scope": " ".join(OIDC_SCOPES), "code_challenge_method": "S256", "default_timeout": 10})
+
+
+def sso_error(text, code=403):
+    return render_template("login.html", error=text), code
+
+
+@app.get("/sso/login")
+def oidc_login():
+    if not OIDC_ISSUER:
+        abort(404)
+    session.pop("sso_invite", None)
+    session.pop("sso_link", None)
+    session["sso_next"] = safe_next(request.args.get("next", ""))
+    if g.user and request.args.get("link"):
+        # Marke aus dem Profil: Eine fremde Seite kann so keine Verknüpfung anstoßen
+        key = session.get("link_key")
+        if not key or not hmac.compare_digest(request.args["link"].encode(), key.encode()):
+            abort(403)
+        session["sso_link"] = g.user["id"]
+    elif invite_ := request.args.get("invite", "")[:100]:
+        session["sso_invite"] = invite_
+    try:
+        return oauth.sso.authorize_redirect(public("oidc_callback"))
+    except Exception as e:   # Anbieter nicht erreichbar oder falsch eingerichtet
+        app.logger.warning("SSO-Start fehlgeschlagen: %s", e)
+        return sso_error(_("Die Anmeldung per {name} klappt gerade nicht.", name=OIDC_NAME), 502)
+
+
+@app.get("/sso/callback")
+def oidc_callback():
+    if not OIDC_ISSUER:
+        abort(404)
+    ip = request.remote_addr
+    if too_many_fails(ip):
+        return slowed()
+    try:   # prüft state, nonce, Signatur, Aussteller und Ablauf
+        info = oauth.sso.authorize_access_token()["userinfo"]
+        ident = f"{info['iss']}|{info['sub']}"
+    except Exception as e:
+        app.logger.warning("SSO-Antwort abgelehnt: %s", e)
+        return sso_error(_("Die Anmeldung per {name} klappt gerade nicht.", name=OIDC_NAME))
+    link, invite_ = session.pop("sso_link", None), session.pop("sso_invite", None)
+    nxt = session.pop("sso_next", url_for("index"))
+    role = "user"
+    if OIDC_GROUP_MAPPING is not None:
+        groups = info.get("groups")
+        groups = groups if isinstance(groups, list) else []
+        role = next((candidate for candidate in ("admin", "user")
+                     if any(group in groups for group in OIDC_GROUP_MAPPING.get(candidate, []))), None)
+        if role is None:
+            if session.get("oidc") == ident:
+                session.clear()
+                g.admin, g.user = False, None
+            return sso_error(_("Deine Gruppen erlauben keine Anmeldung mit {name}.", name=OIDC_NAME))
+    with WRITE, db() as con:   # GET, deshalb hier selbst sperren
+        u = con.execute("SELECT * FROM users WHERE oidc = ?", (ident,)).fetchone()
+        if link:
+            if not g.user or g.user["id"] != link:
+                return sso_error(_("Die Anmeldung per {name} klappt gerade nicht.", name=OIDC_NAME))
+            if (u and u["id"] != link) or g.user["oidc"] not in (None, ident):   # nie stillschweigend ersetzen
+                return sso_error(_("Dieses {name}-Konto ist schon mit einem anderen Konto verknüpft.", name=OIDC_NAME))
+            con.execute("UPDATE users SET oidc = ? WHERE id = ?", (ident, link))
+            return redirect(url_for("profile"))
+        if u:
+            if not u["active"]:
+                return sso_error(_("Dieses Konto ist gesperrt."))
+            uid = u["id"]
+        else:
+            token = (invite_ or "").strip()
+            token = token.lower() if len(token) == INVITE_LEN else token
+            inv = token and con.execute("SELECT 1 FROM invites WHERE token = ? AND used_by IS NULL "
+                                        "AND julianday('now') - julianday(created) < ?", (token, INVITE_DAYS)).fetchone()
+            if not inv and not OIDC_AUTO_CREATE_USERS:
+                fail(ip)
+                if not LOCAL_LOGIN:
+                    return sso_error(_("Zu diesem {name}-Konto gibt es hier noch kein Konto. Du brauchst eine Einladung.", name=OIDC_NAME))
+                return sso_error(_("Zu diesem {name}-Konto gibt es hier noch kein Konto. Du brauchst eine Einladung, oder du meldest dich mit Passwort an und verknüpfst es im Profil.", name=OIDC_NAME))
+            uid = create_sso_user(con, info, ident)
+            if inv:
+                con.execute("UPDATE invites SET used_by = ? WHERE token = ?", (uid, token))
+    sign_in(uid)
+    session["oidc"] = ident
+    if role == "admin":
+        session["admin"] = True
+    return redirect(nxt)
+
+
+@app.post("/me/sso/unlink")
+def oidc_unlink():
+    if not g.user:
+        abort(403)
+    with db() as con:
+        con.execute("UPDATE users SET oidc = NULL WHERE id = ?", (g.user["id"],))
+    return redirect(url_for("profile"))
+
+
+def link_key():
+    if "link_key" not in session:
+        session["link_key"] = secrets.token_urlsafe(16)
+    return session["link_key"]
+
+
+def create_sso_user(con, info, ident):
+    """Neues Konto mit freiem Namen aus dem SSO-Profil; das Zufallspasswort kennt niemand."""
+    base = re.sub(r"[^A-Za-z0-9_.-]", "", str(info.get("preferred_username") or ""))[:26]
+    if len(base) < 3 or base.lower() == "admin":
+        base = "freund"
+    name, n = base, 1
+    while con.execute("SELECT 1 FROM users WHERE name = ?", (name,)).fetchone():
+        n += 1
+        name = f"{base}{n}"
+    return con.execute("INSERT INTO users (name, pw, created, lang, oidc) VALUES (?, ?, ?, ?, ?)",
+                       (name, generate_password_hash(secrets.token_urlsafe(32)), now(con), g.lang, ident)).lastrowid
+
+
 @app.post("/logout")
 def logout():
     session.clear()
-    return redirect(url_for("index"))
+    return redirect(url_for("index", autologin=0) if OIDC_AUTOLOGIN and OIDC_ISSUER else url_for("index"))
 
 
 @app.route("/invite/<token>", methods=["GET", "POST"])
@@ -1112,6 +1291,8 @@ def invite(token):
 @app.get("/")
 def index():
     if not (g.admin or g.user):
+        if OIDC_AUTOLOGIN and OIDC_ISSUER and request.args.get("autologin") != "0":
+            return redirect(url_for("oidc_login", next=request.args.get("next")))
         return render_template("login.html")
     where, args = [], []
     f = request.args
@@ -1934,7 +2115,7 @@ def ntfy_message(e, lang, headline, comment=None, url=None):
             lines.append(f"„{comment[:500]}“")
         else:
             if e["filament"]:
-                lines.append(f"{_('Filament')}: {e['filament']} · {color_name(e['color'])}")
+                lines.append(f"{_('Filament')}: {e['filament']} -- {color_name(e['color'])}")
             lines.append(f"{_('Stückzahl')}: {e['qty'] or 1}")
         msg = {"title": headline(), "message": "\n".join(lines),
                "click": url or public("entry", link_id=e["id"]),
@@ -2926,7 +3107,7 @@ def reset(token):
         pw = request.form.get("password", "")
         if len(pw) < 8:
             return render_template("reset.html", name=r["name"], error=_("Passwort: mindestens 8 Zeichen.")), 400
-        con.execute("UPDATE users SET pw = ? WHERE id = ?", (generate_password_hash(pw), r["user_id"]))
+        con.execute("UPDATE users SET pw = ?, oidc = NULL WHERE id = ?", (generate_password_hash(pw), r["user_id"]))   # auch SSO-Verknüpfung lösen
         con.execute("UPDATE resets SET used = 1 WHERE user_id = ?", (r["user_id"],))   # alle offenen Links ungültig
     sign_in(r["user_id"])
     return redirect(url_for("index"))

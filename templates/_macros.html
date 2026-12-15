@@ -5,10 +5,10 @@
 
 {% macro nr(e) %}<span class="nr">#{{ '%04d'|format(e.id) }}</span>{% endmacro %}
 
-{# Filament · Farbe mit Farbpunkt; Random = bunter Punkt #}
+{# Filament -- Farbe mit Farbpunkt; Random = bunter Punkt #}
 {% macro filament_chip(e) %}<span class="chip">
   {%- if e.color_hex %}<span class="swatch" style="background:{{ e.color_hex }}"></span>{% else %}<span class="swatch random"></span>{% endif -%}
-  {{ e.filament }} · {{ color_name(e.color) }}</span>{% endmacro %}
+  {{ e.filament }} -- {{ color_name(e.color) }}</span>{% endmacro %}
 
 {# Kleine Vorschau in der Liste: Bild oder Würfel mit Schichtlinien #}
 {% macro thumb(e) %}<span class="thumb">{% if e.image %}<img src="{{ url_for('image', name=e.image) }}" alt="" loading="lazy">{% else %}{{ icon('cube') }}{% endif %}
@@ -26,7 +26,7 @@
     {%- if g.admin %}<td class="num mono">{{ num(p.g, 0) ~ ' g' if p.g else '–' }}</td><td class="num mono">{{ money(p.eur) if p.eur else '–' }}</td>{% endif %}
   </tr>{% endfor %}{% for label, p in st.months %}<tr>
     <th scope="row" class="mono">{{ label }}</th>
-    {%- for k in ('in', 'out') %}<td><span class="bar-cell" title="{{ label }} · {{ _('Eingereicht') if k == 'in' else _('Gedruckt') }}: {{ p[k] }}">
+    {%- for k in ('in', 'out') %}<td><span class="bar-cell" title="{{ label }} -- {{ _('Eingereicht') if k == 'in' else _('Gedruckt') }}: {{ p[k] }}">
       {% if p[k] %}<span class="bar{{ ' bar-out' if k == 'out' }}" style="width:{{ (p[k] / st.top * 100)|round(1) }}%"></span>{% endif %}<span class="mono">{{ p[k] }}</span></span></td>{% endfor %}
     {%- if g.admin %}<td class="num mono">{{ num(p.g, 0) ~ ' g' if p.g else '–' }}</td><td class="num mono">{{ money(p.eur) if p.eur else '–' }}</td>{% endif %}
   </tr>{% endfor %}</tbody></table>{% endif %}{% endmacro %}

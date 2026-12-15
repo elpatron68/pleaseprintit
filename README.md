@@ -194,6 +194,7 @@ flowchart LR
 - 📦 **Versand oder Abholung:** Nach „Gedruckt“ folgen beim Versand **Unterwegs** und **Zugestellt**. Beim Setzen auf „Unterwegs“ trägst du eine Sendungsnummer oder einen Verfolgungs-Link ein, der Freund bekommt ihn in der Mail und sieht ihn im Auftrag. Wer abholt, bekommt von der Werkstatt zwei bis vier Zeitfenster, wählt eines, und du markierst den Auftrag danach als abgeholt.
 - 💬 **Rückfragen am Auftrag:** Freund und Werkstatt schreiben sich direkt am Auftrag, die andere Seite bekommt eine Mail. Dazu eine interne Notiz, die nur du siehst.
 - 🔄 **Filamente aus Bambuddy (optional):** Sorten, Farben, Kilopreise und Bestand per Knopf oder im Intervall aus deinem [Bambuddy](https://wiki.bambuddy.cool) abgleichen; leere Farben verschwinden, niedriger Bestand wird markiert (**Einstellungen → Verbindungen** und **Filamente**, API-Schlüssel mit „Read Status“ genügt). Bei anderer Währung rechnet die App mit Referenzkursen von Frankfurter um.
+- 🔐 **Anmeldung per OpenID Connect (optional):** z. B. über Authentik, standardmäßig aus.
 - 🧵 **Spoolman (optional):** Sorten (auch eigene wie „PLA Basic“), Farben, Bestand und Preise per Knopf oder im Intervall aus [Spoolman](https://github.com/Donkie/Spoolman) übernehmen; aufgebrauchte oder entfernte Farben sehen Freunde nicht mehr, Umbenennungen werden nachgezogen.
 - 📬 **Mail oder Push bei neuem Wunsch:** Du bekommst Bescheid, sobald jemand etwas einreicht oder eine Rückfrage schreibt, per Mail und/oder als Push-Nachricht aufs Handy über [ntfy](https://ntfy.sh) (auch mit eigenem Server, siehe [Anleitung](#optional-push-nachrichten-über-ntfy)).
 - 🔔 **Freunde wählen ihren Weg:** Im Profil richtet jeder Freund E-Mail, ntfy (Server der Werkstatt), Apprise oder Push-Nachrichten direkt in der App (unter HTTPS) ein und wählt, ob er jede Änderung, nur den Abschluss oder keine Status-Meldungen bekommt. Wer keinen Weg hat, sieht einen Hinweis, und du siehst ihn in der Freundesliste.
@@ -349,6 +350,7 @@ Ist [Dockhand](https://dockhand.pro) im Einsatz, braucht es kein Terminal:
    | `PUBLIC_URL` | nein | nur hinter einem HTTPS-Proxy |
    | `TZ` | nein | Standard `Europe/Berlin` |
    | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURITY`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | nein | für Status-Mails, Passwort als *Secret* |
+   | `OIDC_…`, `LOCAL_LOGIN` | nein | Anmeldung per OpenID Connect (siehe unten), `OIDC_CLIENT_SECRET` als *Secret* |
 
 4. **Deploy.** Die App läuft dann unter `http://<dein-rechner>:8080` bzw. unter dem gewählten `PORT`.
 
@@ -393,6 +395,35 @@ Statt oder zusätzlich zur Mail schickt PleasePrintit dir eine Push-Nachricht au
 4. **Speichern**, dann **Testnachricht senden**. Klappt es nicht, steht der Grund direkt darüber, z. B. `HTTP Error 403: Forbidden` bei falschem Zugang.
 
 Die Nachricht nennt den Auftrag, Filament und Stückzahl (bei Rückfragen den Text). Ein Tipp darauf öffnet den Auftrag. Mit gesetzter `PUBLIC_URL` zeigt sie auch das App-Symbol. Der Zugang wird wie die Link-Vorschau-Zugänge **verschlüsselt** gespeichert und nie wieder angezeigt. Alternativ setzt du `NTFY_TOKEN` in der `.env`, das hat Vorrang. Mit „Push-Nachrichten pausieren“ bleibt alles gespeichert, es geht aber nichts raus. Ein leeres Adressfeld schaltet ntfy ab.
+
+<p align="right"><a href="#readme">↑ Nach oben</a></p>
+
+## Optional: Anmeldung per OpenID Connect
+
+Wer schon einen Anbieter wie Authentik betreibt, kann sich darüber anmelden. Ohne `OIDC_ISSUER` ist die Funktion komplett abgeschaltet.
+
+1. Beim Anbieter eine vertrauliche Anwendung anlegen, Rückleit-Adresse `https://druck.example.de/sso/callback`.
+2. In der `.env` eintragen und `docker compose up -d` ausführen:
+
+```dotenv
+OIDC_ISSUER=https://auth.example.org/application/o/pleaseprintit/
+OIDC_CLIENT_ID=...
+OIDC_CLIENT_SECRET=...
+OIDC_NAME=Authentik
+PUBLIC_URL=https://druck.example.de
+```
+
+Neue Konten brauchen weiterhin eine Einladung, bestehende Konten lassen sich im Profil verknüpfen, und `admin` meldet sich mit seinem Passwort an.
+
+| Einstellung | Standard | Wirkung |
+|---|---|---|
+| `LOCAL_LOGIN` | `true` | `false`: nur noch Anmeldung per OIDC, auch für die Werkstatt. Braucht eine `admin`-Gruppe in `OIDC_GROUP_MAPPING`, sonst startet die App nicht. Vorher die Anmeldung als Werkstatt per OIDC ausprobieren. |
+| `OIDC_AUTO_CREATE_USERS` | `false` | `true`: Konten ohne Einladung anlegen |
+| `OIDC_AUTOLOGIN` | `false` | `true`: direkt zum Anbieter weiterleiten (`/?autologin=0` zeigt die Anmeldeseite) |
+| `OIDC_SCOPES` | `openid profile` | durch Leerzeichen getrennt, `openid` ist Pflicht |
+| `OIDC_GROUP_MAPPING` | leer | Gruppen aus dem ID-Token, z. B. `'{"admin":["ppp-admins"],"user":["ppp-users"]}'`. Mit Zuordnung kommt nur rein, wer in einer der Gruppen ist. |
+
+Auch bei `LOCAL_LOGIN=false` braucht es `ADMIN_PASSWORD`, um Sicherungen herunterzuladen oder zurückzuspielen.
 
 <p align="right"><a href="#readme">↑ Nach oben</a></p>
 

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
+<rect width="1600" height="1000" fill="#eef3ff"/>
+<filter id="w" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="16"/></filter>
+<g filter="url(#w)" transform="translate(-40 -25) scale(1.05)">
+<circle cx="1340" cy="130" r="120" fill="#ffb54a"/>
+<circle cx="180" cy="120" r="70" fill="#b76bff"/>
+<circle cx="1020" cy="330" r="46" fill="#ff6f91"/>
+<circle cx="420" cy="650" r="90" fill="#3aa8ff"/>
+<circle cx="1480" cy="640" r="60" fill="#2ed3a7"/>
+<linearGradient id="g0" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#3aa8ff"/><stop offset="1" stop-color="#b76bff"/></linearGradient>
+<path d="M0 260C220 130 420 390 700 300S1150 70 1600 210V420C1240 300 1060 520 740 500S230 340 0 470Z" fill="url(#g0)"/>
+<linearGradient id="g1" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ff6f91"/><stop offset="1" stop-color="#ffb54a"/></linearGradient>
+<path d="M0 560C260 430 480 700 820 610S1320 380 1600 520V700C1300 600 1120 820 780 790S260 650 0 760Z" fill="url(#g1)"/>
+<linearGradient id="g2" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2ed3a7"/><stop offset="1" stop-color="#3aa8ff"/></linearGradient>
+<path d="M0 830C300 700 520 950 900 870S1380 680 1600 790V1000H0Z" fill="url(#g2)"/>
+</g>
+</svg>

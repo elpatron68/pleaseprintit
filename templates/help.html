@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_macros.html" import icon, logo with context %}
-{% block title %}{{ _("So funktioniert's") }} · {% endblock %}
+{% block title %}{{ _("So funktioniert's") }} -- {% endblock %}
 {# Abschnitte mit Überschrift sind klappbar (ohne JavaScript), Text ohne Überschrift steht immer da #}
 {% macro sections(blocks, open_first) %}
   {% for head, body in blocks %}{% if head %}<details class="help-part"{% if open_first and loop.first %} open{% endif %}><summary><h3>{{ head }}</h3></summary><p class="help-text">{{ body|links }}</p></details>

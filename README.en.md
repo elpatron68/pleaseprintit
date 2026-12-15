@@ -193,6 +193,7 @@ flowchart LR
 - 📊 **Clear status:** submitted → planned → printed (then either pickup → picked up, after the workshop suggests two to four times and the friend picks one, or for shipped requests on its way → delivered, with a tracking number), or rejected with a reason, shown as a progress bar of hexagons with a filament thread that gets thicker from step to step. Optional e-mail notifications that can be paused anytime. Friends see their position in the queue.
 - 💬 **Questions on a request:** friend and workshop write to each other right on the request, and the other side gets an e-mail. Plus an internal note only you can see.
 - 🔄 **Filaments from Bambuddy (optional):** sync types, colours, prices per kg and stock from your [Bambuddy](https://wiki.bambuddy.cool) by button or on a schedule; used-up colours disappear and low stock is flagged (**Settings → Connections** and **Filaments**, an API key with “Read Status” is enough). If the currencies differ, the app converts with Frankfurter reference rates.
+- 🔐 **OpenID Connect sign-in (optional):** e.g. through Authentik, off by default.
 - 🧵 **Spoolman (optional):** import materials (including custom ones such as “PLA Basic”), colours, stock and prices from [Spoolman](https://github.com/Donkie/Spoolman) by button or on a schedule; friends no longer see used-up or removed colours, and renames are followed.
 - 📬 **E-mail or push on new requests:** you're notified as soon as someone submits something or asks a question, by e-mail and/or as a push notification on your phone via [ntfy](https://ntfy.sh) (self-hosted works too, see the [guide](#optional-push-notifications-via-ntfy)).
 - 🔔 **Friends choose their way:** In their profile each friend sets up e-mail, ntfy (the workshop’s server), Apprise or push notifications straight in the app (on HTTPS) and chooses whether they get every change, only the result or no status notifications. Anyone without a way sees a notice, and you see them in the friends list.
@@ -370,6 +371,7 @@ If you use [Dockhand](https://dockhand.pro), no terminal is needed:
    | `PUBLIC_URL` | no | only behind an HTTPS proxy |
    | `TZ` | no | default `Europe/Berlin` |
    | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURITY`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | no | for status e-mails, mark the password as *secret* |
+   | `OIDC_…`, `LOCAL_LOGIN` | no | OpenID Connect sign-in (see below), mark `OIDC_CLIENT_SECRET` as *Secret* |
 
 4. **Deploy.** The app is then available at `http://<your-host>:8080` or on the `PORT` you chose.
 
@@ -423,6 +425,35 @@ The notification names the request, filament and quantity (for questions, the te
 2. Click **Neuer Auftrag** (new request), paste a model link **or** upload an STL, 3MF or STEP file, choose filament and color (“Random” = you decide), set the quantity, done.
 3. Follow the status: **Eingereicht** (submitted) → **Geplant** (planned) → **Gedruckt** (printed), or **Abgelehnt** (rejected) with a reason.
 4. Optional: add an e-mail address under **Profil** (profile) to get status updates and to be able to reset a forgotten password.
+
+<p align="right"><a href="#readme">↑ Back to top</a></p>
+
+## Optional: sign-in with OpenID Connect
+
+If you already run a provider such as Authentik, you can sign in through it. Without `OIDC_ISSUER` the feature is completely off.
+
+1. Create a confidential application at your provider with the redirect URI `https://print.example.org/sso/callback`.
+2. Add this to `.env` and run `docker compose up -d`:
+
+```dotenv
+OIDC_ISSUER=https://auth.example.org/application/o/pleaseprintit/
+OIDC_CLIENT_ID=...
+OIDC_CLIENT_SECRET=...
+OIDC_NAME=Authentik
+PUBLIC_URL=https://print.example.org
+```
+
+New accounts still need an invitation, existing accounts can be linked in the profile, and `admin` signs in with its password.
+
+| Setting | Default | Behavior |
+|---|---|---|
+| `LOCAL_LOGIN` | `true` | `false`: OIDC sign-in only, including for the admin. Requires an `admin` group in `OIDC_GROUP_MAPPING`, otherwise the app does not start. Test OIDC admin access before switching. |
+| `OIDC_AUTO_CREATE_USERS` | `false` | `true`: create accounts without an invitation |
+| `OIDC_AUTOLOGIN` | `false` | `true`: redirect straight to the provider (`/?autologin=0` shows the sign-in page) |
+| `OIDC_SCOPES` | `openid profile` | space-separated, `openid` is required |
+| `OIDC_GROUP_MAPPING` | unset | groups from the ID token, e.g. `'{"admin":["ppp-admins"],"user":["ppp-users"]}'`. With a mapping, only members of these groups can sign in. |
+
+`ADMIN_PASSWORD` is still needed with `LOCAL_LOGIN=false` to download or restore backups.
 
 <p align="right"><a href="#readme">↑ Back to top</a></p>
 

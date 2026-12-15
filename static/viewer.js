@@ -39,7 +39,7 @@ function show(object, buf) {
   const r = assess(object, buf, kind, bed);
   // Slicer-Projekt mit mehreren Platten: Maße je Platte statt einer Box über alles
   dims.textContent = r.multi
-    ? r.plates.map((p, i) => t('Platte {n}', { n: i + 1 }) + ': ' + fmt(p.dims) + ' mm').join(' · ')
+    ? r.plates.map((p, i) => t('Platte {n}', { n: i + 1 }) + ': ' + fmt(p.dims) + ' mm').join(' -- ')
     : t('Maße: {d} mm (B × T × H)', { d: fmt(size) });
   if (limited) {
     const tag = document.createElement('span');

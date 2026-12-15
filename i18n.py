@@ -129,6 +129,28 @@ T = {
         ("Import from Spoolman", "Importer depuis Spoolman"),
     "leer, für Freunde ausgeblendet":
         ("empty, hidden from friends", "vide, masquée pour les amis"),
+    "Deine Gruppen erlauben keine Anmeldung mit {name}.":
+        ("Your groups do not allow sign-in with {name}.", "Tes groupes ne permettent pas la connexion avec {name}."),
+    "Zu diesem {name}-Konto gibt es hier noch kein Konto. Du brauchst eine Einladung.":
+        ("There is no account here for this {name} identity yet. You need an invitation.",
+         "Il n’existe pas encore de compte pour cette identité {name}. Tu as besoin d’une invitation."),
+    # --- SSO ---
+    "Die Anmeldung per {name} klappt gerade nicht.": ("Signing in with {name} is not working right now.", "La connexion avec {name} ne fonctionne pas pour le moment."),
+    "Dieses {name}-Konto ist schon mit einem anderen Konto verknüpft.": ("This {name} account is already linked to another account.", "Ce compte {name} est déjà associé à un autre compte."),
+    "Dieses Konto ist gesperrt.": ("This account is disabled.", "Ce compte est bloqué."),
+    "Zu diesem {name}-Konto gibt es hier noch kein Konto. Du brauchst eine Einladung, oder du meldest dich mit Passwort an und verknüpfst es im Profil.":
+        ("There is no account here for this {name} account yet. You need an invite, or sign in with your password and link it in your profile.",
+         "Il n'y a pas encore de compte ici pour ce compte {name}. Il te faut une invitation, ou connecte-toi avec ton mot de passe et associe-le dans ton profil."),
+    "Mit {name} anmelden": ("Sign in with {name}", "Se connecter avec {name}"),
+    "Konto mit {name} anlegen": ("Create account with {name}", "Créer le compte avec {name}"),
+    "Anmeldung mit {name}": ("Sign-in with {name}", "Connexion avec {name}"),
+    "✓ Verknüpft. Du kannst dich auch mit {name} anmelden.": ("✓ Linked. You can also sign in with {name}.", "✓ Associé. Tu peux aussi te connecter avec {name}."),
+    "Verknüpfe dein Konto, dann kannst du dich auch mit {name} anmelden.": ("Link your account to also sign in with {name}.", "Associe ton compte pour te connecter aussi avec {name}."),
+    "Mit {name} verknüpfen": ("Link with {name}", "Associer à {name}"),
+    "Verknüpfung lösen": ("Unlink", "Dissocier"),
+    "Ohne Verknüpfung brauchst du dein Passwort. Hast du keines, hilft dir „Passwort vergessen“ oder die Werkstatt.":
+        ("Without the link you need your password. If you don't have one, use “Forgot password” or ask the workshop.",
+         "Sans l'association, il te faut ton mot de passe. Si tu n'en as pas, utilise « Mot de passe oublié » ou demande à l'atelier."),
     # --- Bambuddy ---
     "Bambuddy (optional)": ("Bambuddy (optional)", "Bambuddy (facultatif)"),
     "Filamente, Farben und Preise aus Bambuddy übernehmen. Der API-Schlüssel braucht nur das Recht „Read Status“. Er wird verschlüsselt gespeichert. Die Synchronisierung stellst du unter „Filamente“ ein.":
@@ -407,8 +429,8 @@ T = {
     "Abgelehnt: {reason}": ("Declined: {reason}", "Refusée : {reason}"),
     "Der Freund liest: „{text}“": ("Your friend reads: “{text}”", "Ton ami lit : « {text} »"),
     "Modell wird geladen …": ("Loading model …", "Chargement du modèle …"),
-    "Ziehen zum Drehen · Mausrad oder zwei Finger zum Zoomen": ("Drag to rotate · scroll or pinch to zoom",
-                                                                 "Glisse pour tourner · molette ou deux doigts pour zoomer"),
+    "Ziehen zum Drehen -- Mausrad oder zwei Finger zum Zoomen": ("Drag to rotate -- scroll or pinch to zoom",
+                                                                 "Glisse pour tourner -- molette ou deux doigts pour zoomer"),
     "Status setzen": ("Set status", "Changer le statut"),
     "Ablehnen mit Grund": ("Decline with a reason", "Refuser avec un motif"),
     "(ein Klick genügt)": ("(one click is enough)", "(un clic suffit)"),
@@ -942,8 +964,8 @@ T = {
     "Die letzte Datei eines Auftrags ohne Link kann nicht gelöscht werden.":
         ("The last file of a request without a link cannot be deleted.",
          "Le dernier fichier d’une demande sans lien ne peut pas être supprimé."),
-    "oder klicken zum Auswählen · auch mehrere, zusammen bis 100 MB":
-        ("or click to choose · several allowed, up to 100 MB in total", "ou clique pour choisir · plusieurs possibles, 100 Mo au total"),
+    "oder klicken zum Auswählen -- auch mehrere, zusammen bis 100 MB":
+        ("or click to choose -- several allowed, up to 100 MB in total", "ou clique pour choisir -- plusieurs possibles, 100 Mo au total"),
     "Die Datei konnte nicht gelesen werden. Ist es eine echte STL-, 3MF- oder STEP-Datei?":
         ("The file couldn’t be read. Is it a real STL, 3MF or STEP file?",
          "Impossible de lire le fichier. Est-ce un vrai fichier STL, 3MF ou STEP ?"),

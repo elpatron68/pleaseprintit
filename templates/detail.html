@@ -1,11 +1,11 @@
 {% extends "base.html" %}
 {% from "_macros.html" import icon, badge, nr, filament_chip, picture, grams, sad, flowbar, picker, printer_state, STATUS_ICON with context %}
-{% block title %}#{{ e.id }} {{ e.title }} · {% endblock %}
+{% block title %}#{{ e.id }} {{ e.title }} -- {% endblock %}
 {% block body %}
 {% if g.admin and e.archived %}<a class="back" href="{{ url_for('index', archiv=1) }}">{{ icon('back') }}{{ _('Archiv') }}</a>
 {% else %}<a class="back" href="{{ url_for('index') }}">{{ icon('back') }}{{ _('Alle Aufträge') if g.admin else _('Meine Aufträge') }}</a>{% endif %}
 <div class="pagehead rise">
-  <div><p class="eyebrow">{{ _('Auftrag') }} {{ nr(e) }}{% if e.created %} · {{ _('eingereicht {at}', at=e.created) }}{% endif %}</p><h1>{{ e.title }}</h1></div>
+  <div><p class="eyebrow">{{ _('Auftrag') }} {{ nr(e) }}{% if e.created %} -- {{ _('eingereicht {at}', at=e.created) }}{% endif %}</p><h1>{{ e.title }}</h1></div>
   {{ badge(e.status) }}
 </div>
 {{ flowbar(flow) }}
@@ -109,7 +109,7 @@
   <h3>{{ icon('mail') }} {{ _('Rückfragen') }}</h3>
   {% for c in comments %}
   <div class="comment{{ ' mine' if (c.user_id is none) == g.admin }}">
-    <p class="label-t">{{ c.name or _('Werkstatt') }} · <span class="mono">{{ c.at }}</span></p>
+    <p class="label-t">{{ c.name or _('Werkstatt') }} -- <span class="mono">{{ c.at }}</span></p>
     <p>{{ c.text }}</p>
   </div>
   {% else %}<p class="hint">{{ _('Noch keine Nachrichten. Fragen zum Auftrag kannst du hier stellen, die andere Seite bekommt eine Mail.') }}</p>{% endfor %}
@@ -159,7 +159,7 @@
            data-thumb="{{ '' if e.image else url_for('replace_image', link_id=e.id) }}"
            data-measure="{{ url_for('measure', link_id=e.id, part=part.id) if kind(part) == 'step' and not part.volume else '' }}" data-bed="{{ bed|join(',') }}"></div>
       <p id="dims">{{ _('Modell wird geladen …') }}</p>
-      <p class="hint">{{ _('Ziehen zum Drehen · Mausrad oder zwei Finger zum Zoomen') }}</p>
+      <p class="hint">{{ _('Ziehen zum Drehen -- Mausrad oder zwei Finger zum Zoomen') }}</p>
       <script type="module" src="{{ url_for('static', filename='viewer.js') }}"></script>
     {% else %}
       {{ picture(e) }}
@@ -240,8 +240,8 @@
 
     {% macro slot_rows(tools, row, column, slots, want_hex) %}
             {% for t in tools %}{% set want = t.color or want_hex %}{% set choice = saved_slot(row, t.extruder, column) %}
-            <label class="cfs-line"><span class="swatch{% if not want %} random{% endif %}"{% if want %} style="background:{{ want }}"{% endif %}></span><span class="cfs-label">{% if tools|length == 1 %}{{ _('Fach') }}{% else %}{{ _('Werkzeug {n}', n=t.extruder) }}{% if t.type %} · {{ _('im G-code: {type}', type=t.type) }}{% endif %}{% endif %}</span>
-              <select name="slot-{{ t.extruder }}" required>{% for s in slots %}<option value="{{ s.slot }}"{% if s.color %} data-color="{{ s.color }}"{% endif %}{% if choice == s.slot or (not choice and want and s.color == want|upper) %} selected{% endif %}>{{ s.slot }}{% if s.type %} · {{ s.type }}{% endif %}{% if s.name %} · {{ s.name }}{% endif %}{% if s.percent is not none %} · {{ s.percent }} %{% endif %}</option>{% endfor %}<option value="ext"{% if choice == "ext" %} selected{% endif %}>{{ _('Spulenhalter') }}</option></select></label>{% endfor %}
+            <label class="cfs-line"><span class="swatch{% if not want %} random{% endif %}"{% if want %} style="background:{{ want }}"{% endif %}></span><span class="cfs-label">{% if tools|length == 1 %}{{ _('Fach') }}{% else %}{{ _('Werkzeug {n}', n=t.extruder) }}{% if t.type %} -- {{ _('im G-code: {type}', type=t.type) }}{% endif %}{% endif %}</span>
+              <select name="slot-{{ t.extruder }}" required>{% for s in slots %}<option value="{{ s.slot }}"{% if s.color %} data-color="{{ s.color }}"{% endif %}{% if choice == s.slot or (not choice and want and s.color == want|upper) %} selected{% endif %}>{{ s.slot }}{% if s.type %} -- {{ s.type }}{% endif %}{% if s.name %} -- {{ s.name }}{% endif %}{% if s.percent is not none %} -- {{ s.percent }} %{% endif %}</option>{% endfor %}<option value="ext"{% if choice == "ext" %} selected{% endif %}>{{ _('Spulenhalter') }}</option></select></label>{% endfor %}
     {% endmacro %}
     {% set sendable = g.admin and e.status == 'geplant' and machine.configured %}
     {% macro gcode_list() %}
@@ -251,6 +251,7 @@
       {% for gc in gcodes %}
       <form class="gc-row{% if sendable %} gcode-send{% endif %}{% if gc.printed %} is-printed{% endif %}" method="post" action="{% if sendable %}{{ url_for('start_print', link_id=e.id) }}{% else %}{{ url_for('mark_gcode', link_id=e.id, gcode_id=gc.id) }}{% endif %}">
         <input type="hidden" name="gcode_id" value="{{ gc.id }}">
+        <button class="btn btn-icon gc-done" name="done" value="{{ '0' if gc.printed else '1' }}" formaction="{{ url_for('mark_gcode', link_id=e.id, gcode_id=gc.id) }}" formnovalidate aria-pressed="{{ 'true' if gc.printed else 'false' }}" title="{{ _('Gedruckt') }}" aria-label="{{ _('Gedruckt') }}: {{ gc.name }}">{{ icon('check') }}</button>
         <details class="gc-item"{% if gcodes|length == 1 %} open{% endif %}>
         <summary class="gc-file"><span class="mono">{{ gc.name }}</span>
           {% if gc.printed %}<span class="hint gc-badge">{{ icon('check') }}{{ _('Gedruckt: {when}', when=gc.printed) }}</span>
@@ -259,7 +260,6 @@
         {% if sendable and cfs and cfs.ok %}<div class="gc-slots">{{ slot_rows(gc.tools, gc, 'slots', cfs.slots, e.color_hex) }}</div>{% endif %}
         <div class="gc-act">
           {% if sendable and (not cfs or cfs.ok) %}<button class="btn btn-icon btn-soft" title="{{ _('An den Drucker senden') }}" aria-label="{{ _('An den Drucker senden') }}: {{ gc.name }}">{{ icon('go') }}</button>{% endif %}
-          <button class="btn btn-icon gc-done" name="done" value="{{ '0' if gc.printed else '1' }}" formaction="{{ url_for('mark_gcode', link_id=e.id, gcode_id=gc.id) }}" formnovalidate aria-pressed="{{ 'true' if gc.printed else 'false' }}" title="{{ _('Gedruckt') }}" aria-label="{{ _('Gedruckt') }}: {{ gc.name }}">{{ icon('check') }}</button>
           <a class="btn btn-icon" href="{{ url_for('download_gcode', link_id=e.id, gcode_id=gc.id) }}" title="{{ _('Herunterladen') }}" aria-label="{{ _('Herunterladen') }}: {{ gc.name }}">{{ icon('download') }}</a>
           <button class="btn btn-icon" formaction="{{ url_for('delete_gcode', link_id=e.id, gcode_id=gc.id) }}" formnovalidate title="{{ _('G-code entfernen') }}" aria-label="{{ _('G-code entfernen') }}: {{ gc.name }}">{{ icon('trash') }}</button>
         </div>
@@ -298,7 +298,7 @@
         <input type="file" name="gcode" accept=".gcode,application/octet-stream" required aria-label="{{ _('G-code-Datei') }}">
         {% if cfs and cfs.ok %}
         <div id="cfs-map" data-one="{{ _('Fach') }}" data-tool="{{ _('Werkzeug {n}', n='__N__') }}" data-type="{{ _('im G-code: {type}', type='__T__') }}" data-want="{{ e.color_hex or '' }}" data-slots="{{ e.print_slots or '' }}">
-          <select id="cfs-proto" hidden>{% for s in cfs.slots %}<option value="{{ s.slot }}"{% if s.color %} data-color="{{ s.color }}"{% endif %}>{{ s.slot }}{% if s.type %} · {{ s.type }}{% endif %}{% if s.name %} · {{ s.name }}{% endif %}{% if s.percent is not none %} · {{ s.percent }} %{% endif %}</option>{% endfor %}<option value="ext">{{ _('Spulenhalter') }}</option></select>
+          <select id="cfs-proto" hidden>{% for s in cfs.slots %}<option value="{{ s.slot }}"{% if s.color %} data-color="{{ s.color }}"{% endif %}>{{ s.slot }}{% if s.type %} -- {{ s.type }}{% endif %}{% if s.name %} -- {{ s.name }}{% endif %}{% if s.percent is not none %} -- {{ s.percent }} %{% endif %}</option>{% endfor %}<option value="ext">{{ _('Spulenhalter') }}</option></select>
           <div id="cfs-rows" class="cfs-rows">{{ slot_rows([{'extruder': 1, 'type': '', 'color': ''}], e, 'print_slots', cfs.slots, e.color_hex) }}</div>
         </div>
         <p class="hint">{{ _('Fach im CFS. Die Zuordnung gilt nur für diesen Druck.') }}</p>

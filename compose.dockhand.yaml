@@ -29,11 +29,20 @@ services:
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       SMTP_FROM: ${SMTP_FROM:-}
+      OIDC_ISSUER: ${OIDC_ISSUER:-}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
+      OIDC_NAME: ${OIDC_NAME:-}
+      LOCAL_LOGIN: ${LOCAL_LOGIN:-true}
+      OIDC_AUTO_CREATE_USERS: ${OIDC_AUTO_CREATE_USERS:-false}
+      OIDC_AUTOLOGIN: ${OIDC_AUTOLOGIN:-false}
+      OIDC_SCOPES: ${OIDC_SCOPES:-openid profile}
+      OIDC_GROUP_MAPPING: ${OIDC_GROUP_MAPPING:-}
     volumes:
       - data:/data
     mem_limit: 512m
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/')"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/?autologin=0')"]
       interval: 1m
       timeout: 5s
 

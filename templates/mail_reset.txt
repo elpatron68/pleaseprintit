@@ -8,4 +8,4 @@
 {{ _('Der Link gilt {hours} Stunden und nur einmal.', hours=hours) }}
 {{ _('Du warst das nicht? Dann ignoriere diese Mail einfach – dein Passwort bleibt, wie es ist.') }}
 
-{{ mail_look.shop }} · {{ _('Privat, nur für Freunde') }}
+{{ mail_look.shop }} -- {{ _('Privat, nur für Freunde') }}

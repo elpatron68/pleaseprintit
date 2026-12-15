@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% from "_macros.html" import icon with context %}
-{% block title %}{{ _('Freunde') }} · {% endblock %}
+{% block title %}{{ _('Freunde') }} -- {% endblock %}
 {% block body %}
 <div class="pagehead rise">
-  <div><p class="eyebrow">{{ _('Werkstatt -- Zugänge') }}</p><h1>{{ _('Freunde') }}<span class="count">{{ '%02d'|format(people|length) }}</span></h1></div>
+  <div><p class="eyebrow">{{ _('Werkstatt -- Zugänge') }}</p><h1>{{ _('Freunde') }}<span class="count">{{ people|length }}</span></h1></div>
   <form method="post" action="{{ url_for('create_invite') }}"><button class="btn btn-primary">{{ icon('plus') }}{{ _('Einladungslink erzeugen') }}</button></form>
 </div>
 
@@ -17,7 +17,7 @@
 </section>
 {% endif %}
 
-{% if resets %}
+{% if local_login and resets %}
 <section class="card rise" style="--i:1">
   <h3>{{ icon('rotate') }} {{ _('Offene Passwort-Links') }}</h3>
   <p class="hint">{{ _('Gilt einmal und {hours} Stunden. Schick den Link nur an die Person, der er gehört.', hours=reset_hours) }}</p>
@@ -32,9 +32,9 @@
   {% for p in people %}<li class="{{ '' if p.active else 'off' }}">
     <span class="avatar" aria-hidden="true">{{ p.name[:1]|upper }}</span>
     <span class="who"><a href="{{ url_for('index', user=p.id) }}">{{ p.name }}</a><br>
-      <small>{{ _('seit {date}', date=p.created) }}{% if p.email %} · {{ icon('mail', _('bekommt Status-Mails')) }}{% endif %}{% if p.active and not has_way(p) %} · <strong class="warn">{{ _('keine Benachrichtigung') }}</strong>{% endif %}{% if p.lang %} · {{ p.lang|upper }}{% endif %}{% if not p.active %} · {{ _('gesperrt') }}{% endif %}</small></span>
+      <small>{{ _('seit {date}', date=p.created) }}{% if p.email %} -- {{ icon('mail', _('bekommt Status-Mails')) }}{% endif %}{% if p.active and not has_way(p) %} -- <strong class="warn">{{ _('keine Benachrichtigung') }}</strong>{% endif %}{% if p.lang %} -- {{ p.lang|upper }}{% endif %}{% if not p.active %} -- {{ _('gesperrt') }}{% endif %}</small></span>
     <span class="stats"><span>{{ _('{n} Auftr.', n=p.orders) }}</span><span>{{ num(p.used / 1048576, 1) }} MB</span>{% if done[p.id][2] %}<span title="{{ _('Materialkosten aller gedruckten Teile (Schätzung)') }}">{{ money(done[p.id][2]) }}</span>{% endif %}</span>
-    {% if p.active %}<form method="post" action="{{ url_for('create_reset', uid=p.id) }}"><button class="btn btn-sm btn-ghost" title="{{ _('Link für ein neues Passwort erzeugen') }}">{{ icon('rotate') }}<span class="label-sm">{{ _('Passwort-Link') }}</span></button></form>{% endif %}
+    {% if local_login and p.active %}<form method="post" action="{{ url_for('create_reset', uid=p.id) }}"><button class="btn btn-sm btn-ghost" title="{{ _('Link für ein neues Passwort erzeugen') }}">{{ icon('rotate') }}<span class="label-sm">{{ _('Passwort-Link') }}</span></button></form>{% endif %}
     <form method="post" action="{{ url_for('toggle_user', uid=p.id) }}"><button class="btn btn-sm">{{ _('Sperren') if p.active else _('Entsperren') }}</button></form>
     {% if mode %}<div class="payrow">
       <form method="post" action="{{ url_for('toggle_prepay', uid=p.id) }}"><button class="btn btn-sm" aria-pressed="{{ 'true' if p.prepay else 'false' }}">{{ icon('coin') }}{{ _('Vorab zahlen: an') if p.prepay else _('Vorab zahlen: aus') }}</button></form>

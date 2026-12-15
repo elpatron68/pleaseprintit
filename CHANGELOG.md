@@ -18,7 +18,16 @@ Alle wichtigen Änderungen an PleasePrintit. Versionen folgen [Semantic Versioni
 - **Vorschaubild ersetzen:** Ein neu hochgeladenes Vorschaubild erscheint sofort, statt dass der Browser weiter das alte aus dem Zwischenspeicher zeigt.
 - **Nach Updates sofort aktuell:** CSS und Skripte bekommen ihren Stand in die Adresse, deshalb zeigen Browser und installierte App nach einem Update gleich das neue Aussehen statt das alte aus dem Cache.
 
-## [1.17.0] – 2026-12-13
+## [1.18.0] – 2026-12-15
+
+### Neu
+- **Anmeldung per OpenID Connect (optional):** z. B. mit Authentik, aus der Farm-Edition übernommen. Ohne `OIDC_ISSUER` bleibt alles wie bisher. Dazu nur-OIDC-Anmeldung, Konten ohne Einladung, automatische Weiterleitung und Rollen aus Gruppen. Die Einstellungen dazu hat bucketphobia beigetragen, danke!
+
+### Hinweis zum Update
+- Drei neue Python-Pakete (Authlib, joserfc, Requests) sind im Image enthalten. Wer selbst baut: `docker compose up -d --build`.
+- Der Healthcheck in `compose.yaml` ruft jetzt `/?autologin=0` auf. Das brauchst du nur, wenn du `OIDC_AUTOLOGIN` nutzt.
+
+## [1.17.2] – 2026-12-13
 
 ### Neu
 - **„So funktioniert’s“:** Eine Hilfeseite für Einsteiger, auch ohne Anmeldung lesbar, mit den Reitern FAQ, Hausregeln und Der Drucker (eigener Text, Tabelle mit technischen Daten, größte Druckgröße, vorrätige Filamente). Alle Texte sind unter **Einstellungen → Werkstatt** anpassbar, Adressen werden anklickbar. Die Idee stammt von der Einstiegsseite von elpatron68, danke!
@@ -28,8 +37,18 @@ Alle wichtigen Änderungen an PleasePrintit. Versionen folgen [Semantic Versioni
 
 ### Geändert
 - **G-code-Liste:** kompakt und einklappbar, jede Datei einzeln per Titel. Die Fach-Auswahl bleibt auch bei mehreren Werkzeugen lesbar. Danke an elpatron68 für Vorschlag und Vorlage.
+- **G-code „Gedruckt“:** Der Haken steht jetzt sichtbar vor jeder Datei, auch in der zugeklappten Zeile.
 - **Einstellungen:** „Werkstatt“ hat eine zweite Reiterreihe: Allgemein, Begrüßung und Hilfe, Preise und Zahlung, Sicherung.
-- **Überschriften:** „Werkstatt -- Einstellungen“ statt Mittelpunkt.
+- **Trennzeichen:** „--“ statt Mittelpunkt, in Überschriften, Texten und E-Mails.
+- **Design „Glas“:** echtes Milchglas mit gesättigten, halbtransparenten Flächen über einer Wellengrafik, hell und dunkel.
+- **Bedienung:** Die zweite Reiterreihe ist als Unterebene erkennbar, die Design-Auswahl zeigt Kacheln mit Farbmuster, Nebenknöpfe wirken nicht mehr gesperrt.
+
+### Behoben
+- **Terminal, Wald, Blueprint:** abgeschnittene Menüpunkte, Filter und Beschriftungen.
+- **Zeitung:** Ziffern stehen auf einer Linie.
+- **Aurora:** größere Icons in der Navigation, passender Radius am Dateityp-Schild.
+- **Panel:** Logo, Name und Werkstatt-Schild zentriert.
+- Die führende Null neben den Überschriften ist weg.
 
 ## [1.16.0] – 2026-12-11
 
@@ -281,8 +300,9 @@ Erste Version zum Selbsthosten.
 - Tests, Compose-Prüfung und Docker-Probestart per GitHub Actions, Dependabot für Abhängigkeiten.
 - MIT-Lizenz, `SECURITY.md`, Issue-Vorlagen und `AGENTS.md`.
 
-[Unreleased]: https://github.com/neodk2004/pleaseprintit/compare/v1.17.0...HEAD
-[1.17.0]: https://github.com/neodk2004/pleaseprintit/compare/v1.16.0...v1.17.0
+[Unreleased]: https://github.com/neodk2004/pleaseprintit/compare/v1.18.0...HEAD
+[1.18.0]: https://github.com/neodk2004/pleaseprintit/compare/v1.17.2...v1.18.0
+[1.17.2]: https://github.com/neodk2004/pleaseprintit/compare/v1.16.0...v1.17.2
 [1.16.0]: https://github.com/neodk2004/pleaseprintit/compare/v1.15.0...v1.16.0
 [1.15.0]: https://github.com/neodk2004/pleaseprintit/compare/v1.14.2...v1.15.0
 [1.14.2]: https://github.com/neodk2004/pleaseprintit/compare/v1.13.0...v1.14.2

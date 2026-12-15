@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_macros.html" import icon, grams, langs, month_bars with context %}
-{% block title %}{{ _('Profil') }} · {% endblock %}
+{% block title %}{{ _('Profil') }} -- {% endblock %}
 {% block body %}
 <div style="max-width:36rem;margin:0 auto">
 <div class="pagehead rise"><div><p class="eyebrow">{{ _('Profil') }}</p><h1>{{ _('Hallo {name}', name=g.user.name) }}</h1></div></div>
@@ -15,7 +15,7 @@
 <section class="card rise" style="--i:1">
   <h3>{{ icon('coin') }} {{ _('Für dich gedruckt') }}</h3>
   {% if done[0] %}
-  <p style="margin:0"><b>{{ _('1 Teil') if done[0] == 1 else _('{n} Teile', n=done[0]) }}</b>{% if done[1] %} · {{ grams(done) }}{% endif %}{% if done[2] %} · {{ _('Material ca.') }} <b>{{ money(done[2]) }}</b>{% endif %}</p>
+  <p style="margin:0"><b>{{ _('1 Teil') if done[0] == 1 else _('{n} Teile', n=done[0]) }}</b>{% if done[1] %} -- {{ grams(done) }}{% endif %}{% if done[2] %} -- {{ _('Material ca.') }} <b>{{ money(done[2]) }}</b>{% endif %}</p>
   <p class="muted" style="margin:.4em 0 0">{{ _('Grobe Schätzung ohne Strom und Druckzeit – falls du dich mal mit einer Rolle Filament oder einem Kaffee revanchieren magst.') }}</p>
   {% if tip %}<p style="margin:var(--s3) 0 0"><a class="btn btn-sm" href="{{ tip }}" target="_blank" rel="noopener noreferrer">{{ icon('heart') }}{{ _('Trinkgeld geben') }} {{ icon('external') }}</a></p>{% endif %}
   {% else %}
@@ -66,6 +66,15 @@
 </section>
 
 {% include '_webpush.html' %}
+
+{% if sso %}<section class="card rise" style="--i:2">
+  <h3>{{ icon('external') }} {{ _('Anmeldung mit {name}', name=sso) }}</h3>
+  {% if g.user.oidc %}<p class="muted">{{ _('✓ Verknüpft. Du kannst dich auch mit {name} anmelden.', name=sso) }}</p>
+  {% if local_login %}<form method="post" action="{{ url_for('oidc_unlink') }}"><button class="btn">{{ _('Verknüpfung lösen') }}</button></form>
+  <p class="hint">{{ _('Ohne Verknüpfung brauchst du dein Passwort. Hast du keines, hilft dir „Passwort vergessen“ oder die Werkstatt.') }}</p>{% endif %}
+  {% else %}<p class="muted">{{ _('Verknüpfe dein Konto, dann kannst du dich auch mit {name} anmelden.', name=sso) }}</p>
+  <a class="btn" href="{{ url_for('oidc_login', link=link_key()) }}">{{ _('Mit {name} verknüpfen', name=sso) }}</a>{% endif %}
+</section>{% endif %}
 
 <section class="card rise" style="--i:2">
   <h3>{{ icon('info') }} {{ _('Sprache') }}</h3>

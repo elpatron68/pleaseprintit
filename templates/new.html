@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_macros.html" import icon, picker with context %}
-{% block title %}{{ _('Neuer Auftrag') }} · {% endblock %}
+{% block title %}{{ _('Neuer Auftrag') }} -- {% endblock %}
 {% block body %}
 <div style="max-width:40rem;margin:0 auto">
 <a class="back" href="{{ url_for('index') }}">{{ icon('back') }}{{ _('Alle Aufträge') if g.admin else _('Meine Aufträge') }}</a>
@@ -22,7 +22,7 @@
       <p class="hint">{{ _('Manche Seiten (z. B. MakerWorld) verbieten den automatischen Abruf. Dann gibst du Titel (unten) und Bild selbst an.') }}</p></details>
     <div class="or-line">{{ _('oder') }}</div>
     <label class="drop dropzone" for="model">{{ icon('upload') }}<b>{{ _('STL, 3MF oder STEP hierher ziehen') }}</b>
-      <small>{{ _('oder klicken zum Auswählen · auch mehrere, zusammen bis 100 MB') }}</small>
+      <small>{{ _('oder klicken zum Auswählen -- auch mehrere, zusammen bis 100 MB') }}</small>
       <input id="model" type="file" name="model" accept=".stl,.3mf,.step,.stp" multiple></label>
     <p id="check" class="check" aria-live="polite" style="white-space:pre-line"></p>
     {% if bed|select|list %}<p class="hint">{{ _('Druckbereich der Werkstatt: max. {dims} mm', dims=dec(fmt_dims(bed))) }}{% if not bed|min %} {{ _('(0 = beliebig)') }}{% endif %}</p>{% endif %}

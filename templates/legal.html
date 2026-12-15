@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_macros.html" import icon, logo with context %}
-{% block title %}{{ title }} · {% endblock %}
+{% block title %}{{ title }} -- {% endblock %}
 {% block body %}
 <div style="max-width:42rem;margin:0 auto">
 {% if not (g.admin or g.user) %}<a class="brand" href="{{ url_for('index') }}" style="margin-bottom:var(--s4)">{{ logo(32) }}<span>Please<b>Print</b>it</span></a>{% endif %}

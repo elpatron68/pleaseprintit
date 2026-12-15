@@ -631,6 +631,10 @@ textarea{min-height:8rem;resize:vertical;line-height:1.5;font-size:.92rem}
   [data-design=aurora] .nav a,[data-design=aurora] .nav button{min-width:52px;border-radius:16px}
 }
 
+[data-design=aurora] .nav :is(a,button) .icon{width:24px;height:24px}   /* sonst hängen sie an der kleinen Beschriftung (~12px) */
+
+[data-design=aurora] .thumb .kind{border-radius:8px}   /* Radius des Bildes (12) minus Abstand (4) */
+
 /* Panel: Seitenmenü mit Akzent-Balken, Karten mit feiner Linie, Reiter mit Unterstrich */
 [data-design=panel] main{max-width:60rem}
 [data-design=panel] h1,[data-design=panel] h2,[data-design=panel] h3{font-weight:600;letter-spacing:0}
@@ -647,7 +651,8 @@ textarea{min-height:8rem;resize:vertical;line-height:1.5;font-size:.92rem}
   [data-design=panel] .nav{flex-direction:column;align-items:stretch;margin:0;gap:2px}
   [data-design=panel] .nav a,[data-design=panel] .nav button{position:relative;justify-content:flex-start;width:100%;border-radius:4px}
   [data-design=panel] .nav a[aria-current]::before{content:"";position:absolute;left:0;top:50%;translate:0 -50%;width:3px;height:16px;border-radius:2px;background:var(--signal)}
-  [data-design=panel] .role{align-self:flex-start;margin:0 0 var(--s2)}
+  [data-design=panel] .role{align-self:center;margin:0 0 var(--s2)}
+  [data-design=panel] .brand{justify-content:center}
   [data-design=panel] [data-theme-toggle]::after{content:attr(aria-label);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 }
 
@@ -716,8 +721,8 @@ textarea{min-height:8rem;resize:vertical;line-height:1.5;font-size:.92rem}
 .people .warn{color:var(--abgelehnt,#e5484d);font-weight:600}
 
 /* Nebenaktionen: gedämpftes Orange (steht am Ende, damit es auch in den anderen Designs gilt) */
-.btn.btn-soft{background:color-mix(in srgb,var(--signal) 22%,var(--surface));border-color:transparent;color:var(--ink)}
-.btn.btn-soft:hover{background:color-mix(in srgb,var(--signal) 34%,var(--surface))}
+.btn.btn-soft{background:color-mix(in srgb,var(--signal) 10%,var(--surface));border-color:var(--signal);color:var(--ink)}
+.btn.btn-soft:hover{background:color-mix(in srgb,var(--signal) 24%,var(--surface))}
 /* Auswahlpunkte: Text bleibt neben dem Punkt, auch wenn er umbricht */
 label.opt{display:flex;gap:var(--s2);align-items:flex-start}
 label.opt input{flex:none;margin:.2em 0 0}
@@ -726,7 +731,8 @@ label.opt input{flex:none;margin:.2em 0 0}
 .gc-box>summary,.gc-more>summary{cursor:pointer;font-weight:600;font-size:.9rem;padding:.4rem 0}
 .gc-more>summary{display:flex;align-items:center;gap:.4rem;color:var(--ink-2)}
 .gc-more .hint{margin:.4rem 0}
-.gc-row{padding:.35rem 0;border-top:1px solid var(--line)}
+.gc-row{display:flex;align-items:flex-start;gap:.6rem;padding:.35rem 0;border-top:1px solid var(--line)}
+.gc-item{flex:1;min-width:0}
 .gc-file{cursor:pointer;padding:.15rem 0}
 .gc-file .hint{display:inline-flex;align-items:center;gap:.25rem;margin-left:.6rem;vertical-align:middle}
 .gc-body{display:flex;flex-wrap:wrap;align-items:flex-end;gap:.4rem .75rem;padding:.4rem 0 .25rem}
@@ -759,5 +765,48 @@ label.opt input{flex:none;margin:.2em 0 0}
 .specs-table th{width:40%;font-weight:600}
 .specs-table .specs-group{padding-top:var(--s3);color:var(--ink-2)}
 /* zweite Reiterreihe: kleiner als die erste */
-.subtabs{margin:0;flex-wrap:wrap}
-.subtabs .tab{min-height:32px;font-size:.85rem}
+.tabs.subtabs{margin:0;flex-wrap:wrap;width:auto;max-width:none;padding:0;gap:var(--s4);border-radius:0;background:none;border-bottom:1px solid var(--line-strong)}
+:root .tabs.subtabs .tab{min-height:36px;padding:0;font-size:.88rem;border:0;border-bottom:3px solid transparent;border-radius:0;background:none;box-shadow:none;color:var(--ink-2)}
+:root .tabs.subtabs .tab[aria-current]{color:var(--ink);border-bottom-color:var(--signal);font-weight:600}
+
+/* Design-Auswahl: Kacheln mit Farbmuster (Akzent und Papier des Designs) */
+.designs{display:grid;grid-template-columns:repeat(auto-fill,minmax(13rem,1fr))}
+.designs .pick>span{display:flex;width:100%;height:100%;justify-content:flex-start;gap:var(--s3);padding:var(--s2) var(--s3);border-radius:var(--r-sm);text-align:left;line-height:1.3}
+.designs small{display:block;color:var(--ink-2);font-size:.75rem}
+.sw{width:32px;height:32px;flex:none;border-radius:8px;border:1px solid var(--line-strong);background:linear-gradient(135deg,var(--a) 50%,var(--b) 50%)}
+.sw-werkstatt{--a:#c2410c;--b:#f5f3ef} .sw-wald{--a:#1f6b3f;--b:#e9ece0} .sw-blueprint{--a:#1d4ed8;--b:#dbe4f5}
+.sw-glas{--a:#3b9dff;--b:#d9b8f5} .sw-aurora{--a:#6750a4;--b:#eaddff} .sw-panel{--a:#0067c0;--b:#e9e9e9}
+.sw-terminal{--a:#166534;--b:#0a0f0a} .sw-zeitung{--a:#a31d14;--b:#f6f2e7} .sw-pop{--a:#ff4f86;--b:#ffe9a8}
+
+/* 1 Terminal: Monospace braucht mehr Breite, Reiter brechen um */
+[data-design=terminal] main{max-width:64rem}
+[data-design=terminal] .topbar-inner{max-width:76rem}
+[data-design=terminal] .nav{flex-wrap:nowrap}
+[data-design=terminal] .nav a,[data-design=terminal] .nav button{font-size:.82rem;padding-inline:.5rem}
+@media (max-width:760px){[data-design=terminal] .nav{flex-wrap:wrap}}
+@media (min-width:761px){[data-design=terminal] .tabs{flex-wrap:wrap}}
+/* 2 Wald: Filterfelder abgeschnitten */
+[data-design=wald] main,[data-design=wald] .topbar-inner{max-width:58rem}
+/* 3 Blueprint: Beschriftung in der Seitenleiste abgeschnitten */
+@media (min-width:900px){[data-design=blueprint] body:has(.topbar){padding-left:15rem}[data-design=blueprint] .topbar{width:15rem}}
+/* 4 Zeitung: Ziffern auf einer Linie statt tanzender Mediävalziffern */
+[data-design=zeitung] *{font-variant-numeric:lining-nums tabular-nums}
+
+/* Glas: halbtransparente Flächen über farbigem Grund, weichgezeichnet und gesättigt, mit heller Kante */
+:root[data-design=glas]{--glass:rgba(255,255,255,.25);--glass-edge:rgba(255,255,255,.55);--glass-fx:blur(20px) saturate(260%);--glass-shadow:0 8px 32px rgba(31,38,135,.12);
+  --bg:url(glas-hell.svg)}
+:root[data-design=glas][data-theme=dark]{--glass:rgba(30,30,30,.45);--glass-edge:rgba(255,255,255,.12);--glass-fx:blur(25px) saturate(280%);--glass-shadow:0 8px 32px rgba(0,0,0,.4);
+  --paper:#101014;--bg:url(glas-dunkel.svg)}
+@media (prefers-color-scheme:dark){:root[data-design=glas]:not([data-theme=light]){--glass:rgba(30,30,30,.45);--glass-edge:rgba(255,255,255,.12);--glass-fx:blur(25px) saturate(280%);--glass-shadow:0 8px 32px rgba(0,0,0,.4);
+  --paper:#101014;--bg:url(glas-dunkel.svg)}}
+[data-design=glas] body{min-height:100vh;background-image:var(--bg);background-size:cover;background-position:center;background-attachment:fixed}
+[data-design=glas] :is(.card,.order,.gc-box,.tabs:not(.subtabs),.topbar){background:var(--glass);border:1px solid var(--glass-edge);box-shadow:var(--glass-shadow)}
+[data-design=glas] :is(.card,.order,.gc-box,.topbar,.tabs:not(.subtabs)){-webkit-backdrop-filter:var(--glass-fx);backdrop-filter:var(--glass-fx)}
+[data-design=glas] .topbar{border-width:0 0 1px}
+[data-design=glas] .tabs .tab{color:var(--ink-2)}
+[data-design=glas] .tabs:not(.subtabs) .tab[aria-current]{color:var(--ink)}
+[data-design=glas] :is(.eyebrow,.hint,footer,.order .meta){color:var(--ink)}
+/* auf Glas und Wellen reichen die blassen Textstufen nicht: kräftiger, und Unterreiter/Fußzeile bekommen eigenes Glas */
+:root:root[data-design=glas]{--ink-2:color-mix(in srgb,var(--ink) 92%,transparent);--ink-3:color-mix(in srgb,var(--ink) 82%,transparent)}
+[data-design=glas] :is(.tabs.subtabs,footer){background:var(--glass);-webkit-backdrop-filter:var(--glass-fx);backdrop-filter:var(--glass-fx)}
+[data-design=glas] .tabs.subtabs{width:fit-content;max-width:100%;padding:0 var(--s4);border-radius:var(--r-sm)}

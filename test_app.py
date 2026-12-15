@@ -2,6 +2,7 @@
 import io
 import json
 import os
+import re
 import sqlite3
 import struct
 import tarfile
@@ -1389,7 +1390,9 @@ once, gate, codes = token(), threading.Barrier(2), []
 def redeem(name):
     c = client()
     gate.wait()
-    codes.append(c.post(f"/invite/{once}", data={"name": name, "password": "geheim123"}).status_code)
+    r = c.post(f"/invite/{once}", data={"name": name, "password": "geheim123"})
+    codes.append(r.status_code)
+    if r.status_code == 400: print([l for l in r.data.decode().splitlines() if "err" in l])
 
 
 pair = [threading.Thread(target=redeem, args=(n,)) for n in ("zwilling1", "zwilling2")]
@@ -2450,3 +2453,148 @@ admin.post("/settings/help", data={"hello_text": "Mehr: https://example.org/x.",
 assert 'href="https://example.org/x"' in client().get("/").data.decode()
 assert 'href="https://example.org/k"' in guest.get("/hilfe?tab=regeln").data.decode()
 print("Hilfe ok")
+
+farmer = client()
+admin.post("/users/invite")
+assert farmer.post(f"/invite/{token()}", data={"name": "farmer", "password": "farmerpasswort"}).status_code == 302
+# SSO: Konto nur mit Einladung, Verknüpfen nur angemeldet, gesperrt bleibt draußen
+assert client().get("/sso/login").status_code == 404, "ohne Einrichtung abgeschaltet"
+assert "/sso/login" not in client().get("/").data.decode()
+from flask import redirect as _redirect  # noqa: E402
+A.OIDC_ISSUER, A.OIDC_NAME = "https://auth.example/", "Authentik"
+who = {}
+
+
+class FakeSSO:
+    def authorize_redirect(self, url):
+        assert url.endswith("/sso/callback")
+        return _redirect("https://auth.example/authorize")
+
+    def authorize_access_token(self):
+        if not who:
+            raise ValueError("bad state")
+        return {"userinfo": dict(who)}
+
+
+A.oauth = type("O", (), {"sso": FakeSSO()})()
+A.FAILS.clear()
+
+
+def sso(c, query=""):
+    assert c.get("/sso/login" + query).status_code == 302
+    return c.get("/sso/callback").status_code
+
+
+assert "/sso/login" in client().get("/").data.decode()
+assert sso(client()) == 403, "Antwort ohne gültigen state"
+who.update(iss="https://auth.example/", sub="abc", preferred_username="Neu Er!")
+assert sso(client()) == 403 and not sql("SELECT 1 FROM users WHERE name = 'NeuEr'"), "ohne Einladung kein Konto"
+assert sso(client(), "?invite=falsch") == 403
+admin.post("/users/invite")
+once = token()
+assert "/sso/login?invite=" in client().get(f"/invite/{once}").data.decode()
+neu = client()
+assert sso(neu, f"?invite={once}") == 302
+assert neu.get("/me").status_code == 200 and sql("SELECT name FROM users WHERE oidc = 'https://auth.example/|abc'")[0][0] == "NeuEr"
+again = client()
+assert sso(again) == 302 and again.get("/me").status_code == 200, "zweite Anmeldung ohne Einladung"
+who["sub"] = "zwei"
+assert sso(client(), f"?invite={once}") == 403, "Einladung nur einmal"
+assert farmer.get("/sso/login?link=1").status_code == 403, "ohne Marke kein Verknüpfen (fremde Seite)"
+assert farmer.get("/sso/login?link=-").status_code == 403, "auch ohne gespeicherte Marke kein Ersatzwert"
+
+
+def link(c):
+    key = re.search(r"/sso/login\?link=([\w-]+)", c.get("/me").data.decode()).group(1)
+    return sso(c, f"?link={key}")
+
+
+assert link(farmer) == 302, "angemeldet verknüpfen"
+assert sql("SELECT oidc FROM users WHERE name = 'farmer'")[0][0] == "https://auth.example/|zwei"
+who["sub"] = "abc"
+with farmer.session_transaction() as s:
+    key = s["link_key"]
+assert sso(farmer, f"?link={key}") == 403, "vorhandene Verknüpfung wird nicht ersetzt"
+assert farmer.post("/me/sso/unlink").status_code == 302
+assert sql("SELECT oidc FROM users WHERE name = 'farmer'")[0][0] is None
+assert sso(farmer, f"?link={key}") == 403, "fremdes SSO-Konto nicht übernehmbar"
+assert sso(client(), "?link=1") == 302, "unangemeldet ist link wirkungslos: normale Anmeldung"
+sql("UPDATE users SET active = 0 WHERE oidc = 'https://auth.example/|abc'")
+assert sso(client()) == 403, "gesperrt"
+# OIDC-Einstellungen: Gruppen bestimmen die Rolle, die Einladung bleibt standardmäßig nötig.
+with patch.object(A, "OIDC_GROUP_MAPPING", {"admin": ["farm-admins"], "user": ["farm-users", "friends"]}), \
+     patch.object(A, "OIDC_AUTO_CREATE_USERS", True):
+    who.update(sub="map-test", preferred_username="Mapped", groups="farm-admins")
+    assert sso(client()) == 403, "Gruppen müssen eine Liste sein"
+    who["groups"] = ["unrelated"]
+    assert sso(client()) == 403
+    assert not sql("SELECT 1 FROM users WHERE name = 'Mapped'")
+    who["groups"] = ["friends"]
+    mapped = client()
+    assert sso(mapped, "?next=/me") == 302
+    assert mapped.get("/me").status_code == 200 and mapped.get("/settings").status_code == 403
+    who["groups"] = ["farm-users", "farm-admins"]
+    workshop = client()
+    assert sso(workshop) == 302 and workshop.get("/settings").status_code == 200
+    assert len(sql("SELECT id FROM users WHERE name = 'Mapped'")) == 1
+    mapped_uid = sql("SELECT id FROM users WHERE name = 'Mapped'")[0][0]
+    sql("UPDATE users SET active = 0 WHERE id = ?", mapped_uid)
+    assert workshop.get("/settings").headers["Location"].startswith("/?next=")
+    assert sso(client()) == 403, "auch Admin-Gruppen schalten kein gesperrtes Konto frei"
+    sql("UPDATE users SET active = 1 WHERE id = ?", mapped_uid)
+    who["groups"] = ["farm-users"]
+    assert sso(workshop) == 302 and workshop.get("/settings").status_code == 403
+    who["groups"] = ["farm-admins"]
+    assert sso(workshop) == 302 and workshop.get("/settings").status_code == 200
+    who["groups"] = []
+    assert sso(workshop) == 403
+    assert workshop.get("/settings").headers["Location"].startswith("/?next=")
+
+with patch.object(A, "OIDC_GROUP_MAPPING", {}), patch.object(A, "OIDC_AUTO_CREATE_USERS", True):
+    who.update(sub="empty-map", groups=["farm-admins"])
+    assert sso(client()) == 403, "eine leere Gruppenzuordnung erlaubt keine Anmeldung"
+    assert not sql("SELECT 1 FROM users WHERE oidc = 'https://auth.example/|empty-map'")
+
+who.update(sub="auto-test", preferred_username="Created")
+with patch.object(A, "OIDC_AUTO_CREATE_USERS", True):
+    automatic = client()
+    assert sso(automatic) == 302 and automatic.get("/me").status_code == 200
+    assert automatic.get("/settings").status_code == 403
+
+admin.post("/users/invite")
+oidc_only_invite = token()
+local_session = client()
+assert login(local_session, "admin", "adminpw").status_code == 302
+with patch.object(A, "LOCAL_LOGIN", False), patch.object(A, "OIDC_AUTOLOGIN", True):
+    start = client()
+    assert local_session.get("/settings").headers["Location"].startswith("/?next=")
+    assert start.get("/?next=/me").headers["Location"] == "/sso/login?next=/me"
+    assert start.get("/?autologin=0").status_code == 200
+    assert b'action="/login"' not in start.get("/?autologin=0").data
+    assert login(start, "admin", "adminpw").status_code == 403
+    assert start.get("/forgot").status_code == start.post("/reset/invalid").status_code == 403
+    assert start.post(f"/invite/{oidc_only_invite}", data={"name": "NoLocal", "password": "password"}).status_code == 403
+    assert b'name="password"' not in start.get(f"/invite/{oidc_only_invite}").data
+    assert b"/sso/login?invite=" in start.get(f"/invite/{oidc_only_invite}").data
+    who.update(sub="only-test", preferred_username="OIDCOnly")
+    assert start.get(f"/sso/login?invite={oidc_only_invite}&next=/me").status_code == 302
+    assert start.get("/sso/callback").headers["Location"] == "/me"
+    assert start.get("/me").status_code == 200
+    assert start.post("/me/sso/unlink").status_code == 403
+    drop = start.post("/logout")
+    assert start.get(drop.headers["Location"]).status_code == 200
+    assert start.get("/sso/login?next=//example.org").status_code == 302
+    assert start.get("/sso/callback").headers["Location"] == "/"
+    who.clear()
+    assert start.get("/sso/login").status_code == 302
+    assert start.get("/sso/callback").status_code == 403, "Fehlerseite ohne erneute automatische Weiterleitung"
+# Startprüfung: nur OIDC ohne admin-Gruppe würde die Werkstatt aussperren
+import subprocess, sys  # noqa: E401,E402
+lock = dict(os.environ, OIDC_ISSUER="https://auth.example/", LOCAL_LOGIN="false")
+run = lambda env: subprocess.run([sys.executable, "-c", "import app"], env=env, capture_output=True, text=True)
+assert "admin-Gruppe" in run(lock).stderr
+assert run(dict(lock, OIDC_GROUP_MAPPING='{"admin": ["farm-admins"]}')).returncode == 0
+A.OIDC_ISSUER = ""
+A.FAILS.clear()
+
+print("SSO ok")

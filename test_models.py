@@ -1,5 +1,6 @@
 """Selbsttest für models.py: python test_models.py"""
 import os
+import io
 import struct
 import tempfile
 import zipfile
@@ -14,6 +15,20 @@ assert fits((999, 10, 10), (0, 0, 0)), "keine Grenze"
 assert not fits((10, 10, 300), (0, 0, 250)) and fits((500, 10, 200), (0, 0, 250))
 
 d = tempfile.mkdtemp()
+
+# Defekte Deflate-Daten dürfen die Volumenmessung nicht abbrechen.
+raw_zip = io.BytesIO()
+with zipfile.ZipFile(raw_zip, "w", zipfile.ZIP_DEFLATED) as z:
+    z.writestr("3D/3dmodel.model", b"<model>" + b"<x/>" * 200000 + b"</model>")
+raw = bytearray(raw_zip.getvalue())
+with zipfile.ZipFile(io.BytesIO(raw)) as z:
+    info = z.infolist()[0]
+raw[info.header_offset + 30 + len(info.filename) + len(info.extra) + 3] ^= 0xFF
+corrupt = os.path.join(d, "defekt.3mf")
+with open(corrupt, "wb") as f:
+    f.write(raw)
+assert model_kind(corrupt) == "3mf"
+assert volume_cm3(corrupt, "3mf") is None
 
 
 def file(name, data):
@@ -43,6 +58,60 @@ with zipfile.ZipFile(p, "w") as z:
     z.writestr("Metadata/plate_1.png", png)
 assert embedded_thumbnail(p, 1000) == png
 assert embedded_thumbnail(p, 10) is None, "Größenlimit ignoriert"
+
+# Beschädigte Vorschaubilder dürfen den Upload nicht abbrechen.
+raw_zip = io.BytesIO()
+with zipfile.ZipFile(raw_zip, "w", zipfile.ZIP_DEFLATED) as z:
+    z.writestr("3D/3dmodel.model", "<model/>")
+    z.writestr("Metadata/thumbnail.png", png * 20)
+raw = bytearray(raw_zip.getvalue())
+with zipfile.ZipFile(io.BytesIO(raw)) as z:
+    info = z.getinfo("Metadata/thumbnail.png")
+start = info.header_offset + 30 + len(info.filename.encode()) + len(info.extra)
+raw[start:start + 3] = b"\xff\xff\xff"
+p = file("defektes-bild.3mf", raw)
+assert model_kind(p) == "3mf" and volume_cm3(p, "3mf") == 0
+assert embedded_thumbnail(p, 2000) is None
+
+# Unbekannte Kompression, Verschlüsselung und defekte Bzip2-Daten abfangen.
+for damage in ("compression", "encrypted", "bzip2"):
+    raw_zip = io.BytesIO()
+    with zipfile.ZipFile(raw_zip, "w", zipfile.ZIP_BZIP2) as z:
+        z.writestr("3D/3dmodel.model", "<model/>")
+    raw = bytearray(raw_zip.getvalue())
+    central = raw.index(b"PK\x01\x02")
+    if damage == "compression":
+        struct.pack_into("<H", raw, 8, 99)
+        struct.pack_into("<H", raw, central + 10, 99)
+    elif damage == "encrypted":
+        raw[6] |= 1
+        raw[central + 8] |= 1
+    else:
+        raw[30 + len("3D/3dmodel.model")] ^= 0xFF
+    p = file(damage + ".3mf", raw)
+    assert model_kind(p) == "3mf"
+    assert volume_cm3(p, "3mf") is None, damage
+
+# LZMA-Daten defekt, Name im Verzeichnis kein UTF-8, unbekannte XML-Kodierung: nie eine Ausnahme
+raw_zip = io.BytesIO()
+with zipfile.ZipFile(raw_zip, "w", zipfile.ZIP_LZMA) as z:
+    z.writestr("3D/3dmodel.model", "<model/>" * 50)
+    z.writestr("Metadata/thumbnail.png", b"\x89PNG\r\n\x1a\n" * 50)
+raw = bytearray(raw_zip.getvalue())
+for i in z.infolist():
+    raw[i.header_offset + 30 + len(i.filename) + i.compress_size // 2] ^= 0xFF   # mitten in die LZMA-Daten
+p = file("lzma.3mf", raw)
+assert model_kind(p) == "3mf" and volume_cm3(p, "3mf") is None and embedded_thumbnail(p, 10000) is None
+raw_zip = io.BytesIO()
+with zipfile.ZipFile(raw_zip, "w") as z:
+    z.writestr("3D/3dmodel.model", '<?xml version="1.0" encoding="x-unbekannt"?><model/>')
+p = file("kodierung.3mf", raw_zip.getvalue())
+assert model_kind(p) == "3mf" and volume_cm3(p, "3mf") is None
+raw = bytearray(raw_zip.getvalue())
+central = raw.index(b"PK\x01\x02")
+struct.pack_into("<H", raw, central + 8, struct.unpack_from("<H", raw, central + 8)[0] | 0x800)
+raw[central + 46] = 0xFF   # erstes Namenszeichen: ungültiges UTF-8
+assert model_kind(file("name.3mf", raw)) is None
 
 p = os.path.join(d, "fremd.3mf")
 with zipfile.ZipFile(p, "w") as z:

@@ -19,10 +19,25 @@ Alle wichtigen Änderungen an PleasePrintit. Versionen folgen [Semantic Versioni
 - **Vorschaubild ersetzen:** Ein neu hochgeladenes Vorschaubild erscheint sofort, statt dass der Browser weiter das alte aus dem Zwischenspeicher zeigt.
 - **Nach Updates sofort aktuell:** CSS und Skripte bekommen ihren Stand in die Adresse, deshalb zeigen Browser und installierte App nach einem Update gleich das neue Aussehen statt das alte aus dem Cache.
 
-## [1.18.0] – 2026-12-15
+## [1.18.1] – 2026-12-15
 
 ### Neu
 - **Anmeldung per OpenID Connect (optional):** z. B. mit Authentik, aus der Farm-Edition übernommen. Ohne `OIDC_ISSUER` bleibt alles wie bisher. Dazu nur-OIDC-Anmeldung, Konten ohne Einladung, automatische Weiterleitung und Rollen aus Gruppen. Die Einstellungen dazu hat bucketphobia beigetragen, danke!
+
+### Geändert
+- Die Suche in der Auftragsliste ist als Suchbereich ausgezeichnet.
+
+### Behoben
+- Ungültige Eingaben führen nicht mehr zu Serverfehlern: keine echten Zahlen in Einstellungen und Guthaben, riesige oder fremdartige Ziffern in IDs und Stückzahlen, Daten mit fremden Ziffern, fehlerhafte Links bei Aufträgen und Einstellungen, beschädigte 3MF-Dateien und fehlerhafte Fach- oder G-code-Werkzeugnummern. Sehr große IDs in Adressen zeigen die Seite „nicht gefunden“.
+- Bei einem Serverfehler zeigt die Seite eine Referenznummer, die zum Eintrag im Protokoll passt.
+- Gleichzeitige G-code-Uploads können das Limit je Auftrag nicht mehr überschreiten, abgelehnte Dateien werden entfernt.
+- Ein von Hand zurückgenommener G-code-Haken bleibt, auch wenn die Kamera gleichzeitig „fertig“ meldet.
+- Auftragsseite: Livebild, Foto vom fertigen Druck und Zeitraffer reservieren ihren Platz schon vor dem Laden, der Zeitraffer zeigt ein Vorschaubild.
+- Profil: Das Speichern der Benachrichtigungen funktioniert nach einer Testnachricht wieder.
+
+### Sicherheit
+- Zusätzliche Schutz-Header im Browser (COOP, CORP, Permissions-Policy), beim Abmelden wird der Browser-Cache dieser Seite geleert.
+- Die Fehlerbehandlung, die Schreibsperren und der Feinschliff stammen aus Beiträgen von bucketphobia zur Farm-Edition, danke!
 
 ### Hinweis zum Update
 - Drei neue Python-Pakete (Authlib, joserfc, Requests) sind im Image enthalten. Wer selbst baut: `docker compose up -d --build`.
@@ -301,8 +316,8 @@ Erste Version zum Selbsthosten.
 - Tests, Compose-Prüfung und Docker-Probestart per GitHub Actions, Dependabot für Abhängigkeiten.
 - MIT-Lizenz, `SECURITY.md`, Issue-Vorlagen und `AGENTS.md`.
 
-[Unreleased]: https://github.com/neodk2004/pleaseprintit/compare/v1.18.0...HEAD
-[1.18.0]: https://github.com/neodk2004/pleaseprintit/compare/v1.17.2...v1.18.0
+[Unreleased]: https://github.com/neodk2004/pleaseprintit/compare/v1.18.1...HEAD
+[1.18.1]: https://github.com/neodk2004/pleaseprintit/compare/v1.17.2...v1.18.1
 [1.17.2]: https://github.com/neodk2004/pleaseprintit/compare/v1.16.0...v1.17.2
 [1.16.0]: https://github.com/neodk2004/pleaseprintit/compare/v1.15.0...v1.16.0
 [1.15.0]: https://github.com/neodk2004/pleaseprintit/compare/v1.14.2...v1.15.0

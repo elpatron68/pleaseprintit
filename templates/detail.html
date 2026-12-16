@@ -228,14 +228,14 @@
     </div>
     {% endif %}
     {% if live %}<figure class="card photo" id="livebild" style="margin-top:var(--s4)">
-      <img id="live" src="{{ url_for('order_camera', link_id=e.id) }}" alt="{{ _('Livebild vom Drucker') }}">
+      <img id="live" width="1280" height="720" src="{{ url_for('order_camera', link_id=e.id) }}" alt="{{ _('Livebild vom Drucker') }}">
       <figcaption class="hint">{{ icon('image') }} {{ _('Livebild vom Drucker') }}</figcaption></figure>
       <script src="{{ url_for('static', filename='camera.js') }}" defer></script>{% endif %}
     {% if e.photo %}<figure class="card photo" style="margin-top:var(--s4)">
-      <img src="{{ url_for('image', name=e.photo) }}" alt="{{ _('Foto vom fertigen Druck') }}" loading="lazy">
+      <img{% if photo_size %} width="{{ photo_size[0] }}" height="{{ photo_size[1] }}"{% endif %} src="{{ url_for('image', name=e.photo) }}" alt="{{ _('Foto vom fertigen Druck') }}" loading="lazy">
       <figcaption class="hint">{{ icon('image') }} {{ _('Foto vom fertigen Druck') }}</figcaption></figure>{% endif %}
     {% if e.video %}<figure class="card photo" style="margin-top:var(--s4)">
-      <video controls preload="metadata" src="{{ url_for('order_video', name=e.video) }}"></video>
+      <video controls preload="metadata" width="1280" height="720"{% if e.photo or e.image %} poster="{{ url_for('image', name=e.photo or e.image) }}"{% endif %} src="{{ url_for('order_video', name=e.video) }}"></video>
       <figcaption class="hint">{{ icon('image') }} {{ _('Zeitraffer') }}</figcaption></figure>{% endif %}
 
     {% macro slot_rows(tools, row, column, slots, want_hex) %}

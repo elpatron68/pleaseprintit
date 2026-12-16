@@ -11,6 +11,7 @@ All notable changes to PleasePrintit. Versions follow [Semantic Versioning](http
 - **Push notifications in the app:** When PleasePrintit runs on HTTPS, each friend turns on push for their device in the profile and gets status changes and messages as notifications, without an extra app. The workshop turns on push under Settings → Notifications and gets new requests and comments. On iPhone and iPad the app must be added to the home screen first (iOS 16.4 or later).
 
 ### Changed
+- **G-code files in the log:** When the workshop deletes or replaces a G-code file, the container log (`docker compose logs app`) records the request, file name and time.
 - **Larger preview image:** Hovering over a preview image in the request list shows it large and uncropped next to it.
 
 ### Fixed

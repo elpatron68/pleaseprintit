@@ -2344,6 +2344,8 @@ def save_gcode(link_id):
             prev = con.execute("SELECT file, slots FROM gcodes WHERE link_id = ? AND name = ?",
                                (link_id, original)).fetchall()
             old += [r["file"] for r in prev]
+            for r in prev:   # Spur im Container-Log, falls später eine Datei vermisst wird
+                app.logger.warning("G-code ersetzt: Auftrag %s, %s (%s → %s)", link_id, original, r["file"], file)
             con.execute("DELETE FROM gcodes WHERE link_id = ? AND name = ?", (link_id, original))
             # eine ersetzte Datei behält ihre zuletzt gesendete Fachzuordnung
             con.execute("INSERT INTO gcodes (link_id, file, name, tools, slots) VALUES (?, ?, ?, ?, ?)",
@@ -2364,8 +2366,12 @@ def gcode_row(con, link_id, gcode_id):
 @app.post("/entry/<int:link_id>/gcode/<int:gcode_id>/delete")
 def delete_gcode(link_id, gcode_id):
     with db() as con:
-        old = gcode_row(con, link_id, gcode_id)["file"]
+        row = gcode_row(con, link_id, gcode_id)
+        old = row["file"]
         con.execute("DELETE FROM gcodes WHERE id = ?", (gcode_id,))
+    # Spur im Container-Log (Gunicorn schreibt kein Zugriffsprotokoll), falls später eine Datei vermisst wird
+    app.logger.warning("G-code gelöscht: Auftrag %s, %s (%s, gedruckt: %s)",
+                       link_id, row["name"], old, row["printed"] or "nein")
     drop_gcode(old)
     return redirect(url_for("entry", link_id=link_id, gc=1) + "#gcode")
 

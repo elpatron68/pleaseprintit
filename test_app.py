@@ -2085,17 +2085,23 @@ with patch.object(A.moonraker, "cached_status", return_value={
     page = admin.get(f"/entry/{k2_id}").data.decode()
 assert 'value="1D" data-color="#FF8800" selected' in page and page.count('value="ext" selected') >= 2, "Zuordnung je Datei vorausgewählt"
 old_file = rows[1][1]
-r = admin.post(f"/entry/{k2_id}/gcode", data=gcode_upload("platte 2.gcode", b"G1 X1\n"), content_type="multipart/form-data")
+with patch.object(A.app.logger, "warning") as log:
+    r = admin.post(f"/entry/{k2_id}/gcode", data=gcode_upload("platte 2.gcode", b"G1 X1\n"), content_type="multipart/form-data")
 assert r.status_code == 302, (r.status_code, r.data[:400])
+assert log.call_count == 1 and "ersetzt" in log.call_args[0][0] and old_file in log.call_args[0], "Ersetzen steht im Log"
 rows = gcode_rows()
 assert len(rows) == 2 and not os.path.exists(os.path.join(A.MODELS, old_file)), "gleicher Name ersetzt die alte Datei"
 assert rows[1][4] == "1=ext", "ersetzte Datei behält ihre Fachzuordnung"
 with patch.object(A, "MAX_GCODES", 2):
     assert admin.post(f"/entry/{k2_id}/gcode", data=gcode_upload("drei.gcode"),
                       content_type="multipart/form-data").status_code == 400
-assert anna.post(f"/entry/{k2_id}/gcode/{g1}/delete").status_code == 403
+with patch.object(A.app.logger, "warning") as log:
+    assert anna.post(f"/entry/{k2_id}/gcode/{g1}/delete").status_code == 403
+assert not log.called, "abgewiesenes Löschen steht nicht im Log"
 for r in rows:
-    assert admin.post(f"/entry/{k2_id}/gcode/{r[0]}/delete").status_code == 302
+    with patch.object(A.app.logger, "warning") as log:
+        assert admin.post(f"/entry/{k2_id}/gcode/{r[0]}/delete").status_code == 302
+    assert log.call_count == 1 and "gelöscht" in log.call_args[0][0] and r[1] in log.call_args[0], "Löschen steht im Log"
     assert not os.path.exists(os.path.join(A.MODELS, r[1]))
 assert gcode_rows() == []
 assert admin.post(f"/entry/{k2_id}/print", data={"slot-1": "1A"}).status_code == 400, "ohne Datei und ohne Hinterlegtes"

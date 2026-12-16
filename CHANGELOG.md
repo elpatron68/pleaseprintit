@@ -11,6 +11,7 @@ Alle wichtigen Änderungen an PleasePrintit. Versionen folgen [Semantic Versioni
 - **Push-Nachrichten in der App:** Läuft PleasePrintit unter HTTPS, schaltet jeder Freund im Profil Push für sein Gerät ein und bekommt Statusänderungen und Nachrichten als Benachrichtigung, ohne zusätzliche App. Die Werkstatt schaltet Push unter Einstellungen → Benachrichtigungen ein und bekommt neue Aufträge und Kommentare. Auf iPhone und iPad muss die App dafür zum Home-Bildschirm hinzugefügt sein (iOS 16.4 oder neuer).
 
 ### Geändert
+- **G-code-Dateien im Log:** Löscht oder ersetzt die Werkstatt eine G-code-Datei, steht das mit Auftrag, Dateiname und Zeitpunkt im Container-Log (`docker compose logs app`).
 - **Vorschaubild vergrößern:** Fährt man in der Auftragsliste mit der Maus über ein Vorschaubild, erscheint es groß und unbeschnitten daneben.
 
 ### Behoben

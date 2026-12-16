@@ -14,5 +14,11 @@
     {"src": "/static/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
     {"src": "/static/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable"},
     {"src": "/static/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ],
+  "screenshots": [
+    {"src": "/static/screenshots/wide-queue.webp", "sizes": "1280x800", "type": "image/webp", "form_factor": "wide", "label": "Warteschlange der Werkstatt"},
+    {"src": "/static/screenshots/wide-entry.webp", "sizes": "1280x800", "type": "image/webp", "form_factor": "wide", "label": "Auftrag mit 3D-Ansicht und Kostenschätzung"},
+    {"src": "/static/screenshots/narrow-list.webp", "sizes": "780x1688", "type": "image/webp", "form_factor": "narrow", "label": "Meine Aufträge auf dem Handy"},
+    {"src": "/static/screenshots/narrow-entry.webp", "sizes": "780x1688", "type": "image/webp", "form_factor": "narrow", "label": "Auftragsstand mit Zeitachse und 3D-Ansicht"}
   ]
 }

@@ -27,9 +27,130 @@ def login(c, name, pw):
     return c.post("/login", data={"name": name, "password": pw})
 
 
+def test_csrf_bei_anmeldung():
+    with patch.dict(A.app.config, CSRF_OFF=False):
+        c = client()
+        assert login(c, "admin", "adminpw").status_code == 400
+        with c.session_transaction() as s:
+            assert not s.get("admin")
+        page = c.get("/").get_data(as_text=True)
+        tok = re.search(r'name="_csrf" value="([^"]+)"', page)[1]
+        assert c.post("/login", data={"name": "admin", "password": "adminpw", "_csrf": "falsch"}).status_code == 400
+        assert c.post("/login", data={"name": "admin", "password": "adminpw", "_csrf": tok}).status_code == 302
+        with c.session_transaction() as s:
+            assert s.get("admin") and s.get("csrf") and s["csrf"] != tok
+        # Einladung und Reset melden ebenfalls an: ohne Token kein Login fremder Konten
+        anon = client()
+        assert anon.post("/invite/abcdefgh", data={"name": "x", "password": "12345678"}).status_code == 400
+        assert anon.post("/reset/abcdefgh", data={"password": "12345678"}).status_code == 400
+        page = anon.get("/forgot").get_data(as_text=True)
+        tok = re.search(r'name="_csrf" value="([^"]+)"', page)[1]
+        assert anon.post("/invite/abcdefgh", data={"_csrf": tok}).status_code == 404
+
+
+def test_csrf_nach_anmeldung():
+    c = client()
+    with patch.dict(A.app.config, CSRF_OFF=True):
+        assert login(c, "admin", "adminpw").status_code == 302
+    with c.session_transaction() as s:
+        assert s.get("csrf")
+    with patch.dict(A.app.config, CSRF_OFF=False):
+        assert c.post("/logout").status_code == 400
+        with c.session_transaction() as s:
+            s.pop("csrf")
+        assert c.post("/logout").status_code == 400
+        with c.session_transaction() as s:
+            assert s.get("admin")
+
+
+def test_admin_passwort_unicode():
+    with patch.object(A, "ADMIN_PASSWORD", "paßwort"), patch.dict(A.app.config, CSRF_OFF=True):
+        c = client()
+        assert login(c, "admin", "paßwort").status_code == 302
+        with c.session_transaction() as s:
+            assert s.get("admin")
+
+
+def test_csrf_unicode():
+    c = client()
+    with patch.dict(A.app.config, CSRF_OFF=True):
+        assert login(c, "admin", "adminpw").status_code == 302
+        c.get("/")
+    with patch.dict(A.app.config, CSRF_OFF=False):
+        assert c.post("/logout", data={"_csrf": "paßwort"}).status_code == 400
+        with c.session_transaction() as s:
+            assert s.get("admin")
+
+
+test_csrf_bei_anmeldung()
+test_csrf_nach_anmeldung()
+test_admin_passwort_unicode()
+test_csrf_unicode()
+
+
 def token():
     return sqlite3.connect(A.DB).execute(
         "SELECT token FROM invites WHERE used_by IS NULL ORDER BY rowid DESC").fetchone()[0]
+
+
+# Sicherheitsprüfungen laufen mit eigenen Daten und ohne externe Verbindungen.
+def sicherheit_010():
+    with A.db() as db:
+        assert len(A.short_token(db, "invites")) >= 8
+        db.execute("INSERT INTO invites (token) VALUES (?)", ("abcde",))
+    assert client().get("/invite/ABCDE").status_code == 200
+
+
+def sicherheit_018():
+    with A.db() as db:
+        uid = db.execute("INSERT INTO users (name, pw) VALUES (?, ?)", ("resettest", "x")).lastrowid
+        first = A.new_reset(db, uid)
+        second = A.new_reset(db, uid)
+    assert client().get("/reset/" + first).status_code == 404
+    assert client().get("/reset/" + second).status_code == 200
+
+
+def sicherheit_019():
+    import time
+    groups = ["admin"]
+    class SSO:
+        def authorize_access_token(self):
+            return {"userinfo": {"iss": "https://idp.example", "sub": "a", "groups": groups, "name": "sso"}}
+    with patch.object(A, "OIDC_ISSUER", "https://idp.example"), \
+         patch.object(A, "OIDC_GROUP_MAPPING", {"admin": ["admin"]}), \
+         patch.object(A, "OIDC_AUTO_CREATE_USERS", True), patch.object(A, "oauth", type("O", (), {"sso": SSO()})()):
+        c = client()
+        assert c.get("/sso/callback").status_code == 302
+        assert c.get("/settings").status_code == 200
+        with c.session_transaction() as session:
+            session["oidc_auth_time"] = int(time.time()) - 23 * 3600
+        assert c.get("/settings").status_code == 200
+        with c.session_transaction() as session:
+            session["oidc_auth_time"] = int(time.time()) - 25 * 3600
+        assert c.get("/settings").status_code != 200
+        groups.clear()
+        assert c.get("/sso/callback").status_code == 403
+        assert c.get("/settings").status_code != 200
+
+
+def sicherheit_020():
+    with A.db() as db:
+        uid = db.execute("INSERT INTO users (name, pw) VALUES (?, ?)",
+                         ("sessiontest", A.generate_password_hash("password1"))).lastrowid
+        tok = A.new_reset(db, uid)
+    old = client()
+    assert login(old, "sessiontest", "password1").status_code == 302
+    fresh = client()
+    assert fresh.post("/reset/" + tok, data={"password": "password2"}).status_code == 302
+    assert fresh.get("/me").status_code == 200
+    assert old.get("/me").status_code != 200
+
+
+for _test in (sicherheit_010, sicherheit_018, sicherheit_019, sicherheit_020):
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as _dir, patch.object(A, "DB", os.path.join(_dir, "test.db")):
+        A.FAILS.clear()
+        _test()
+A.FAILS.clear()
 
 
 admin = client()
@@ -202,7 +323,7 @@ admin.post(f"/users/{anna_uid}/toggle")
 assert anna.get("/new").status_code == 302   # gesperrt → zurück zum Login
 assert login(client(), "anna", "annapasswort").status_code == 401
 
-# Bremse gegen Passwort-Raten (gilt pro IP, auch für das richtige Passwort danach)
+# Bremse gegen Passwort-Raten
 A.FAILS.clear()
 c = client()
 for _ in range(A.MAX_FAILS):
@@ -210,7 +331,41 @@ for _ in range(A.MAX_FAILS):
 assert login(c, "admin", "adminpw").status_code == 429
 other = A.app.test_client()
 assert other.post("/login", data={"name": "admin", "password": "adminpw"},
-                  environ_base={"REMOTE_ADDR": "203.0.113.9"}).status_code == 302, "andere IP gesperrt"
+                  environ_base={"REMOTE_ADDR": "203.0.113.9"}).status_code == 302, "Andere IP trotz Fehlversuchen gesperrt"
+A.FAILS.clear()
+
+
+def test_confirm_rotating_addresses():
+    c = client()
+    with c.session_transaction() as s:
+        s["admin"] = True
+    for route in ("/settings/backup/download", "/settings/backup/restore"):
+        A.FAILS.clear()
+        for i in range(A.MAX_FAILS):
+            assert c.post(route, data={"password": "falsch"},
+                          headers={"X-Forwarded-For": f"198.51.100.{i}"}).status_code == 403
+        assert c.post(route, data={"password": "falsch"},
+                      headers={"X-Forwarded-For": "198.51.100.100"}).status_code == 429
+    A.FAILS.clear()
+    for i in range(A.MAX_FAILS):
+        route = ("/settings/backup/download", "/settings/backup/restore")[i % 2]
+        assert c.post(route, data={"password": "falsch"},
+                      headers={"X-Forwarded-For": f"198.51.100.{i}"}).status_code == 403
+    assert c.post("/settings/backup/download", data={"password": "adminpw"},
+                  headers={"X-Forwarded-For": "198.51.100.100"}).status_code == 429
+
+
+def test_forgot_does_not_block_login():
+    A.FAILS.clear()
+    c = client()
+    for _ in range(A.MAX_FAILS):
+        assert c.post("/forgot", data={"who": "niemand"}).status_code == 200
+    assert c.post("/forgot", data={"who": "niemand"}).status_code == 429
+    assert c.post("/login", data={"name": "admin", "password": "adminpw"}).status_code == 302
+
+
+for test_throttle in (test_confirm_rotating_addresses, test_forgot_does_not_block_login):
+    test_throttle()
 A.FAILS.clear()
 
 # Schutz-Header; Importmap trägt die passende Nonce
@@ -691,8 +846,8 @@ admin.post(f"/entry/{q1}/photo", data={"photo": (io.BytesIO(PNG), "g.png")}, con
 assert not os.path.exists(os.path.join(A.IMAGES, photo)), "altes Foto wird ersetzt, nicht liegen gelassen"
 # Vorschaubild ersetzen nimmt das Foto vom fertigen Druck mit (nur Formular der Werkstatt, nicht das Auto-Vorschaubild)
 photo = con.execute("SELECT photo FROM links WHERE id = ?", (q1,)).fetchone()[0]
-assert "Ersetzt auch das Foto" in admin.get(f"/entry/{q1}").data.decode()
-assert "Ersetzt auch das Foto" not in ben.get(f"/entry/{q1}").data.decode()
+assert 'name="also_photo" value="1" checked' in admin.get(f"/entry/{q1}").data.decode()
+assert 'name="also_photo" value="1" checked' not in ben.get(f"/entry/{q1}").data.decode()
 admin.post(f"/links/{q1}/image", data={"image": (io.BytesIO(PNG), "a.png")}, content_type="multipart/form-data")
 assert con.execute("SELECT photo FROM links WHERE id = ?", (q1,)).fetchone()[0] == photo, "Auto-Vorschaubild lässt das Foto"
 ben.post(f"/links/{q1}/image", data={"image": (io.BytesIO(PNG), "b.png"), "also_photo": "1"}, content_type="multipart/form-data")
@@ -715,6 +870,18 @@ for fmt, turn, size in (("JPEG", 6, 'width="30" height="40"'), ("PNG", None, 'wi
     buf.seek(0)
     admin.post(f"/entry/{q1}/photo", data={"photo": (buf, "f." + fmt.lower())}, content_type="multipart/form-data")
     assert size in ben.get(f"/entry/{q1}").data.decode(), (fmt, size)
+# Vorschaubild ersetzen nimmt das Foto vom fertigen Druck mit (nur Formular der Werkstatt, nicht das Auto-Vorschaubild)
+photo = con.execute("SELECT photo FROM links WHERE id = ?", (q1,)).fetchone()[0]
+assert 'name="also_photo" value="1" checked' in admin.get(f"/entry/{q1}").data.decode()
+assert 'name="also_photo" value="1" checked' not in ben.get(f"/entry/{q1}").data.decode()
+admin.post(f"/links/{q1}/image", data={"image": (io.BytesIO(PNG), "a.png")}, content_type="multipart/form-data")
+assert con.execute("SELECT photo FROM links WHERE id = ?", (q1,)).fetchone()[0] == photo, "Auto-Vorschaubild lässt das Foto"
+ben.post(f"/links/{q1}/image", data={"image": (io.BytesIO(PNG), "b.png"), "also_photo": "1"}, content_type="multipart/form-data")
+assert con.execute("SELECT photo FROM links WHERE id = ?", (q1,)).fetchone()[0] == photo, "Freund ersetzt das Foto nicht"
+NEW = PNG[:8] + bytes([2]) * 20
+admin.post(f"/links/{q1}/image", data={"image": (io.BytesIO(NEW), "c.png"), "also_photo": "1"}, content_type="multipart/form-data")
+photo2 = con.execute("SELECT photo FROM links WHERE id = ?", (q1,)).fetchone()[0]
+assert photo2 != photo and not os.path.exists(os.path.join(A.IMAGES, photo)) and ben.get(f"/img/{photo2}").data == NEW
 assert place(ben, q1) is not None and 'Nochmal drucken' not in ben.get(f"/entry/{q1}").data.decode()
 admin.post(f"/entry/{q1}/status", data={"status": "gedruckt"})
 att = [p for p in sent[-1].iter_attachments()]
@@ -868,7 +1035,7 @@ assert 'href="/datenschutz"' in admin.get("/new").data.decode(), "Link in der Fu
 A.FAILS.clear()
 admin.post("/users/invite")
 t = token()
-assert len(t) == 5 and set(t) <= set(A.INVITE_ALPHABET), t
+assert len(t) == A.INVITE_LEN and set(t) <= set(A.INVITE_ALPHABET), t
 assert client().get(f"/invite/{t.upper()}").status_code == 200, "Groß/Klein egal"
 A.FAILS.clear()
 guess = client()
@@ -884,11 +1051,19 @@ uid = con.execute("SELECT id FROM users WHERE name = 'ben'").fetchone()[0]
 con.execute("UPDATE users SET email = 'ben@example.org' WHERE id = ?", (uid,)); con.commit()
 os.environ["SMTP_HOST"] = "smtp.example.org"
 sent.clear()
+# ohne PUBLIC_URL keine Reset-Mail: sonst bestimmt der Host-Header, wohin der Link zeigt
+with patch.object(A, "PUBLIC_URL", ""):
+    assert client().post("/forgot", data={"who": "ben"}, headers={"Host": "boese.example"}).status_code == 200
+assert not sent and not con.execute("SELECT 1 FROM resets").fetchone()
+public_url = patch.object(A, "PUBLIC_URL", "https://druck.example.org")
+public_url.start()
 same = {client().post("/forgot", data={"who": w}).data.decode().count("ok-msg") for w in ("ben", "niemand", "anna")}
 assert same == {1}, "gleiche Antwort, egal ob es das Konto gibt"
 assert len(sent) == 1 and sent[0]["To"] == "ben@example.org", "nur Ben (aktiv + Adresse) bekommt Mail"
 link = sent[0].get_body(("plain",)).get_content().split("/reset/")[1].split()[0]
-assert len(link) == 5
+assert len(link) == A.INVITE_LEN
+assert "https://druck.example.org/reset/" in sent[0].get_body(("plain",)).get_content()
+public_url.stop()
 r = client().get(f"/reset/{link}"); assert r.status_code == 200 and "ben" in r.data.decode()
 assert client().post(f"/reset/{link}", data={"password": "kurz"}).status_code == 400
 fresh = client()
@@ -907,6 +1082,7 @@ assert client().get(f"/reset/{tok}").status_code == 404, "nach 24 Stunden abgela
 del os.environ["SMTP_HOST"]
 A.FAILS.clear()
 benpw = "neuespasswort"
+assert login(ben, "ben", benpw).status_code == 302
 
 # Archiv: Erledigtes wandert nach der Frist aus der Warteschlange; Suche, Zeitraum, Knöpfe
 r = admin.post("/orders", data={"url": "http://127.0.0.1/archiv", "title": "Archivstueck", "choice": f"r:{pid}"})
@@ -1554,6 +1730,7 @@ for c_, n_ in ((anna, "anna"), (ben, "ben")):   # neu anmelden, ohne die Passwö
     with c_.session_transaction() as s_:
         s_["uid"] = sqlite3.connect(A.DB).execute("SELECT id FROM users WHERE name = ?", (n_,)).fetchone()[0]
         s_["epoch"] = sqlite3.connect(A.DB).execute("SELECT value FROM settings WHERE key = 'session_epoch'").fetchone()[0]
+        s_["user_version"] = sqlite3.connect(A.DB).execute("SELECT session_version FROM users WHERE id = ?", (s_["uid"],)).fetchone()[0]
 assert not sqlite3.connect(A.DB).execute("SELECT 1 FROM settings WHERE key = 'probe'").fetchone()
 assert open(os.path.join(A.IMAGES, "sicher.png"), "rb").read() == b"bild"
 assert any(n.startswith("vor-wiederherstellung-") for n in os.listdir(tmp))
@@ -2417,14 +2594,16 @@ print("OK")
 A.app.config["CSRF_OFF"] = False
 import re  # noqa: E402
 admin = client()
-assert login(admin, "admin", "adminpw").status_code == 302
+login_page = admin.get("/").get_data(as_text=True)
+login_tok = re.search(r'name="_csrf" value="([^"]+)"', login_page)[1]
+assert admin.post("/login", data={"name": "admin", "password": "adminpw", "_csrf": login_tok}).status_code == 302
 page = admin.get("/users").get_data(as_text=True)
 tok = re.search(r'name="_csrf" value="([^"]+)"', page)[1]
 assert f'<meta name="csrf" content="{tok}">' in page
 assert admin.post("/logout").status_code == 400
 assert admin.post("/logout", headers={"X-CSRF": "falsch"}).status_code == 400
 assert admin.post("/logout", data={"_csrf": tok}).status_code == 302
-assert client().post("/login", data={"name": "admin", "password": "falsch"}).status_code == 401   # Login braucht keinen Token
+assert client().post("/login", data={"name": "admin", "password": "falsch"}).status_code == 400
 print("CSRF ok")
 
 # Eigene Aufträge ändern und löschen, solange „neu“ (CSRF-Prüfung für diesen Block wieder aus)
@@ -2663,6 +2842,13 @@ assert sso(neu, f"?invite={once}") == 302
 assert neu.get("/me").status_code == 200 and sql("SELECT name FROM users WHERE oidc = 'https://auth.example/|abc'")[0][0] == "NeuEr"
 again = client()
 assert sso(again) == 302 and again.get("/me").status_code == 200, "zweite Anmeldung ohne Einladung"
+A.FAILS.clear()
+for _ in range(A.MAX_FAILS):
+    assert client().get("/invite/zzzzz").status_code == 404
+assert sso(client()) == 302, "Einladungsbremse sperrt bestehende SSO-Konten nicht"
+who["sub"] = "rate-limit"
+assert sso(client()) == 429, "Einladungsbremse gilt auch für neue SSO-Konten"
+A.FAILS.clear()
 who["sub"] = "zwei"
 assert sso(client(), f"?invite={once}") == 403, "Einladung nur einmal"
 assert farmer.get("/sso/login?link=1").status_code == 403, "ohne Marke kein Verknüpfen (fremde Seite)"
@@ -2763,3 +2949,173 @@ A.OIDC_ISSUER = ""
 A.FAILS.clear()
 
 print("SSO ok")
+
+
+
+
+def audit_order(user_id=None):
+    with A.db() as con:
+        return con.execute("INSERT INTO links (title, url, status, created, user_id) VALUES (?, ?, ?, ?, ?)",
+                           ("Audit", "https://example.invalid", "neu", "2026-01-01", user_id)).lastrowid
+
+
+def audit_upload(link_id, field, filename, data):
+    boundary = "AuditBoundary"
+    body = (f"--{boundary}\r\nContent-Disposition: form-data; name=\"{field}\"; "
+            f"filename*=UTF-8''{filename}\r\nContent-Type: application/octet-stream\r\n\r\n").encode()
+    body += data + f"\r\n--{boundary}--\r\n".encode()
+    return admin.post(f"/entry/{link_id}/{field}", data=body,
+                      content_type=f"multipart/form-data; boundary={boundary}")
+
+
+def test_audit_image_paths():
+    outside = os.path.join(tmp, "audit-outside.png")
+    with open(outside, "wb") as f:
+        f.write(b"sicher")
+    with A.db() as con:
+        uid = con.execute("INSERT INTO users (name, pw) VALUES (?, ?)",
+                          ("audit-freund", A.generate_password_hash("auditpass"))).lastrowid
+    friend = client()
+    assert login(friend, "audit-freund", "auditpass").status_code == 302
+    oid = audit_order(uid)
+    with A.db() as con:
+        con.execute("UPDATE links SET image = ?, photo = ?, video = ? WHERE id = ?",
+                    ("../audit-outside.png", outside, "../audit-outside.png", oid))
+    assert friend.post(f"/entry/{oid}/cancel").status_code == 302
+    assert os.path.exists(outside)
+
+
+def test_audit_ntfy_token():
+    assert A.ntfy.auth_header("tk_a\r\nb") == "Bearer tk_ab"
+    assert A.ntfy.auth_header("\r\n") is None
+    assert A.ntfy.auth_header("user:pa\nss") == "Basic " + base64.b64encode(b"user:pass").decode()
+
+
+def test_audit_gcode_paths():
+    oid = audit_order()
+    outside = os.path.join(tmp, "audit-outside.gcode")
+    with open(outside, "wb") as f:
+        f.write(b"G28\n")
+    for name in (outside, "../audit-outside.gcode"):
+        with A.db() as con:
+            gid = con.execute("INSERT INTO gcodes (link_id, file, name, tools) VALUES (?, ?, ?, ?)",
+                              (oid, name, "audit.gcode", "[]")).lastrowid
+        assert admin.post(f"/entry/{oid}/gcode/{gid}/delete").status_code == 302
+        assert os.path.exists(outside)
+    inside = os.path.join(A.MODELS, "audit-normal.gcode")
+    with open(inside, "wb") as f:
+        f.write(b"G28\n")
+    with A.db() as con:
+        gid = con.execute("INSERT INTO gcodes (link_id, file, name, tools) VALUES (?, ?, ?, ?)",
+                          (oid, "audit-normal.gcode", "audit.gcode", "[]")).lastrowid
+    assert admin.post(f"/entry/{oid}/gcode/{gid}/delete").status_code == 302
+    assert not os.path.exists(inside)
+
+
+def test_audit_gcode_name():
+    oid = audit_order()
+    assert audit_upload(oid, "gcode", "a%0Ab.gcode", b"G28\n").status_code == 302
+    with A.db() as con:
+        row = con.execute("SELECT id, name FROM gcodes WHERE link_id = ?", (oid,)).fetchone()
+    assert row["name"] == "a b.gcode"
+    assert admin.get(f"/entry/{oid}/gcode/{row['id']}").status_code == 200
+
+
+def test_audit_model_name():
+    oid = audit_order()
+    assert audit_upload(oid, "model", "a%0Ab.stl", STL).status_code == 302
+    with A.db() as con:
+        row = con.execute("SELECT id, file_name FROM parts WHERE link_id = ?", (oid,)).fetchone()
+    assert row["file_name"] == "a b.stl"
+    assert admin.get(f"/models/{oid}/file?download=1&part={row['id']}").status_code == 200
+
+
+test_audit_image_paths()
+test_audit_ntfy_token()
+test_audit_gcode_paths()
+test_audit_gcode_name()
+test_audit_model_name()
+
+
+def test_review_model_name():
+    with A.db() as con:
+        fid = con.execute("INSERT INTO filaments (name) VALUES (?)", ("Dateinamen-Filament",)).lastrowid
+    boundary = "ReviewBoundary"
+    body = (f"--{boundary}\r\nContent-Disposition: form-data; name=\"model\"; "
+            "filename*=UTF-8''Schl%C3%BCsselanh%C3%A4nger%0A%20v2.stl\r\n"
+            "Content-Type: application/octet-stream\r\n\r\n").encode()
+    body += STL + (f"\r\n--{boundary}\r\nContent-Disposition: form-data; name=\"choice\"\r\n\r\n"
+                   f"r:{fid}\r\n--{boundary}--\r\n").encode()
+    r = admin.post("/orders", data=body, content_type=f"multipart/form-data; boundary={boundary}")
+    assert r.status_code == 302
+    oid = int(r.headers["Location"].rsplit("/", 1)[1])
+    with A.db() as con:
+        row = con.execute("SELECT title, file_name FROM links WHERE id = ?", (oid,)).fetchone()
+    assert row["file_name"] == "Schlüsselanhänger v2.stl"
+    assert row["title"] == "Schlüsselanhänger v2"
+    response = admin.get(f"/models/{oid}/file?download=1")
+    assert response.status_code == 200 and "filename*=UTF-8''" in response.headers["Content-Disposition"]
+
+
+def test_review_old_model_name():
+    oid = audit_order()
+    assert audit_upload(oid, "model", "alt.stl", STL).status_code == 302
+    with A.db() as con:
+        con.execute("UPDATE parts SET file_name = ? WHERE link_id = ?", ("alt\nmodell.stl", oid))
+    r = admin.get(f"/models/{oid}/file?download=1")
+    assert r.status_code == 200 and "alt modell.stl" in r.headers["Content-Disposition"]
+
+
+def test_review_old_gcode_name():
+    oid = audit_order()
+    assert audit_upload(oid, "gcode", "alt.gcode", b"G28\n").status_code == 302
+    with A.db() as con:
+        con.execute("UPDATE gcodes SET name = ? WHERE link_id = ?", ("alt\nmodell.gcode", oid))
+        gid = con.execute("SELECT id FROM gcodes WHERE link_id = ?", (oid,)).fetchone()[0]
+    r = admin.get(f"/entry/{oid}/gcode/{gid}")
+    assert r.status_code == 200 and "alt modell.gcode" in r.headers["Content-Disposition"]
+
+
+def test_review_part_path():
+    oid = audit_order()
+    outside = os.path.join(tmp, "review-outside.stl")
+    with open(outside, "wb") as f:
+        f.write(STL)
+    with A.db() as con:
+        part = con.execute("INSERT INTO parts (link_id, file, file_name) VALUES (?, ?, ?)",
+                           (oid, outside, "teil.stl")).lastrowid
+    assert admin.post(f"/entry/{oid}/parts/{part}/delete").status_code == 302
+    assert os.path.exists(outside)
+
+
+def test_review_gcode_dot_paths():
+    oid = audit_order()
+    for name in (".", ".."):
+        with A.db() as con:
+            gid = con.execute("INSERT INTO gcodes (link_id, file, name, tools) VALUES (?, ?, ?, ?)",
+                              (oid, name, "alt.gcode", "[]")).lastrowid
+        assert admin.post(f"/entry/{oid}/gcode/{gid}/delete").status_code == 302
+
+
+def test_review_resubmit_path():
+    oid = audit_order()
+    outside = os.path.join(tmp, "review-outside.png")
+    with open(outside, "wb") as f:
+        f.write(b"sicher")
+    with A.db() as con:
+        con.execute("UPDATE links SET status = ?, reason = ?, image = ? WHERE id = ?",
+                    ("abgelehnt", A.NO_FILAMENT, "../review-outside.png", oid))
+        fid = con.execute("INSERT INTO filaments (name) VALUES (?)", ("Audit-Filament",)).lastrowid
+    r = admin.post(f"/entry/{oid}/resubmit", data={"choice": f"r:{fid}"})
+    assert r.status_code == 302 and os.path.exists(outside)
+    new_id = int(r.headers["Location"].rsplit("/", 1)[1])
+    with A.db() as con:
+        assert con.execute("SELECT image FROM links WHERE id = ?", (new_id,)).fetchone()[0] is None
+
+
+test_review_model_name()
+test_review_old_model_name()
+test_review_old_gcode_name()
+test_review_part_path()
+test_review_gcode_dot_paths()
+test_review_resubmit_path()

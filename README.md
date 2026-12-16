@@ -347,7 +347,7 @@ Ist [Dockhand](https://dockhand.pro) im Einsatz, braucht es kein Terminal:
    | `ADMIN_PASSWORD` | ja | als *Secret* markieren |
    | `SECRET_KEY` | ja | lange Zufallszeichenkette, als *Secret* markieren |
    | `PORT` | nein | Standard `8080` |
-   | `PUBLIC_URL` | nein | nur hinter einem HTTPS-Proxy |
+   | `PUBLIC_URL` | nein | nur hinter einem HTTPS-Proxy; ohne sie keine „Passwort vergessen“-Mails |
    | `TZ` | nein | Standard `Europe/Berlin` |
    | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURITY`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | nein | für Status-Mails, Passwort als *Secret* |
    | `OIDC_…`, `LOCAL_LOGIN` | nein | Anmeldung per OpenID Connect (siehe unten), `OIDC_CLIENT_SECRET` als *Secret* |

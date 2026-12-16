@@ -368,7 +368,7 @@ If you use [Dockhand](https://dockhand.pro), no terminal is needed:
    | `ADMIN_PASSWORD` | yes | mark as *secret* |
    | `SECRET_KEY` | yes | long random string, mark as *secret* |
    | `PORT` | no | default `8080` |
-   | `PUBLIC_URL` | no | only behind an HTTPS proxy |
+   | `PUBLIC_URL` | no | only behind an HTTPS proxy; without it no "Forgot password?" mails |
    | `TZ` | no | default `Europe/Berlin` |
    | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURITY`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | no | for status e-mails, mark the password as *secret* |
    | `OIDC_…`, `LOCAL_LOGIN` | no | OpenID Connect sign-in (see below), mark `OIDC_CLIENT_SECRET` as *Secret* |

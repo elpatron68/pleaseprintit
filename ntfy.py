@@ -42,6 +42,7 @@ def split(url):
 
 def auth_header(token):
     """Zugangstoken → Bearer, „Benutzer:Passwort“ → Basic (ntfy-Tokens enthalten nie einen Doppelpunkt)."""
+    token = token.replace("\r", "").replace("\n", "") if token else token
     if not token:
         return None
     if ":" in token:

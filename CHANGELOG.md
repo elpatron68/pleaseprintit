@@ -12,14 +12,34 @@ Alle wichtigen Änderungen an PleasePrintit. Versionen folgen [Semantic Versioni
 - **Screenshots beim Installieren:** Chrome zeigt beim Installieren der App jetzt einen ausführlichen Dialog mit Bildern von Warteschlange und Auftrag, je zwei für Computer und Handy (mit Demodaten).
 
 ### Geändert
-- **G-code-Dateien im Log:** Löscht oder ersetzt die Werkstatt eine G-code-Datei, steht das mit Auftrag, Dateiname und Zeitpunkt im Container-Log (`docker compose logs app`).
 - **Vorschaubild vergrößern:** Fährt man in der Auftragsliste mit der Maus über ein Vorschaubild, erscheint es groß und unbeschnitten daneben.
 
 ### Behoben
-- **Vorschaubild ersetzen:** Hat ein Auftrag schon ein Foto vom fertigen Druck, ersetzt die Werkstatt es mit dem neuen Vorschaubild gleich mit. Bisher zeigte der Auftrag weiter das alte Foto.
+- **App-Manifest:** Chrome meldet keine Warnung mehr zu den Icons. Jedes Icon steht einzeln als normales und als zuschneidbares Icon („maskable“) im Manifest, dazu kommt eine feste App-Kennung. Die installierte App startet nicht mehr mit oranger Titelleiste, sondern in der Grundfarbe des Designs.
+
+## [1.18.2] – 2026-12-16
+
+Beiträge von elpatron68 (Vorschaubild, Cache, Log), danke!
+
+### Geändert
+- **G-code-Dateien im Log:** Löscht oder ersetzt die Werkstatt eine G-code-Datei, steht das mit Auftrag, Dateiname und Zeitpunkt im Container-Log (`docker compose logs app`).
+
+### Behoben
+- **Vorschaubild ersetzen:** Hat ein Auftrag schon ein Foto vom fertigen Druck, kann die Werkstatt es mit dem neuen Vorschaubild gleich mit ersetzen (Häkchen, vorausgewählt). Bisher zeigte der Auftrag weiter das alte Foto.
 - **Vorschaubild ersetzen:** Ein neu hochgeladenes Vorschaubild erscheint sofort, statt dass der Browser weiter das alte aus dem Zwischenspeicher zeigt.
 - **Nach Updates sofort aktuell:** CSS und Skripte bekommen ihren Stand in die Adresse, deshalb zeigen Browser und installierte App nach einem Update gleich das neue Aussehen statt das alte aus dem Cache.
-- **App-Manifest:** Chrome meldet keine Warnung mehr zu den Icons. Jedes Icon steht einzeln als normales und als zuschneidbares Icon („maskable“) im Manifest, dazu kommt eine feste App-Kennung. Die installierte App startet nicht mehr mit oranger Titelleiste, sondern in der Grundfarbe des Designs.
+
+### Sicherheit
+Bitte aktualisieren. Gemeldet und mit Korrekturen geliefert von bucketphobia, danke!
+- Der Schutz gegen fremde Seiten, die Formulare abschicken, gilt jetzt für alle Formulare, auch vor der Anmeldung und direkt danach.
+- Anmeldung, Einladung, „Passwort vergessen“ und Passwort-Bestätigung zählen Fehlversuche getrennt.
+- Gespeicherte Dateiverweise können nichts außerhalb der Datenordner löschen oder verschieben. Zeilenumbrüche in Dateinamen und im ntfy-Token stören nicht mehr.
+- Neue Einladungs- und Passwort-Codes haben acht Zeichen, offene Codes mit fünf Zeichen bleiben gültig.
+- Ein neuer Passwort-Link macht ältere ungültig. Ein Zurücksetzen meldet andere Geräte ab.
+- Anmeldungen per OpenID Connect mit Gruppenzuordnung gelten 24 Stunden.
+- **Passwort-Mails gibt es nur noch mit gesetzter `PUBLIC_URL`.** Ohne sie legt die Werkstatt den Link unter „Freunde“ an.
+
+Nach dem Update meldet ein vorher geöffnetes Formular einmal „Seite ist veraltet“. Skripte, die sich ohne Token anmelden, funktionieren nicht mehr.
 
 ## [1.18.1] – 2026-12-15
 
@@ -318,7 +338,8 @@ Erste Version zum Selbsthosten.
 - Tests, Compose-Prüfung und Docker-Probestart per GitHub Actions, Dependabot für Abhängigkeiten.
 - MIT-Lizenz, `SECURITY.md`, Issue-Vorlagen und `AGENTS.md`.
 
-[Unreleased]: https://github.com/neodk2004/pleaseprintit/compare/v1.18.1...HEAD
+[Unreleased]: https://github.com/neodk2004/pleaseprintit/compare/v1.18.2...HEAD
+[1.18.2]: https://github.com/neodk2004/pleaseprintit/compare/v1.18.1...v1.18.2
 [1.18.1]: https://github.com/neodk2004/pleaseprintit/compare/v1.17.2...v1.18.1
 [1.17.2]: https://github.com/neodk2004/pleaseprintit/compare/v1.16.0...v1.17.2
 [1.16.0]: https://github.com/neodk2004/pleaseprintit/compare/v1.15.0...v1.16.0

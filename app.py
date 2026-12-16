@@ -103,7 +103,7 @@ PRINTED = ("gedruckt", "abholung", "abgeholt", "unterwegs", "zugestellt")   # fe
 MAX_OPEN = 50                      # Standard: offene Aufträge (neu/geplant) pro Freund, einstellbar in Einstellungen → Werkstatt
 MAX_STORAGE = 500 * 1024 * 1024    # Speicher für 3D-Dateien pro Freund
 INVITE_DAYS = 7
-INVITE_LEN = 5
+INVITE_LEN = 8
 INVITE_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"   # ohne Verwechsler 0/o, 1/l/i
 NAME_RE = re.compile(r"^[A-Za-z0-9_.-]{3,30}$")
 DATE_RE = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
@@ -161,6 +161,8 @@ def db():
         con.execute("ALTER TABLE users ADD COLUMN lang TEXT")    # de/en/fr: Oberfläche und Status-Mails
     if "mute" not in {r["name"] for r in con.execute("PRAGMA table_info(users)")}:
         con.execute("ALTER TABLE users ADD COLUMN mute INTEGER NOT NULL DEFAULT 0")   # 1 = Mails pausiert
+    if "session_version" not in {r["name"] for r in con.execute("PRAGMA table_info(users)")}:
+        con.execute("ALTER TABLE users ADD COLUMN session_version INTEGER NOT NULL DEFAULT 0")
     if "oidc" not in {r["name"] for r in con.execute("PRAGMA table_info(users)")}:
         con.execute("ALTER TABLE users ADD COLUMN oidc TEXT")   # „Aussteller|sub“ des verknüpften SSO-Kontos
         con.execute("CREATE UNIQUE INDEX IF NOT EXISTS users_oidc ON users (oidc)")
@@ -326,6 +328,34 @@ def queue_place(con, e):
                            (e["id"],)).fetchone()[0]
 
 
+def confined_path(folder, name):
+    if not name or name in (".", "..") or "\0" in name or os.path.isabs(name):
+        return None
+    root = os.path.realpath(folder)
+    path = os.path.normpath(os.path.join(root, name))
+    target = os.path.realpath(path)
+    # Pfad selbst und sein Ziel müssen im Ordner liegen (auch kein Link außerhalb, der hinein zeigt)
+    if target != root and os.path.commonpath((root, target)) == root and os.path.commonpath((root, path)) == root:
+        return path
+    return None
+
+
+def drop_confined(folder, name):
+    path = confined_path(folder, name)
+    if path and os.path.exists(path):
+        os.remove(path)
+
+
+def drop_image(name):
+    drop_confined(IMAGES, name)
+
+
+def download_name(name, fallback):
+    return " ".join((name or "").split()) or " ".join((fallback or "").split()) or "download"
+
+
+
+
 def save_image(con, link_id, data, ext):
     data, ext = shrink(data) or (data, ext)   # klein als WebP; nicht lesbar → Original behalten
     old = get_entry(con, link_id)["image"]
@@ -333,7 +363,7 @@ def save_image(con, link_id, data, ext):
     with open(os.path.join(IMAGES, name), "wb") as f:
         f.write(data)
     if old and old != name:
-        os.remove(os.path.join(IMAGES, old))
+        drop_image(old)
     con.execute("UPDATE links SET image = ? WHERE id = ?", (name, link_id))
 
 
@@ -892,6 +922,10 @@ def set_lang():
     return r
 
 
+def same(a, b):
+    return hmac.compare_digest(a.encode(), b.encode())
+
+
 @app.before_request
 def load_user():
     g.nonce = secrets.token_urlsafe(16)
@@ -899,10 +933,15 @@ def load_user():
     oidc = session.get("oidc")
     if not LOCAL_LOGIN and not oidc and (session.get("uid") or session.get("admin")):
         session.clear()
+    if (oidc and OIDC_GROUP_MAPPING is not None and request.endpoint not in {"oidc_login", "oidc_callback", "static"}
+            and time.time() - session.get("oidc_auth_time", 0) >= OIDC_AUTH_MAX_AGE):
+        session.clear()
+        oidc = None
     if uid := session.get("uid"):
         with db() as con:
             g.user = con.execute("SELECT * FROM users WHERE id = ? AND active = 1", (uid,)).fetchone()
-            if session.get("epoch", "") != text_setting(con, "session_epoch"):
+            if (session.get("epoch", "") != text_setting(con, "session_epoch")
+                    or (g.user and session.get("user_version", 0) != g.user["session_version"])):
                 g.user = None   # Stand wurde zurückgespielt: dieselbe ID kann jetzt jemand anderem gehören
         if not g.user or (oidc and (not OIDC_ISSUER or g.user["oidc"] != oidc)):
             session.clear()
@@ -920,9 +959,10 @@ def load_user():
         abort(403)
     if request.endpoint in ADMIN_ONLY and not g.admin:
         abort(403)
-    if request.method == "POST" and (g.admin or g.user) and not app.config.get("CSRF_OFF"):
+    if request.method == "POST" and not app.config.get("CSRF_OFF"):   # auch anonym: Einladung, Reset und Anmeldung melden an
         sent = request.form.get("_csrf") or request.headers.get("X-CSRF", "")
-        if not hmac.compare_digest(sent, session.get("csrf", "")):
+        token = session.get("csrf", "")
+        if not sent or not token or not same(sent, token):
             abort(400, _("Die Seite ist veraltet. Bitte neu laden und noch einmal versuchen."))
     if request.method == "POST" and request.endpoint not in SLOW:
         WRITE.acquire()
@@ -948,7 +988,7 @@ FORM_POST = re.compile(r"<form\b[^>]*\bmethod=[\"']?post[\"']?[^>]*>", re.I)
 @app.after_request
 def add_csrf(r):
     """Schutz vor fremden Seiten, die in deinem Namen Formulare abschicken: jedes POST-Formular bekommt den Token der Sitzung."""
-    if (g.get("admin") or g.get("user")) and r.mimetype == "text/html" and not r.direct_passthrough:
+    if r.mimetype == "text/html" and not r.direct_passthrough:
         tok = session.setdefault("csrf", secrets.token_urlsafe(24))
         html = FORM_POST.sub(lambda m: f'{m[0]}<input type="hidden" name="_csrf" value="{tok}">', r.get_data(as_text=True))
         r.set_data(html.replace("</head>", f'<meta name="csrf" content="{tok}"></head>', 1))
@@ -1058,13 +1098,15 @@ FAILS = {}
 MAX_FAILS, FAIL_WINDOW = 10, 15 * 60
 
 
-def too_many_fails(ip):
+def too_many_fails(ip, purpose):
+    ip = (ip, purpose)
     now = time.monotonic()
     FAILS[ip] = [t for t in FAILS.get(ip, []) if now - t < FAIL_WINDOW]
     return len(FAILS[ip]) >= MAX_FAILS
 
 
-def fail(ip):
+def fail(ip, purpose):
+    ip = (ip, purpose)
     FAILS.setdefault(ip, []).append(time.monotonic())
 
 
@@ -1075,9 +1117,12 @@ def slowed():
 def sign_in(uid):
     session.clear()
     session.permanent = True
+    session["csrf"] = secrets.token_urlsafe(24)
     session["uid"] = uid
     with db() as con:
         session["epoch"] = text_setting(con, "session_epoch")
+        if uid:
+            session["user_version"] = con.execute("SELECT session_version FROM users WHERE id = ?", (uid,)).fetchone()[0]
 
 
 def safe_next(nxt=None):
@@ -1092,12 +1137,12 @@ def safe_next(nxt=None):
 @app.post("/login")
 def login():
     ip = request.remote_addr
-    if too_many_fails(ip):
+    if too_many_fails(ip, "login"):
         return slowed()
     name = request.form.get("name", "").strip()
     pw = request.form.get("password", "")
     if name.lower() == "admin":
-        if hmac.compare_digest(pw, ADMIN_PASSWORD):
+        if same(pw, ADMIN_PASSWORD):
             sign_in(None)
             session["admin"] = True
             return redirect(safe_next())
@@ -1107,7 +1152,7 @@ def login():
         if u and check_password_hash(u["pw"], pw):
             sign_in(u["id"])
             return redirect(safe_next())
-    fail(ip)
+    fail(ip, "login")
     return render_template("login.html", error=_("Name oder Passwort falsch.")), 401
 
 
@@ -1142,6 +1187,7 @@ def oidc_group_mapping():
     return mapping
 
 
+OIDC_AUTH_MAX_AGE = 24 * 3600   # danach neue Anmeldung, damit Gruppenrechte nachziehen
 OIDC_ISSUER = os.environ.get("OIDC_ISSUER", "").strip()
 OIDC_NAME = os.environ.get("OIDC_NAME", "").strip() or "SSO"
 LOCAL_LOGIN = env_flag("LOCAL_LOGIN", True)
@@ -1194,8 +1240,6 @@ def oidc_callback():
     if not OIDC_ISSUER:
         abort(404)
     ip = request.remote_addr
-    if too_many_fails(ip):
-        return slowed()
     try:   # prüft state, nonce, Signatur, Aussteller und Ablauf
         info = oauth.sso.authorize_access_token()["userinfo"]
         ident = f"{info['iss']}|{info['sub']}"
@@ -1229,12 +1273,14 @@ def oidc_callback():
                 return sso_error(_("Dieses Konto ist gesperrt."))
             uid = u["id"]
         else:
+            if not OIDC_AUTO_CREATE_USERS and too_many_fails(ip, "invite"):
+                return slowed()
             token = (invite_ or "").strip()
-            token = token.lower() if len(token) == INVITE_LEN else token
+            token = token.lower() if len(token) in (5, INVITE_LEN) else token
             inv = token and con.execute("SELECT 1 FROM invites WHERE token = ? AND used_by IS NULL "
                                         "AND julianday('now') - julianday(created) < ?", (token, INVITE_DAYS)).fetchone()
             if not inv and not OIDC_AUTO_CREATE_USERS:
-                fail(ip)
+                fail(ip, "invite")
                 if not LOCAL_LOGIN:
                     return sso_error(_("Zu diesem {name}-Konto gibt es hier noch kein Konto. Du brauchst eine Einladung.", name=OIDC_NAME))
                 return sso_error(_("Zu diesem {name}-Konto gibt es hier noch kein Konto. Du brauchst eine Einladung, oder du meldest dich mit Passwort an und verknüpfst es im Profil.", name=OIDC_NAME))
@@ -1243,6 +1289,7 @@ def oidc_callback():
                 con.execute("UPDATE invites SET used_by = ? WHERE token = ?", (uid, token))
     sign_in(uid)
     session["oidc"] = ident
+    session["oidc_auth_time"] = int(time.time())
     if role == "admin":
         session["admin"] = True
     return redirect(nxt)
@@ -1288,14 +1335,14 @@ def logout():
 @app.route("/invite/<token>", methods=["GET", "POST"])
 def invite(token):
     ip = request.remote_addr
-    if too_many_fails(ip):
+    if too_many_fails(ip, "invite"):
         return slowed()
-    token = token.strip().lower() if len(token) == INVITE_LEN else token   # kurze Codes: Groß/Klein egal
+    token = token.strip().lower() if len(token.strip()) in (5, INVITE_LEN) else token   # kurze Codes: Groß/Klein egal
     with db() as con:
         inv = con.execute("SELECT * FROM invites WHERE token = ? AND used_by IS NULL "
                           "AND julianday('now') - julianday(created) < ?", (token, INVITE_DAYS)).fetchone()
         if not inv:
-            fail(ip)
+            fail(ip, "invite")
             return render_template("login.html", error=_("Diese Einladung ist ungültig oder abgelaufen.")), 404
         if request.method == "GET":
             return render_template("invite.html")
@@ -1471,7 +1518,7 @@ def store_model(f):
         return None
     name = tmp.removesuffix(".upload") + "." + k
     os.replace(tmp, name)
-    return {"file": os.path.basename(name), "file_name": os.path.basename(f.filename.replace("\\", "/"))[:200],
+    return {"file": os.path.basename(name), "file_name": " ".join(os.path.basename(f.filename.replace("\\", "/")).split())[:200],
             "size": os.path.getsize(name), "volume": volume_cm3(name, k)}
 
 
@@ -1489,7 +1536,7 @@ def store_models(files):
 
 def drop_files(models):
     for m in models:
-        os.remove(os.path.join(MODELS, m["file"]))
+        drop_confined(MODELS, m["file"])
 
 
 def add_thumbnail(con, link_id, m):
@@ -1748,8 +1795,7 @@ def cancel_order(link_id):
         for gc in con.execute("SELECT file FROM gcodes WHERE link_id = ?", (link_id,)).fetchall():
             drop_gcode(gc["file"])
         for img in (e["image"], e["photo"], e["video"]):
-            if img and os.path.exists(os.path.join(IMAGES, img)):
-                os.remove(os.path.join(IMAGES, img))
+            drop_image(img)
         for table in ("parts", "gcodes", "comments", "status_log", "windows"):
             con.execute(f"DELETE FROM {table} WHERE link_id = ?", (link_id,))
         con.execute("DELETE FROM links WHERE id = ?", (link_id,))
@@ -1776,9 +1822,13 @@ def resubmit(link_id):
         con.execute("UPDATE parts SET link_id = ? WHERE link_id = ?", (new_id, link_id))
         settle(con, new_id)
         image = None
-        if old["image"]:
-            image = f"{new_id}-{secrets.token_hex(4)}.{old['image'].rsplit('.', 1)[1]}"
-            os.replace(os.path.join(IMAGES, old["image"]), os.path.join(IMAGES, image))
+        source = confined_path(IMAGES, old["image"])
+        if source and "." in old["image"]:
+            candidate = f"{new_id}-{secrets.token_hex(4)}.{old['image'].rsplit('.', 1)[1]}"
+            target = confined_path(IMAGES, candidate)
+            if target:
+                os.replace(source, target)
+                image = candidate
         con.execute("UPDATE links SET image = ? WHERE id = ?", (image, new_id))
         con.execute("UPDATE links SET file = NULL, size = 0, image = NULL, successor = ? WHERE id = ?",
                     (new_id, link_id))
@@ -1933,7 +1983,7 @@ def store_photo(con, link_id, data, ext):
         out.write(data)
     con.execute("UPDATE links SET photo = ? WHERE id = ?", (name, link_id))
     if old:
-        os.remove(os.path.join(IMAGES, old))
+        drop_image(old)
 
 
 @app.post("/entry/<int:link_id>/status")
@@ -2355,7 +2405,7 @@ def save_gcode(link_id):
         abort(400, _("Nur .gcode-Dateien bis 100 MB."))
     with db() as con:
         get_entry(con, link_id)
-    names = [f.filename.replace("\\", "/").rsplit("/", 1)[-1][:200] for f in files]
+    names = [" ".join(f.filename.replace("\\", "/").rsplit("/", 1)[-1].split())[:200] for f in files]
     os.makedirs(MODELS, exist_ok=True)
     stored = [f"gcode-{link_id}-{secrets.token_hex(8)}.gcode" for _f in files]
     tools = []
@@ -2429,12 +2479,11 @@ def download_gcode(link_id, gcode_id):
     with db() as con:
         gc = gcode_row(con, link_id, gcode_id)
     return send_from_directory(MODELS, gc["file"], mimetype="application/octet-stream",
-                               as_attachment=True, download_name=gc["name"] or gc["file"])
+                               as_attachment=True, download_name=download_name(gc["name"], gc["file"]))
 
 
 def drop_gcode(name):
-    if name and os.path.exists(os.path.join(MODELS, name)):
-        os.remove(os.path.join(MODELS, name))
+    drop_confined(MODELS, name)
 
 
 def send_print(link_id, base, key, name, path, tools, gcode_id=None):
@@ -2706,7 +2755,7 @@ def model_file(link_id):
     if not p:
         abort(404)
     return send_from_directory(MODELS, p["file"], mimetype="application/octet-stream",
-                               as_attachment=download, download_name=p["file_name"])
+                               as_attachment=download, download_name=download_name(p["file_name"], p["file"]))
 
 
 # --- „In Slicer öffnen“: Der Slicer holt die Datei selbst, ohne Anmeldung, über einen signierten Link ---
@@ -3096,7 +3145,7 @@ def create_invite():
 
 
 def short_token(con, table):
-    """5 Zeichen: kurz zum Abtippen; Schutz gegen Raten über die Bremse (FAILS) beim Einlösen."""
+    """Acht Zeichen: kurz zum Abtippen; Schutz gegen Raten über die Bremse (FAILS) beim Einlösen."""
     while True:
         token = "".join(secrets.choice(INVITE_ALPHABET) for _i in range(INVITE_LEN))
         if not con.execute(f"SELECT 1 FROM {table} WHERE token = ?", (token,)).fetchone():
@@ -3109,6 +3158,7 @@ RESET_HOURS = 24
 
 
 def new_reset(con, uid):
+    con.execute("UPDATE resets SET used = 1 WHERE user_id = ? AND used = 0", (uid,))
     token = short_token(con, "resets")
     con.execute("INSERT INTO resets (token, user_id) VALUES (?, ?)", (token, uid))
     return token
@@ -3123,20 +3173,25 @@ def create_reset(uid):
     return redirect(url_for("users"))
 
 
+def reset_mail_on():
+    """Ohne PUBLIC_URL käme die Adresse im Link aus dem Host-Header der Anfrage, den der Absender frei wählt."""
+    return mail.configured() and bool(PUBLIC_URL)
+
+
 @app.route("/forgot", methods=["GET", "POST"])
 def forgot():
     if request.method == "GET":
-        return render_template("forgot.html", mail_on=mail.configured())
+        return render_template("forgot.html", mail_on=reset_mail_on())
     ip = request.remote_addr
-    if too_many_fails(ip):
-        return render_template("forgot.html", mail_on=mail.configured(),
+    if too_many_fails(ip, "forgot"):
+        return render_template("forgot.html", mail_on=reset_mail_on(),
                                error=_("Zu viele Versuche. Bitte 15 Minuten warten.")), 429
-    fail(ip)   # jede Anfrage zählt: bremst Massen-Mails und Ausspähen
+    fail(ip, "forgot")   # jede Anfrage zählt: bremst Massen-Mails und Ausspähen
     who = request.form.get("who", "").strip()[:200]
     with db() as con:
         u = con.execute("SELECT * FROM users WHERE active = 1 AND email IS NOT NULL AND "
                         "(name = ? COLLATE NOCASE OR email = ? COLLATE NOCASE)", (who, who)).fetchone()
-        if u and who and mail.configured():
+        if u and who and reset_mail_on():
             url = public("reset", token=new_reset(con, u["id"]))
             ctx = {"name": u["name"], "url": url, "hours": RESET_HOURS}
             with in_lang(u["lang"]):   # Mail in der Sprache des Empfängers
@@ -3145,13 +3200,13 @@ def forgot():
                                  lambda cid: render_template("mail_reset.html", cid=cid, **ctx))
             mail.send(msg)
     # Immer dieselbe Antwort: verrät nicht, ob es Name oder Adresse gibt
-    return render_template("forgot.html", mail_on=mail.configured(), sent=True)
+    return render_template("forgot.html", mail_on=reset_mail_on(), sent=True)
 
 
 @app.route("/reset/<token>", methods=["GET", "POST"])
 def reset(token):
     ip = request.remote_addr
-    if too_many_fails(ip):
+    if too_many_fails(ip, "reset"):
         return slowed()
     token = token.strip().lower()
     with db() as con:
@@ -3159,14 +3214,14 @@ def reset(token):
                         "WHERE r.token = ? AND r.used = 0 AND u.active = 1 "
                         "AND (julianday('now') - julianday(r.created)) * 24 < ?", (token, RESET_HOURS)).fetchone()
         if not r:
-            fail(ip)
+            fail(ip, "reset")
             return render_template("login.html", error=_("Dieser Link ist ungültig oder abgelaufen.")), 404
         if request.method == "GET":
             return render_template("reset.html", name=r["name"])
         pw = request.form.get("password", "")
         if len(pw) < 8:
             return render_template("reset.html", name=r["name"], error=_("Passwort: mindestens 8 Zeichen.")), 400
-        con.execute("UPDATE users SET pw = ?, oidc = NULL WHERE id = ?", (generate_password_hash(pw), r["user_id"]))   # auch SSO-Verknüpfung lösen
+        con.execute("UPDATE users SET pw = ?, oidc = NULL, session_version = session_version + 1 WHERE id = ?", (generate_password_hash(pw), r["user_id"]))   # auch SSO-Verknüpfung lösen
         con.execute("UPDATE resets SET used = 1 WHERE user_id = ?", (r["user_id"],))   # alle offenen Links ungültig
     sign_in(r["user_id"])
     return redirect(url_for("index"))
@@ -3243,11 +3298,10 @@ RESTORE_NAME = re.compile(r"^(images|models)/[A-Za-z0-9_-][A-Za-z0-9_.-]*$")
 
 def confirm_admin_password():
     """Die Sicherung enthält alle Konten: Eine offene Sitzung allein genügt nicht."""
-    ip = request.remote_addr
-    if too_many_fails(ip):
+    if too_many_fails(None, "confirm"):   # nur mit Admin-Sitzung erreichbar: ein gemeinsamer Zähler genügt
         abort(429)
     if not hmac.compare_digest(request.form.get("password", "").encode(), ADMIN_PASSWORD.encode()):
-        fail(ip)
+        fail(None, "confirm")
         abort(403, _("Das Passwort stimmt nicht."))
 
 

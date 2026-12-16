@@ -239,6 +239,18 @@ for icon in manifest["icons"]:
     data = client().get(icon["src"]).data
     assert data[:8] == b"\x89PNG\r\n\x1a\n" and "%dx%d" % struct.unpack(">II", data[16:24]) == icon["sizes"], icon
 assert manifest["theme_color"] == manifest["background_color"] == "#f5f3ef", "Farbe wie --paper im hellen Design"
+# Screenshots für den Installationsdialog: Chrome will mindestens einen breiten und einen schmalen,
+# die angegebene Größe muss stimmen und die Seiten dürfen höchstens 1:2,3 sein
+assert {s["form_factor"] for s in manifest["screenshots"]} == {"wide", "narrow"}
+for shot in manifest["screenshots"]:
+    r = client().get(shot["src"])
+    data = r.data
+    assert r.status_code == 200 and r.mimetype == shot["type"] == "image/webp", shot
+    assert data[:4] == b"RIFF" and data[8:16] == b"WEBPVP8 " and shot["label"], shot
+    w, h = (struct.unpack("<H", data[26:28])[0] & 0x3FFF, struct.unpack("<H", data[28:30])[0] & 0x3FFF)
+    assert "%dx%d" % (w, h) == shot["sizes"] and max(w, h) / min(w, h) <= 2.3, shot
+    assert (w > h) == (shot["form_factor"] == "wide"), shot
+    assert len(data) < 100_000, "Screenshot komprimieren"
 # Abmelden leert nur den Cache: "cookies" träfe auch Nachbar-Subdomains (SSO), "storage" die Hell/Dunkel-Wahl
 weg = client()
 login(weg, "admin", "adminpw")

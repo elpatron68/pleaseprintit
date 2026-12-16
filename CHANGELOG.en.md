@@ -12,14 +12,34 @@ All notable changes to PleasePrintit. Versions follow [Semantic Versioning](http
 - **Screenshots when installing:** Chrome now shows a richer install dialog with pictures of the queue and a request, two each for desktop and phone (with demo data).
 
 ### Changed
-- **G-code files in the log:** When the workshop deletes or replaces a G-code file, the container log (`docker compose logs app`) records the request, file name and time.
 - **Larger preview image:** Hovering over a preview image in the request list shows it large and uncropped next to it.
 
 ### Fixed
-- **Replace preview image:** If a request already has a photo of the finished print, the workshop now replaces it together with the preview image. Until now the request kept showing the old photo.
+- **App manifest:** Chrome no longer warns about the icons. Each icon is listed separately as a regular and as a maskable icon, and the manifest now has a fixed app id. The installed app no longer starts with an orange title bar but in the theme's base color.
+
+## [1.18.2] – 2026-12-16
+
+Contributions by elpatron68 (preview image, cache, log), thank you!
+
+### Changed
+- **G-code files in the log:** When the workshop deletes or replaces a G-code file, the container log (`docker compose logs app`) records the request, file name and time.
+
+### Fixed
+- **Replace preview image:** If a request already has a photo of the finished print, the workshop can now replace it together with the preview image (checkbox, ticked by default). Until now the request kept showing the old photo.
 - **Replace preview image:** A newly uploaded preview image shows up right away instead of the browser keeping the old one from its cache.
 - **Up to date right after updates:** CSS and scripts carry their version in the address, so browsers and the installed app show the new look right after an update instead of the old one from the cache.
-- **App manifest:** Chrome no longer warns about the icons. Each icon is listed separately as a regular and as a maskable icon, and the manifest now has a fixed app id. The installed app no longer starts with an orange title bar but in the theme's base color.
+
+### Security
+Please update. Reported and fixed by bucketphobia, thank you!
+- The protection against other sites submitting forms now covers every form, including before and right after sign-in.
+- Sign-in, invitation, "Forgot password?" and password confirmation count failed attempts separately.
+- Stored file references cannot delete or move anything outside the data folders. Line breaks in file names and in the ntfy token no longer cause trouble.
+- New invitation and password codes have eight characters; open five-character codes stay valid.
+- A new password link invalidates older ones. A password reset signs out other devices.
+- OpenID Connect sessions with group mapping last 24 hours.
+- **Password mails are only sent when `PUBLIC_URL` is set.** Without it, the workshop creates the link under Friends.
+
+After the update, a form opened earlier reports "page is stale" once. Scripts that sign in without a token no longer work.
 
 ## [1.18.1] – 2026-12-15
 
@@ -318,7 +338,8 @@ First self-hosting release.
 - Tests, compose validation and a Docker test run via GitHub Actions, Dependabot for dependencies.
 - MIT license, `SECURITY.md`, issue templates and `AGENTS.md`.
 
-[Unreleased]: https://github.com/neodk2004/pleaseprintit/compare/v1.18.1...HEAD
+[Unreleased]: https://github.com/neodk2004/pleaseprintit/compare/v1.18.2...HEAD
+[1.18.2]: https://github.com/neodk2004/pleaseprintit/compare/v1.18.1...v1.18.2
 [1.18.1]: https://github.com/neodk2004/pleaseprintit/compare/v1.17.2...v1.18.1
 [1.17.2]: https://github.com/neodk2004/pleaseprintit/compare/v1.16.0...v1.17.2
 [1.16.0]: https://github.com/neodk2004/pleaseprintit/compare/v1.15.0...v1.16.0

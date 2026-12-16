@@ -230,6 +230,15 @@ assert h["Cross-Origin-Resource-Policy"] == "same-origin"
 assert h["Permissions-Policy"] == "camera=(), geolocation=(), microphone=()"
 assert "Clear-Site-Data" not in h
 assert client().get("/static/icon-192.png").headers["Cross-Origin-Resource-Policy"] == "cross-origin"
+# PWA-Manifest: Chrome rät von "any maskable" in einem Eintrag ab; jedes Icon gibt es einzeln für beide Zwecke
+manifest = json.loads(client().get("/static/manifest.json").data)
+assert manifest["id"] == manifest["start_url"] == "/"
+assert {(i["sizes"], i["purpose"]) for i in manifest["icons"]} == {
+    (s, p) for s in ("192x192", "512x512") for p in ("any", "maskable")}
+for icon in manifest["icons"]:
+    data = client().get(icon["src"]).data
+    assert data[:8] == b"\x89PNG\r\n\x1a\n" and "%dx%d" % struct.unpack(">II", data[16:24]) == icon["sizes"], icon
+assert manifest["theme_color"] == manifest["background_color"] == "#f5f3ef", "Farbe wie --paper im hellen Design"
 # Abmelden leert nur den Cache: "cookies" träfe auch Nachbar-Subdomains (SSO), "storage" die Hell/Dunkel-Wahl
 weg = client()
 login(weg, "admin", "adminpw")

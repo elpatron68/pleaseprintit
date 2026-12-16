@@ -18,6 +18,7 @@ All notable changes to PleasePrintit. Versions follow [Semantic Versioning](http
 - **Replace preview image:** If a request already has a photo of the finished print, the workshop now replaces it together with the preview image. Until now the request kept showing the old photo.
 - **Replace preview image:** A newly uploaded preview image shows up right away instead of the browser keeping the old one from its cache.
 - **Up to date right after updates:** CSS and scripts carry their version in the address, so browsers and the installed app show the new look right after an update instead of the old one from the cache.
+- **App manifest:** Chrome no longer warns about the icons. Each icon is listed separately as a regular and as a maskable icon, and the manifest now has a fixed app id. The installed app no longer starts with an orange title bar but in the theme's base color.
 
 ## [1.18.1] – 2026-12-15
 

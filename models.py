@@ -25,7 +25,7 @@ def model_kind(path):
         try:
             with zipfile.ZipFile(path) as z:
                 infos = z.infolist()
-        except zipfile.BadZipFile:
+        except Exception:   # fremde Datei: jeder Lesefehler heißt „kein 3MF“ (Kompression, Kodierung …)
             return None
         has_model = any(i.filename.lower().startswith("3d/") and i.filename.lower().endswith(".model") for i in infos)
         if has_model and sum(i.file_size for i in infos) <= MAX_3MF_UNPACKED:
@@ -79,7 +79,7 @@ def volume_cm3(path, kind):
                                 verts = []
                             if stack:
                                 del stack[-1][-1]   # fertiges Element sofort aus dem Baum werfen (Speicher)
-    except (ValueError, IndexError, TypeError, struct.error, zipfile.BadZipFile, ET.ParseError):
+    except Exception:   # fremde Datei: jeder Lesefehler heißt „Volumen unbekannt“
         return None
     return abs(total) / 6 / 1000
 
@@ -98,11 +98,14 @@ THUMBNAILS = ("Metadata/thumbnail.png", "Metadata/plate_1.png")
 
 def embedded_thumbnail(path, max_size):
     """PNG-Bytes des eingebetteten Slicer-Vorschaubilds oder None."""
-    with zipfile.ZipFile(path) as z:
-        names = {i.filename: i for i in z.infolist()}
-        for n in THUMBNAILS:
-            if n in names and names[n].file_size <= max_size:
-                data = z.read(n)
-                if data.startswith(b"\x89PNG\r\n\x1a\n"):
-                    return data
+    try:
+        with zipfile.ZipFile(path) as z:
+            names = {i.filename: i for i in z.infolist()}
+            for n in THUMBNAILS:
+                if n in names and names[n].file_size <= max_size:
+                    data = z.read(n)
+                    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+                        return data
+    except Exception:   # fremde Datei: jeder Lesefehler heißt „kein Vorschaubild“
+        pass
     return None

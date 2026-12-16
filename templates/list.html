@@ -18,10 +18,10 @@
 {% endif %}
 
 {% if g.admin %}
-<form class="filters card rise{{ ' wide' if arch }}" style="--i:2" method="get">
+<form class="filters card rise{{ ' wide' if arch }}" style="--i:2" method="get" action="{{ url_for('index') }}">
   {% if f.status %}<input type="hidden" name="status" value="{{ f.status }}">{% endif %}
   {% if arch %}<input type="hidden" name="archiv" value="1">{% endif %}
-  <div class="search">{{ icon('search') }}<input type="search" name="q" value="{{ f.q }}" placeholder="{{ _('Titel, Link, Datei oder Freund …') }}" aria-label="{{ _('Suchen') }}"></div>
+  <search class="search">{{ icon('search') }}<input type="search" name="q" value="{{ f.q }}" placeholder="{{ _('Titel, Link, Datei oder Freund …') }}" aria-label="{{ _('Suchen') }}"></search>
   <select name="user" aria-label="{{ _('Person') }}"><option value="">{{ _('Alle Personen') }}</option>
     <option value="0" {{ 'selected' if f.user == '0' }}>{{ _('Ich selbst') }}</option>
     {% for p in people %}<option value="{{ p.id }}" {{ 'selected' if f.user == p.id|string }}>{{ p.name }}</option>{% endfor %}</select>

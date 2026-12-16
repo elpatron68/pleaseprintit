@@ -19,10 +19,25 @@ All notable changes to PleasePrintit. Versions follow [Semantic Versioning](http
 - **Replace preview image:** A newly uploaded preview image shows up right away instead of the browser keeping the old one from its cache.
 - **Up to date right after updates:** CSS and scripts carry their version in the address, so browsers and the installed app show the new look right after an update instead of the old one from the cache.
 
-## [1.18.0] – 2026-12-15
+## [1.18.1] – 2026-12-15
 
 ### Added
 - **OpenID Connect sign-in (optional):** e.g. with Authentik, ported from the Farm edition. Without `OIDC_ISSUER` nothing changes. Includes OIDC-only sign-in, accounts without invitation, automatic redirect and roles from groups. The settings were contributed by bucketphobia, thank you!
+
+### Changed
+- The search field in the request list is marked up as a search area.
+
+### Fixed
+- Invalid input no longer causes server errors: non-finite numbers in settings and credit, oversized or non-ASCII ids and quantities, dates with non-ASCII digits, malformed request and settings links, damaged 3MF files and malformed slot or G-code tool ids. Very large ids in addresses show the not-found page.
+- A server error now shows a log reference that matches the entry in the log.
+- Parallel G-code uploads cannot exceed the per-request limit, and rejected files are removed.
+- A manual G-code untick is kept when the camera reports a finished print at the same time.
+- Request page: the live picture, the photo of the finished print and the time-lapse reserve their space before they load, and the time-lapse shows a preview picture.
+- Profile: saving your notifications works again after sending a test message.
+
+### Security
+- Additional browser protection headers (COOP, CORP, Permissions-Policy), and signing out clears the browser cache for this site.
+- The error handling, write locks and polish come from contributions by bucketphobia to the Farm edition, thank you!
 
 ### Update note
 - The image ships three new Python packages (Authlib, joserfc, Requests). If you build yourself: `docker compose up -d --build`.
@@ -301,8 +316,8 @@ First self-hosting release.
 - Tests, compose validation and a Docker test run via GitHub Actions, Dependabot for dependencies.
 - MIT license, `SECURITY.md`, issue templates and `AGENTS.md`.
 
-[Unreleased]: https://github.com/neodk2004/pleaseprintit/compare/v1.18.0...HEAD
-[1.18.0]: https://github.com/neodk2004/pleaseprintit/compare/v1.17.2...v1.18.0
+[Unreleased]: https://github.com/neodk2004/pleaseprintit/compare/v1.18.1...HEAD
+[1.18.1]: https://github.com/neodk2004/pleaseprintit/compare/v1.17.2...v1.18.1
 [1.17.2]: https://github.com/neodk2004/pleaseprintit/compare/v1.16.0...v1.17.2
 [1.16.0]: https://github.com/neodk2004/pleaseprintit/compare/v1.15.0...v1.16.0
 [1.15.0]: https://github.com/neodk2004/pleaseprintit/compare/v1.14.2...v1.15.0

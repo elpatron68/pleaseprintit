@@ -769,6 +769,7 @@ T = {
     "Diese Aktion ist hier nicht möglich.": ("This action isn’t possible here.", "Cette action n’est pas possible ici."),
     "Das wurde schon erledigt.": ("That has already been done.", "C’est déjà fait."),
     "Es ist ein Fehler aufgetreten. Bitte versuche es noch einmal.": ("Something went wrong. Please try again.", "Une erreur s’est produite. Réessayez."),
+    "Ein Serverfehler ist aufgetreten. Protokollreferenz: {reference}": ("A server error occurred. Log reference: {reference}", "Une erreur du serveur s’est produite. Référence du journal : {reference}"),
     "Zurück zur Übersicht": ("Back to overview", "Retour à l’aperçu"),
     "Als abgemacht eintragen": ("Mark as agreed", "Marquer comme convenu"),
     "Zum Beispiel, wenn ihr euch schon mündlich geeinigt habt.": ("For example, if you already agreed verbally.", "Par exemple, si vous êtes déjà d’accord oralement."),

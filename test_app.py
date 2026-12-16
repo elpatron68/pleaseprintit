@@ -14,6 +14,7 @@ os.environ.update(SECRET_KEY="test", ADMIN_PASSWORD="adminpw", DB_PATH=os.path.j
 import app as A  # noqa: E402
 
 A.app.config["CSRF_OFF"] = True   # die vielen Posts unten schicken keinen Token; der CSRF-Test ganz unten schaltet ihn ein
+race_failures = []
 
 STL = b"\0" * 80 + struct.pack("<I", 1) + struct.pack("<12fH", *[0.0] * 12, 0)
 
@@ -73,6 +74,64 @@ assert 'name="next" value="/entry/7"' in client().get("/?next=/entry/7").data.de
 r = anna.post("/orders", data={"model": (io.BytesIO(STL), "teil.stl")}, content_type="multipart/form-data")
 assert r.status_code == 302
 anna_id = int(r.headers["Location"].rsplit("/", 1)[1])
+
+# Ungültige Eingaben dürfen weder Aufträge noch Einstellungen unlesbar machen.
+def regress_002():
+    for field in ("fill", "archive_days", "max_open"):
+        for value in ("nan", "inf", "-inf"):
+            assert admin.post("/settings/bed", data={field: value}).status_code == 400
+    assert admin.get("/").status_code == 200
+
+
+def regress_007():
+    for value in ("²", str(2 ** 63), "9" * 5000):
+        assert anna.post(f"/entry/{anna_id}/edit", data={"title": "x", "choice": "c:" + value}).status_code == 400
+        assert admin.get("/", query_string={"user": value}).status_code == 200
+        assert admin.post("/archive", data={"id": value}).status_code == 302
+        assert A.parse_qty({"qty": value}) in (1, A.MAX_QTY)
+
+
+def regress_009():
+    assert A.DATE_RE.fullmatch("2026-12-15")
+    assert not A.DATE_RE.fullmatch("２０２６-１２-１５")
+
+
+def regress_014():
+    with patch.object(A, "get_entry", side_effect=RuntimeError("geheimer Fehler")), \
+            patch.object(A.app.logger, "error") as log:
+        response = anna.get(f"/entry/{anna_id}")
+    body = response.get_data(as_text=True)
+    assert response.status_code == 500 and "Protokoll" in body and "geheimer Fehler" not in body
+    reference = re.search(r"[0-9a-f]{16}", body)
+    assert reference and any(reference.group() in str(call) for call in log.call_args_list)
+
+
+def regress_023():
+    for value in (2 ** 63, 2 ** 63 - 1):
+        assert anna.get(f"/entry/{value}").status_code == 404
+        assert anna.post(f"/entry/{value}/comment", data={"text": "x"}).status_code == 404
+
+
+def regress_024():
+    for url in ("http://[a/", "http://[::1/"):
+        assert anna.post("/orders", data={"url": url}).status_code == 400
+
+
+def regress_031():
+    for path, field in (("/settings/bambuddy", "bambuddy_url"),
+                        ("/settings/spoolman", "spoolman_url"), ("/settings/tip", "tip_url")):
+        for url in ("http://[a/", "http://[::1/"):
+            assert admin.post(path, data={field: url}).status_code == 400
+
+
+regression_failures = []
+for check in (regress_002, regress_007, regress_009, regress_014, regress_023, regress_024, regress_031):
+    try:
+        check()
+    except Exception as exc:
+        regression_failures.append(f"{check.__name__}: {type(exc).__name__}: {exc}")
+assert not regression_failures, "\n".join(regression_failures)
+
 anna.post(f"/links/{anna_id}/image", data={"image": (io.BytesIO(b"\x89PNG\r\n\x1a\n" + b"\0" * 20), "v.png")},
           content_type="multipart/form-data")
 assert anna.get(f"/entry/{anna_id}").status_code == 200
@@ -163,6 +222,21 @@ assert "Strict-Transport-Security" not in r.headers   # lokal ohne HTTPS kein HS
 A.app.config["SESSION_COOKIE_SECURE"] = True
 assert "max-age" in admin.get("/").headers["Strict-Transport-Security"]
 A.app.config["SESSION_COOKIE_SECURE"] = False
+
+# Begleit-Header; das Symbol der Push-Nachricht darf auch die ntfy-Web-App (fremde Herkunft) laden
+h = admin.get("/").headers
+assert h["Cross-Origin-Opener-Policy"] == "same-origin-allow-popups"
+assert h["Cross-Origin-Resource-Policy"] == "same-origin"
+assert h["Permissions-Policy"] == "camera=(), geolocation=(), microphone=()"
+assert "Clear-Site-Data" not in h
+assert client().get("/static/icon-192.png").headers["Cross-Origin-Resource-Policy"] == "cross-origin"
+# Abmelden leert nur den Cache: "cookies" träfe auch Nachbar-Subdomains (SSO), "storage" die Hell/Dunkel-Wahl
+weg = client()
+login(weg, "admin", "adminpw")
+assert weg.post("/logout").headers["Clear-Site-Data"] == '"cache"'
+
+# Die Suche steckt in <search>
+assert '<search class="search">' in admin.get("/").data.decode()
 
 # --- Filamente, Farben, Druckbereich --------------------------------------
 A.MAX_STORAGE, A.MAX_OPEN = 500 * 1024 * 1024, 100
@@ -608,6 +682,18 @@ photo2 = con.execute("SELECT photo FROM links WHERE id = ?", (q1,)).fetchone()[0
 assert photo2 != photo and not os.path.exists(os.path.join(A.IMAGES, photo)) and ben.get(f"/img/{photo2}").data == NEW
 # Auftragsliste lädt das Skript für das vergrößerte Vorschaubild
 assert "zoom.js" in ben.get("/").data.decode()
+# Das Foto reserviert seinen Platz: width/height wie im Browser gedreht (EXIF), ohne lesbares Bild ohne Angabe
+assert 'alt="Foto vom fertigen Druck"' in ben.get(f"/entry/{q1}").data.decode()
+assert 'width=' not in ben.get(f"/entry/{q1}").data.decode().split('alt="Foto vom fertigen Druck"')[0].rsplit("<img", 1)[1]
+from PIL import Image  # noqa: E402
+for fmt, turn, size in (("JPEG", 6, 'width="30" height="40"'), ("PNG", None, 'width="40" height="30"')):
+    buf, exif = io.BytesIO(), Image.Exif()
+    if turn:
+        exif[0x0112] = turn
+    Image.new("RGB", (40, 30)).save(buf, fmt, exif=exif)
+    buf.seek(0)
+    admin.post(f"/entry/{q1}/photo", data={"photo": (buf, "f." + fmt.lower())}, content_type="multipart/form-data")
+    assert size in ben.get(f"/entry/{q1}").data.decode(), (fmt, size)
 assert place(ben, q1) is not None and 'Nochmal drucken' not in ben.get(f"/entry/{q1}").data.decode()
 admin.post(f"/entry/{q1}/status", data={"status": "gedruckt"})
 att = [p for p in sent[-1].iter_attachments()]
@@ -1098,6 +1184,8 @@ o4 = pay_order(dora)
 assert paid(o4) == 0 and status(o4, "geplant") == 400
 assert admin.post(f"/users/{did}/credit", data={"amount": "1"}).status_code == 302 and paid(o4) == 0 and bal() == 1.0
 assert admin.post(f"/users/{did}/credit", data={"amount": "abc"}).status_code == 400
+for amount in ("nan", "inf", "-inf"):
+    assert admin.post(f"/users/{did}/credit", data={"amount": amount}).status_code == 400
 assert admin.post(f"/users/{did}/credit", data={"amount": "-5"}).status_code == 400, "nicht unter 0"
 admin.post(f"/users/{did}/credit", data={"amount": "5"})   # 6,00: nur o1 ist schon angenommen (geplant) und wird bezahlt
 assert paid(o1) == 1 and paid(o4) == 0 and bal() == round(6 - 1.65, 2), "neu: noch nicht abgebucht, erst bei Annahme"
@@ -2070,6 +2158,18 @@ def finished():
 saved_url = sql("SELECT value FROM settings WHERE key = 'printer_url'")
 assert saved_url, "Drucker ist hinterlegt"
 assert printed() == [None, None]
+# Die Kamera liest den alten Stand, während die Werkstatt den Haken zurücknimmt.
+real_gcodes_of = A.gcodes_of
+def untick_after_read(con, link_id):
+    found = real_gcodes_of(con, link_id)
+    assert admin.post(f"/entry/{k2_id}/gcode/{g2}/printed", data={"done": "0"}).status_code == 302
+    return found
+
+with patch.object(A, "gcodes_of", side_effect=untick_after_read):
+    finished()
+if printed()[1] != "":
+    race_failures.append("VULN-022: Zurücknahme während Kameraabfrage überschrieben")
+sql("UPDATE gcodes SET printed = NULL WHERE id = ?", g2)
 finished()
 assert printed()[0] is None and printed()[1], "nur die fertig gemeldete Datei"
 assert "1 von 2 gedruckt" in admin.get(f"/entry/{k2_id}").data.decode()
@@ -2095,6 +2195,41 @@ assert rows[1][4] == "1=ext", "ersetzte Datei behält ihre Fachzuordnung"
 with patch.object(A, "MAX_GCODES", 2):
     assert admin.post(f"/entry/{k2_id}/gcode", data=gcode_upload("drei.gcode"),
                       content_type="multipart/form-data").status_code == 400
+# Die relevanten Datenbankzugriffe müssen unter der Schreibsperre laufen.
+real_db = A.db
+sperren = {}
+def db_mit_sperrenpruefung():
+    con = real_db()
+    def pruefen(sql_text):
+        for befehl in ("SELECT name FROM gcodes", "INSERT INTO gcodes", "UPDATE links SET print_file"):
+            if sql_text.startswith(befehl):
+                sperren.setdefault(befehl, []).append(A.WRITE._is_owned())
+    con.set_trace_callback(pruefen)
+    return con
+
+# Zwei Uploads erreichen die letzte freie Stelle zeitversetzt.
+real_filaments = A.creality.filaments
+inner_status = []
+def upload_during_parse(data):
+    if not inner_status:
+        inner_status.append(None)
+        inner_status[0] = admin.post(f"/entry/{k2_id}/gcode", data=gcode_upload("parallel.gcode"),
+                                     content_type="multipart/form-data").status_code
+    return real_filaments(data)
+
+before = set(os.listdir(A.MODELS))
+with patch.object(A, "db", side_effect=db_mit_sperrenpruefung), patch.object(A, "MAX_GCODES", 3), \
+        patch.object(A.creality, "filaments", side_effect=upload_during_parse):
+    outer = admin.post(f"/entry/{k2_id}/gcode", data=gcode_upload("langsam.gcode"), content_type="multipart/form-data")
+assert sperren.get("SELECT name FROM gcodes") and all(sperren["SELECT name FROM gcodes"]), "VULN-028: Prüfung ohne Schreibsperre"
+assert sperren.get("INSERT INTO gcodes") and all(sperren["INSERT INTO gcodes"]), "VULN-028: Einfügen ohne Schreibsperre"
+if inner_status != [302] or outer.status_code != 400 or len(gcode_rows()) != 3:
+    race_failures.append("VULN-028: parallele Uploads überschreiten das Limit")
+for extra in gcode_rows()[2:]:
+    assert admin.post(f"/entry/{k2_id}/gcode/{extra[0]}/delete").status_code == 302
+if set(os.listdir(A.MODELS)) != before:
+    race_failures.append("VULN-028: abgelehnter Upload hinterlässt eine Datei")
+assert not race_failures, race_failures
 with patch.object(A.app.logger, "warning") as log:
     assert anna.post(f"/entry/{k2_id}/gcode/{g1}/delete").status_code == 403
 assert not log.called, "abgewiesenes Löschen steht nicht im Log"
@@ -2162,6 +2297,7 @@ with patch.object(A.moonraker, "cached_status", return_value=printer("printing",
     assert admin.get(f"/entry/{k2_id}/camera").headers["Cache-Control"] == "no-store"
     assert b'id="live"' in admin.get(f"/entry/{k2_id}").data
     assert b'id="live"' in anna.get(f"/entry/{k2_id}").data
+    assert re.search(rb'<img id="live" [^>]*width="1280" height="720"', anna.get(f"/entry/{k2_id}").data)
     assert ben.get(f"/entry/{k2_id}/camera").status_code == 404
 with patch.object(A.moonraker, "cached_status", return_value=printer("printing", "andere.gcode")), \
         patch.object(A.camera, "fetch", return_value=JPEG):
@@ -2226,6 +2362,8 @@ with patch.object(A.moonraker, "cached_status", return_value=printer("complete",
         patch.object(A.creality, "cached_slots", return_value={"ok": False, "slots": []}):
     page = admin.get(f"/entry/{k2_id}").data
     assert b"<video" in page and b"Zeitraffer" in page
+    video_tag = page.split(b"<video")[1].split(b">")[0]
+    assert b'width="1280" height="720"' in video_tag and f'poster="/img/{kept}"'.encode() in video_tag
     assert admin.get(f"/video/{video_name}").data == MP4
     assert anna.get(f"/video/{video_name}").data == MP4
     assert ben.get(f"/video/{video_name}").status_code == 404

@@ -10,7 +10,7 @@
 <p class="muted">{{ _('Keine Mail bekommen? Dann hast du vermutlich keine Adresse im Profil hinterlegt – frag die Werkstatt nach einem Passwort-Link.') }}</p>
 {% elif mail_on %}
 <p class="muted" style="margin-bottom:var(--s4)">{{ _('Gib deinen Namen oder deine E-Mail-Adresse ein. Hast du im Profil eine Adresse hinterlegt, schicken wir dir einen Link zum Zurücksetzen.') }}</p>
-<form method="post">
+<form method="post" action="{{ url_for('forgot') }}">
   <div class="field"><label for="who">{{ _('Name oder E-Mail') }}</label>
     <input id="who" name="who" required autofocus autocomplete="username" autocapitalize="none" maxlength="200"></div>
   <button class="btn btn-primary btn-wide">{{ icon('mail') }}{{ _('Link schicken') }}</button>

@@ -39,7 +39,7 @@
 <section class="card rise" style="--i:1">
   <h3>{{ icon('mail') }} {{ _('Benachrichtigungen') }}</h3>
   <p class="muted">{{ _('Hinterlege mindestens einen Weg, damit wir dir sagen können, wie es um deine Aufträge steht: E-Mail, ntfy oder Apprise. Alles ist freiwillig; ohne Weg schaust du selbst im Auftrag nach dem Status.') }}</p>
-  <form method="post" autocomplete="off">
+  <form method="post" action="{{ url_for('profile') }}" autocomplete="off">
     {% if mail_on %}<div class="field"><label for="email">{{ _('E-Mail-Adresse') }}</label>
       <input id="email" type="email" name="email" maxlength="200" autocomplete="email" value="{{ request.form.email if error else (g.user.email or '') }}" placeholder="{{ _('du@beispiel.de') }}"></div>
     {% else %}<p class="muted">{{ _('Die Werkstatt hat den Mailversand noch nicht eingerichtet.') }}</p>{% endif %}

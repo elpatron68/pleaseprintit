@@ -25,6 +25,10 @@ assert C.slot_of("ext") is None and C.slot_of("9Z") is None
 assert C.colour("#0ff8800") == "#FF8800" and C.colour("nicht") == ""
 
 slots = C.parse_slots(INFO)
+for invalid in ("²", "9" * 5000):
+    assert C.parse_slots({"materialBoxs": [{"id": invalid, "materials": []}]}) == []
+    assert C.parse_slots({"materialBoxs": [{"id": "1", "materials": [{"id": invalid, "state": 1}]}]}) == []
+assert [s["slot"] for s in C.parse_slots({"materialBoxs": [{"id": "1", "materials": [{"id": "0", "state": 1}]}]})] == ["1A"]
 assert [s["slot"] for s in slots] == ["1D", "1B"]
 assert slots[0]["color"] == "#FF8800" and slots[0]["material"] == 3 and slots[0]["percent"] == 80
 assert slots[1]["type"] == "PETG" and slots[1]["color"] == "#FF69B4"
@@ -36,6 +40,7 @@ assert two == [{"extruder": 1, "type": "PLA", "color": "#111111"},
                {"extruder": 2, "type": "PETG", "color": "#222222"}]
 assert C.filaments(b"; filament_colour = #aabbcc;#ddeeff\n")[1]["color"] == "#DDEEFF"
 assert C.filaments(b"; das ist T0 im Kommentar\nT3\n")[0]["extruder"] == 4
+assert C.filaments(b"T" + b"9" * 5000 + b"\nT3\n")[0]["extruder"] == 4
 import io  # noqa: E402
 assert C.filaments(io.BytesIO(b"; filament_colour = #111111;#222222\r\n; filament_type = PLA;PETG\r\nT0\r\nT1\r\n")) == two, \
     "geöffnete Datei wird Zeile für Zeile gelesen, auch mit CRLF-Zeilenenden"

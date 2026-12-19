@@ -65,8 +65,6 @@
   </div>
 </section>
 
-{% include '_webpush.html' %}
-
 {% if sso %}<section class="card rise" style="--i:2">
   <h3>{{ icon('external') }} {{ _('Anmeldung mit {name}', name=sso) }}</h3>
   {% if g.user.oidc %}<p class="muted">{{ _('✓ Verknüpft. Du kannst dich auch mit {name} anmelden.', name=sso) }}</p>

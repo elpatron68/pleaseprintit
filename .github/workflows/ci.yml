@@ -28,7 +28,6 @@ jobs:
       - run: python test_creality.py
       - run: python test_camera.py
       - run: python test_backup.py
-      - run: python test_webpush.py
 
   docker:
     runs-on: ubuntu-latest

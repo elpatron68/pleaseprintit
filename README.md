@@ -197,7 +197,7 @@ flowchart LR
 - 🔐 **Anmeldung per OpenID Connect (optional):** z. B. über Authentik, standardmäßig aus.
 - 🧵 **Spoolman (optional):** Sorten (auch eigene wie „PLA Basic“), Farben, Bestand und Preise per Knopf oder im Intervall aus [Spoolman](https://github.com/Donkie/Spoolman) übernehmen; aufgebrauchte oder entfernte Farben sehen Freunde nicht mehr, Umbenennungen werden nachgezogen.
 - 📬 **Mail oder Push bei neuem Wunsch:** Du bekommst Bescheid, sobald jemand etwas einreicht oder eine Rückfrage schreibt, per Mail und/oder als Push-Nachricht aufs Handy über [ntfy](https://ntfy.sh) (auch mit eigenem Server, siehe [Anleitung](#optional-push-nachrichten-über-ntfy)).
-- 🔔 **Freunde wählen ihren Weg:** Im Profil richtet jeder Freund E-Mail, ntfy (Server der Werkstatt), Apprise oder Push-Nachrichten direkt in der App (unter HTTPS) ein und wählt, ob er jede Änderung, nur den Abschluss oder keine Status-Meldungen bekommt. Wer keinen Weg hat, sieht einen Hinweis, und du siehst ihn in der Freundesliste.
+- 🔔 **Freunde wählen ihren Weg:** Im Profil richtet jeder Freund E-Mail, ntfy (Server der Werkstatt) oder Apprise ein und wählt, ob er jede Änderung, nur den Abschluss oder keine Status-Meldungen bekommt. Wer keinen Weg hat, sieht einen Hinweis, und du siehst ihn in der Freundesliste.
 - 📸 **Foto vom fertigen Druck:** Der Freund sieht es im Auftrag und bekommt es mit der Mail „Gedruckt“. Mit **„Nochmal drucken“** bestellt er dasselbe mit einem Klick erneut.
 
 </details>

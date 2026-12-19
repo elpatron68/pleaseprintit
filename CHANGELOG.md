@@ -8,7 +8,6 @@ Alle wichtigen Änderungen an PleasePrintit. Versionen folgen [Semantic Versioni
 
 ### Neu
 - **Abholung:** Nach „Gedruckt“ kann die Werkstatt statt des Versands zwei bis vier Abholzeiten vorschlagen. Der Freund wählt eine, die Werkstatt markiert den Auftrag danach als abgeholt.
-- **Push-Nachrichten in der App:** Läuft PleasePrintit unter HTTPS, schaltet jeder Freund im Profil Push für sein Gerät ein und bekommt Statusänderungen und Nachrichten als Benachrichtigung, ohne zusätzliche App. Die Werkstatt schaltet Push unter Einstellungen → Benachrichtigungen ein und bekommt neue Aufträge und Kommentare. Auf iPhone und iPad muss die App dafür zum Home-Bildschirm hinzugefügt sein (iOS 16.4 oder neuer).
 - **Screenshots beim Installieren:** Chrome zeigt beim Installieren der App jetzt einen ausführlichen Dialog mit Bildern von Warteschlange und Auftrag, je zwei für Computer und Handy (mit Demodaten).
 
 ### Geändert

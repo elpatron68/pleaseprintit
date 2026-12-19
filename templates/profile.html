@@ -38,7 +38,7 @@
 
 <section class="card rise" style="--i:1">
   <h3>{{ icon('mail') }} {{ _('Benachrichtigungen') }}</h3>
-  <p class="muted">{{ _('Hinterlege mindestens einen Weg, damit wir dir sagen können, wie es um deine Aufträge steht: E-Mail, ntfy oder Apprise. Alles ist freiwillig; ohne Weg schaust du selbst im Auftrag nach dem Status.') }}</p>
+  <p class="muted">{{ _('Hinterlege mindestens einen Weg, damit wir dir sagen können, wie es um deine Aufträge steht: E-Mail, ntfy, Apprise oder Push im Browser. Alles ist freiwillig; ohne Weg schaust du selbst im Auftrag nach dem Status.') }}</p>
   <form method="post" action="{{ url_for('profile') }}" autocomplete="off">
     {% if mail_on %}<div class="field"><label for="email">{{ _('E-Mail-Adresse') }}</label>
       <input id="email" type="email" name="email" maxlength="200" autocomplete="email" value="{{ request.form.email if error else (g.user.email or '') }}" placeholder="{{ _('du@beispiel.de') }}"></div>
@@ -59,13 +59,16 @@
     <label class="opt" style="margin-top:var(--s3)"><input type="checkbox" name="mute" value="1"{% if g.user.mute %} checked{% endif %}> {{ _('Meldungen pausieren (Zugänge bleiben gespeichert)') }}</label>
     <div class="row" style="margin-top:var(--s3)"><button class="btn btn-primary">{{ _('Speichern') }}</button></div>
   </form>
+  <div style="margin-top:var(--s3)">
+    <label class="label-t">{{ _('Push im Browser') }}</label>
+    <p class="hint">{{ _('Meldungen direkt auf dieses Gerät, ohne weitere App und ohne Konto bei einem Dienst. Du schaltest es je Gerät ein. Pause und Meldungsstufe von oben gelten auch hier.') }}</p>
+    {% include '_webpush.html' %}
+  </div>
   <div class="row" style="margin-top:var(--s3);gap:var(--s3);flex-wrap:wrap">
     {% if g.user.email and mail_on %}<form method="post" action="{{ url_for('test_mail') }}"><button class="btn btn-sm">{{ icon('mail') }}{{ _('Testmail schicken') }}</button></form>{% endif %}
-    {% if g.user.apprise_url or (g.user.ntfy_topic and friends_ntfy()) %}<form method="post" action="{{ url_for('test_push') }}"><button class="btn btn-sm">{{ icon('bell') }}{{ _('Testnachricht schicken') }}</button></form>{% endif %}
+    {% if g.user.apprise_url or push_devices or (g.user.ntfy_topic and friends_ntfy()) %}<form method="post" action="{{ url_for('test_push') }}"><button class="btn btn-sm">{{ icon('bell') }}{{ _('Testnachricht schicken') }}</button></form>{% endif %}
   </div>
 </section>
-
-{% include '_webpush.html' %}
 
 {% if sso %}<section class="card rise" style="--i:2">
   <h3>{{ icon('external') }} {{ _('Anmeldung mit {name}', name=sso) }}</h3>
@@ -84,7 +87,7 @@
 
 <section class="card rise" style="--i:2">
   <h3>{{ icon('info') }} {{ _('Was gespeichert wird') }}</h3>
-  <p class="muted" style="margin:0">{{ _('Dein Name, dein Passwort (nur verschlüsselt), deine Aufträge mit Dateien, deine Sprache und – falls eingetragen – deine E-Mail-Adresse, dein ntfy-Thema und deine Apprise-Adresse. Nur die Werkstatt sieht deine Aufträge. Diese Angaben dienen nur den Meldungen zu deinen Aufträgen und gehen nur an den Weg, den du selbst einträgst.') }}</p>
+  <p class="muted" style="margin:0">{{ _('Dein Name, dein Passwort (nur verschlüsselt), deine Aufträge mit Dateien, deine Sprache und – falls eingetragen – deine E-Mail-Adresse, dein ntfy-Thema, deine Apprise-Adresse und die Adresse deines Geräts für Push. Nur die Werkstatt sieht deine Aufträge. Diese Angaben dienen nur den Meldungen zu deinen Aufträgen und gehen nur an den Weg, den du selbst einträgst.') }}</p>
 </section>
 </div>
 {% endblock %}

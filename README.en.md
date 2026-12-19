@@ -196,7 +196,8 @@ flowchart LR
 - 🔐 **OpenID Connect sign-in (optional):** e.g. through Authentik, off by default.
 - 🧵 **Spoolman (optional):** import materials (including custom ones such as “PLA Basic”), colours, stock and prices from [Spoolman](https://github.com/Donkie/Spoolman) by button or on a schedule; friends no longer see used-up or removed colours, and renames are followed.
 - 📬 **E-mail or push on new requests:** you're notified as soon as someone submits something or asks a question, by e-mail and/or as a push notification on your phone via [ntfy](https://ntfy.sh) (self-hosted works too, see the [guide](#optional-push-notifications-via-ntfy)).
-- 🔔 **Friends choose their way:** In their profile each friend sets up e-mail, ntfy (the workshop’s server), Apprise or push notifications straight in the app (on HTTPS) and chooses whether they get every change, only the result or no status notifications. Anyone without a way sees a notice, and you see them in the friends list.
+- 🔔 **Browser push:** friends and the workshop switch push on per device and get notifications straight on their phone or in the browser, without an extra app. Needs HTTPS; on an iPhone the app must be added to the home screen.
+- 🔔 **Friends choose their way:** In their profile each friend sets up e-mail, ntfy (the workshop’s server), Apprise or browser push and chooses whether they get every change, only the result or no status notifications. Anyone without a way sees a notice, and you see them in the friends list.
 - 📸 **Photo of the finished print:** your friend sees it on the request and gets it with the “Printed” e-mail. With **“Print again”** they can reorder the same thing in one click.
 
 </details>
@@ -219,7 +220,7 @@ flowchart LR
 - ⚖️ **Fair limits:** by default at most 50 open requests (adjustable) and 500 MB of 3D files per person.
 - 🌍 **German, English, French:** everyone picks their language at the bottom of the page or in their profile. It applies to the whole app and to status emails, which are always sent in the recipient’s language.
 - 📱 **Mobile friendly:** installable on the home screen (PWA), with light and dark theme.
-- 📄 **Legal notice and privacy page** (German *Impressum* / *Datenschutz*) built in, unreadable for address scrapers. The privacy page extends itself as soon as ntfy or Apprise are used.
+- 📄 **Legal notice and privacy page** (German *Impressum* / *Datenschutz*) built in, unreadable for address scrapers. The privacy page extends itself as soon as ntfy, Apprise or push are used.
 - 🍓 **Runs almost anywhere:** prebuilt image for x86 and ARM64, including a Raspberry Pi 4/5 with a 64-bit OS. About 50 MB of RAM when idle, SQLite instead of a database server, HTTPS optional.
 - 💾 **Daily backups** with a verification tool, the last 14 are kept.
 - 📦 **One-click system backup:** download it and upload it again after a reinstall; 3D files on their own drive if you like.

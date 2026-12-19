@@ -248,8 +248,6 @@
   </form>
 </section>
 
-{% include '_webpush.html' %}
-
 <section class="card rise" id="ntfy" style="--i:2">
   <h3>{{ icon('bell') }} {{ _('Push-Nachricht über ntfy') }}</h3>
   <p class="hint" style="margin-bottom:var(--s3)">{{ _('Statt oder zusätzlich zur Mail: eine Nachricht aufs Handy über ntfy (ntfy.sh oder dein eigener Server), sobald ein Freund einen Druckwunsch einreicht oder eine Rückfrage schreibt. Trag die Adresse deines Themas ein. Für ein geschütztes Thema einen Zugangstoken (tk_…) oder Benutzer:Passwort, wird verschlüsselt gespeichert und nie wieder angezeigt. Leer = keine Push-Nachrichten.') }}</p>
@@ -271,6 +269,22 @@
     <div class="row" style="margin-top:var(--s3)">
       <button class="btn btn-primary">{{ _('Speichern') }}</button>
       {% if ntfy_url %}<button class="btn" formaction="{{ url_for('test_ntfy') }}">{{ _('Testnachricht senden') }}</button>{% endif %}
+    </div>
+  </form>
+</section>
+
+<section class="card rise" id="webpush" style="--i:3">
+  <h3>{{ icon('bell') }} {{ _('Push im Browser') }}</h3>
+  <p class="hint" style="margin-bottom:var(--s3)">{{ _('Neue Druckwünsche und Rückfragen direkt auf dieses Gerät, ohne Mail und ohne weitere App. Schalte es auf jedem Gerät ein, auf dem du es haben willst. Freunde schalten es in ihrem Profil ein. Es braucht HTTPS; auf dem iPhone muss die App zuerst zum Home-Bildschirm hinzugefügt sein.') }}</p>
+  {% if push_ok %}<p class="ok-msg" role="status">{{ icon('check') }}{{ _('Testnachricht ist raus.') }}</p>{% endif %}
+  {% if push_err %}<p class="err" role="alert">{{ icon('info') }}{{ _('Versand fehlgeschlagen. Prüfe deine Angaben.') }}</p>{% endif %}
+  {% include '_webpush.html' %}
+  <p class="muted">{{ _('Geräte der Werkstatt: {n}', n=push_devices) }}</p>
+  <form method="post" action="{{ url_for('save_webpush') }}">
+    <label><input type="checkbox" name="mute" value="1"{% if push_mute %} checked{% endif %}> {{ _('Push-Nachrichten pausieren (Geräte bleiben angemeldet)') }}</label>
+    <div class="row" style="margin-top:var(--s3)">
+      <button class="btn btn-primary">{{ _('Speichern') }}</button>
+      {% if push_devices %}<button class="btn" formaction="{{ url_for('test_webpush') }}">{{ _('Testnachricht senden') }}</button>{% endif %}
     </div>
   </form>
 </section>
@@ -441,9 +455,9 @@
 
     <div class="field" style="margin-top:var(--s5)"><label for="lg-ds">{{ _('Datenschutz') }}</label>
       <textarea id="lg-ds" name="datenschutz" rows="14" maxlength="10000">{{ datenschutz or template }}</textarea>
-      <p class="hint">{{ _('Nutzt jemand ntfy oder Apprise, hängt die Seite dafür automatisch einen Absatz an deinen Text an (siehe Vorschau). Er steht nicht in diesem Feld.') }}</p>
+      <p class="hint">{{ _('Nutzt jemand ntfy, Apprise oder Push, hängt die Seite dafür automatisch einen Absatz an deinen Text an (siehe Vorschau). Er steht nicht in diesem Feld.') }}</p>
       {% if privacy_extra %}<details><summary class="hint" style="cursor:pointer">{{ _('Wird automatisch angehängt') }}</summary><p class="legal-text hint">{{ privacy_extra }}</p></details>
-      {% else %}<p class="hint">{{ _('Im Moment nutzt niemand ntfy oder Apprise, also hängt die Seite nichts an.') }}</p>{% endif %}
+      {% else %}<p class="hint">{{ _('Im Moment nutzt niemand ntfy, Apprise oder Push, also hängt die Seite nichts an.') }}</p>{% endif %}
       {% if not datenschutz %}<p class="hint">{{ _('Noch nicht gespeichert – oben steht die Vorlage. Lies sie einmal durch, pass sie an und speichere.') }}</p>{% else %}
       <p class="hint"><a href="{{ url_for('legal', page='datenschutz') }}" target="_blank">{{ _('Datenschutz ansehen') }} {{ icon('external') }}</a></p>{% endif %}</div>
     <button class="btn btn-primary">{{ _('Speichern') }}</button>

@@ -1,29 +1,20 @@
-// Service Worker: zeigt Push-Nachrichten an (siehe webpush.py) und öffnet beim Tippen den Auftrag.
-// Kein fetch-Handler und kein Offline-Cache – die Seiten laden wie ohne Service Worker.
-self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
-
+// Service-Worker für Push-Nachrichten: zeigt die Meldung an, ein Tipp öffnet den Auftrag.
 self.addEventListener('push', (event) => {
-  let data = {};
-  try { data = event.data ? event.data.json() : {}; } catch { /* unlesbar: neutrale Meldung */ }
-  const options = { body: data.body || '', icon: '/static/icon-192.png', badge: '/static/icon-192.png',
-                    data: { url: data.url || '/' } };
-  if (data.tag) { options.tag = data.tag; options.renotify = true; }   // neue Meldung zum selben Auftrag ersetzt die alte
-  event.waitUntil(self.registration.showNotification(data.title || 'PleasePrintit', options));
+  let d = {};
+  try { d = event.data.json(); } catch { /* leere oder unlesbare Nachricht */ }
+  event.waitUntil(self.registration.showNotification(d.title || 'PleasePrintit', {
+    body: d.body || '',
+    icon: '/static/icon-192.png',
+    data: { url: d.url || '/' },
+  }));
 });
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  let url = new URL(event.notification.data?.url || '/', self.location.origin);
-  if (url.origin !== self.location.origin) url = new URL('/', self.location.origin);   // nur eigene Seiten öffnen
-  event.waitUntil((async () => {
-    const tabs = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    const tab = tabs.find((c) => c.url === url.href) || tabs.find((c) => new URL(c.url).origin === url.origin);
-    if (tab) {
-      await tab.focus();
-      if (tab.url !== url.href && 'navigate' in tab) return tab.navigate(url.href);
-      return tab;
-    }
-    return self.clients.openWindow(url.href);
-  })());
+  const url = new URL(event.notification.data.url, self.location.origin);
+  const target = url.origin === self.location.origin ? url.href : self.location.origin + '/';   // nie auf fremde Seiten
+  event.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+    for (const c of list) if (c.url === target && 'focus' in c) return c.focus();
+    return clients.openWindow(target);
+  }));
 });

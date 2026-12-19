@@ -11,10 +11,24 @@ Alle wichtigen Änderungen an PleasePrintit. Versionen folgen [Semantic Versioni
 - **Screenshots beim Installieren:** Chrome zeigt beim Installieren der App jetzt einen ausführlichen Dialog mit Bildern von Warteschlange und Auftrag, je zwei für Computer und Handy (mit Demodaten).
 
 ### Geändert
+- **Push im Browser:** Die eigene Umsetzung ist durch die aus Upstream 1.19.0 ersetzt. Bereits angemeldete Geräte und der Absenderschlüssel werden beim ersten Start übernommen, Push muss nicht neu eingeschaltet werden.
 - **Vorschaubild vergrößern:** Fährt man in der Auftragsliste mit der Maus über ein Vorschaubild, erscheint es groß und unbeschnitten daneben.
 
 ### Behoben
 - **App-Manifest:** Chrome meldet keine Warnung mehr zu den Icons. Jedes Icon steht einzeln als normales und als zuschneidbares Icon („maskable“) im Manifest, dazu kommt eine feste App-Kennung. Die installierte App startet nicht mehr mit oranger Titelleiste, sondern in der Grundfarbe des Designs.
+
+## [1.19.0] – 2026-12-18
+
+Idee von elpatron68 (Push-Nachrichten direkt in der App), danke!
+
+### Hinzugefügt
+- **Push im Browser (Web Push):** Freunde schalten im Profil Push für ein Gerät ein und bekommen Statusänderungen und Nachrichten der Werkstatt als Benachrichtigung, ohne zusätzliche App und ohne Konto bei einem Dienst. Die Werkstatt schaltet es unter Einstellungen → Benachrichtigungen ein und bekommt neue Druckwünsche, Kommentare und Gegenvorschläge, mit eigenem Pausenschalter. Pause und Meldungsstufe des Freundes gelten auch für Push.
+- Es läuft ohne neue Abhängigkeit und ohne Einrichtung: die Verschlüsselung (RFC 8291) und die Absenderkennung (VAPID) nutzen `cryptography`, der Schlüssel entsteht von selbst und liegt verschlüsselt in der Datenbank. Gesendet wird nur an die Push-Dienste von Google, Mozilla, Apple und Microsoft.
+- Voraussetzung: HTTPS (`PUBLIC_URL`). Auf dem iPhone und iPad ab iOS 16.4 muss die App zuerst zum Home-Bildschirm hinzugefügt sein.
+- Die Datenschutzseite hängt einen Absatz an, sobald ein Freund Push nutzt.
+
+### Behoben
+- Die Weiterleitung nach der Anmeldung lässt Adressen mit Host jetzt ausdrücklich nicht zu (zusätzliche Absicherung, die Prüfung davor griff schon).
 
 ## [1.18.2] – 2026-12-16
 
@@ -337,7 +351,8 @@ Erste Version zum Selbsthosten.
 - Tests, Compose-Prüfung und Docker-Probestart per GitHub Actions, Dependabot für Abhängigkeiten.
 - MIT-Lizenz, `SECURITY.md`, Issue-Vorlagen und `AGENTS.md`.
 
-[Unreleased]: https://github.com/neodk2004/pleaseprintit/compare/v1.18.2...HEAD
+[Unreleased]: https://github.com/neodk2004/pleaseprintit/compare/v1.19.0...HEAD
+[1.19.0]: https://github.com/neodk2004/pleaseprintit/compare/v1.18.2...v1.19.0
 [1.18.2]: https://github.com/neodk2004/pleaseprintit/compare/v1.18.1...v1.18.2
 [1.18.1]: https://github.com/neodk2004/pleaseprintit/compare/v1.17.2...v1.18.1
 [1.17.2]: https://github.com/neodk2004/pleaseprintit/compare/v1.16.0...v1.17.2

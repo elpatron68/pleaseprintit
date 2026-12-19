@@ -1,0 +1,6 @@
+<div data-webpush>
+  <button type="button" class="btn" hidden>{{ icon('bell') }}{{ _('Push auf diesem Gerät einschalten') }}</button>
+  <p class="hint" data-note role="status"></p>
+  <p class="hint">{{ _('Nutzen mehrere Personen dieses Gerät, schalte Push vor dem Abmelden aus.') }}</p>
+</div>
+<script src="{{ url_for('static', filename='webpush.js') }}" defer></script>

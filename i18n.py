@@ -15,11 +15,11 @@ T = {
     "Sobald hier ein Server steht, hängt die Datenschutzseite automatisch einen Absatz dazu an.": (
         "As soon as a server is entered here, the privacy page automatically appends a paragraph about it.",
         "Dès qu’un serveur est saisi ici, la page de confidentialité ajoute automatiquement un paragraphe à ce sujet."),
-    "Nutzt jemand ntfy oder Apprise, hängt die Seite dafür automatisch einen Absatz an deinen Text an (siehe Vorschau). Er steht nicht in diesem Feld.": (
-        "If anyone uses ntfy or Apprise, the page automatically appends a paragraph about it to your text (see preview). It is not part of this field.",
-        "Si quelqu’un utilise ntfy ou Apprise, la page ajoute automatiquement un paragraphe à ton texte (voir l’aperçu). Il ne fait pas partie de ce champ."),
+    "Nutzt jemand ntfy, Apprise oder Push, hängt die Seite dafür automatisch einen Absatz an deinen Text an (siehe Vorschau). Er steht nicht in diesem Feld.": (
+        "If anyone uses ntfy, Apprise or push, the page automatically appends a paragraph about it to your text (see preview). It is not part of this field.",
+        "Si quelqu’un utilise ntfy, Apprise ou le push, la page ajoute automatiquement un paragraphe à ton texte (voir l’aperçu). Il ne fait pas partie de ce champ."),
     "Wird automatisch angehängt": ("Appended automatically", "Ajouté automatiquement"),
-    "Im Moment nutzt niemand ntfy oder Apprise, also hängt die Seite nichts an.": ("Nobody is using ntfy or Apprise at the moment, so nothing is appended.", "Personne n’utilise ntfy ou Apprise pour l’instant, rien n’est ajouté."),
+    "Im Moment nutzt niemand ntfy, Apprise oder Push, also hängt die Seite nichts an.": ("Nobody is using ntfy, Apprise or push at the moment, so nothing is appended.", "Personne n’utilise ntfy, Apprise ou le push pour l’instant, rien n’est ajouté."),
     # --- Allgemein, Navigation ---
     "In der Demo gesperrt.": ("Disabled in the demo.", "Désactivé dans la démo."),
     "In der Demo bitte eine 3D-Datei hochladen, Links sind gesperrt.": ("In the demo, please upload a 3D file; links are disabled.", "Dans la démo, envoie un fichier 3D ; les liens sont désactivés."),
@@ -28,9 +28,9 @@ T = {
     "Du bekommst keine Meldungen zu deinen Aufträgen.": ("You are not getting any notifications about your requests.", "Tu ne reçois aucune notification sur tes demandes."),
     "Benachrichtigung einrichten": ("Set up notifications", "Configurer les notifications"),
     "Benachrichtigungen": ("Notifications", "Notifications"),
-    "Hinterlege mindestens einen Weg, damit wir dir sagen können, wie es um deine Aufträge steht: E-Mail, ntfy oder Apprise. Alles ist freiwillig; ohne Weg schaust du selbst im Auftrag nach dem Status.":
-        ("Add at least one way for us to tell you how your orders are doing: email, ntfy or Apprise. All of it is optional; without one you check the order for its status yourself.",
-         "Indique au moins un moyen de te tenir au courant de tes commandes : e-mail, ntfy ou Apprise. Tout est facultatif ; sans moyen, tu consultes toi-même l’état de la commande."),
+    "Hinterlege mindestens einen Weg, damit wir dir sagen können, wie es um deine Aufträge steht: E-Mail, ntfy, Apprise oder Push im Browser. Alles ist freiwillig; ohne Weg schaust du selbst im Auftrag nach dem Status.":
+        ("Add at least one way for us to tell you how your orders are doing: email, ntfy, Apprise or push. All of it is optional; without one you check the order for its status yourself.",
+         "Indique au moins un moyen de te tenir au courant de tes commandes : e-mail, ntfy, Apprise ou le push. Tout est facultatif ; sans moyen, tu consultes toi-même l’état de la commande."),
     "ntfy-Thema": ("ntfy topic", "Sujet ntfy"),
     "z. B. druck-von-anna-7f3k": ("e.g. print-for-anna-7f3k", "p. ex. impression-anna-7f3k"),
     "Abonniere dasselbe Thema in der ntfy-App auf {server}. Wähl einen Namen, den niemand errät, er dient als Passwort.":
@@ -194,6 +194,24 @@ T = {
     "Zugang (optional)": ("Access (optional)", "Accès (facultatif)"),
     "Push-Nachrichten pausieren (Adresse bleibt gespeichert)": ("Pause push notifications (address stays saved)",
                                                                 "Mettre les notifications push en pause (l'adresse reste enregistrée)"),
+    "Nutzen mehrere Personen dieses Gerät, schalte Push vor dem Abmelden aus.": ("If several people use this device, turn push off before you sign out.", "Si plusieurs personnes utilisent cet appareil, désactive le push avant de te déconnecter."),
+    "Push im Browser": ("Push in the browser", "Push dans le navigateur"),
+    "Push auf diesem Gerät einschalten": ("Turn on push on this device", "Activer les notifications push sur cet appareil"),
+    "Push auf diesem Gerät ausschalten": ("Turn off push on this device", "Désactiver les notifications push sur cet appareil"),
+    "Meldungen direkt auf dieses Gerät, ohne weitere App und ohne Konto bei einem Dienst. Du schaltest es je Gerät ein. Pause und Meldungsstufe von oben gelten auch hier.":
+        ("Notifications straight to this device, with no extra app and no account with any service. You turn it on per device. The pause and notification level above apply here too.",
+         "Des notifications directement sur cet appareil, sans autre application ni compte auprès d’un service. Tu l’actives appareil par appareil. La pause et le niveau de notification ci-dessus s’appliquent aussi ici."),
+    "Neue Druckwünsche und Rückfragen direkt auf dieses Gerät, ohne Mail und ohne weitere App. Schalte es auf jedem Gerät ein, auf dem du es haben willst. Freunde schalten es in ihrem Profil ein. Es braucht HTTPS; auf dem iPhone muss die App zuerst zum Home-Bildschirm hinzugefügt sein.":
+        ("New print requests and questions straight to this device, with no mail and no extra app. Turn it on on every device where you want it. Friends turn it on in their profile. It needs HTTPS; on an iPhone the app must first be added to the home screen.",
+         "Les nouvelles demandes d’impression et questions directement sur cet appareil, sans e-mail ni autre application. Active-le sur chaque appareil où tu le souhaites. Les amis l’activent dans leur profil. Il faut HTTPS ; sur iPhone, l’application doit d’abord être ajoutée à l’écran d’accueil."),
+    "Geräte der Werkstatt: {n}": ("Workshop devices: {n}", "Appareils de l’atelier : {n}"),
+    "Push-Nachrichten pausieren (Geräte bleiben angemeldet)": ("Pause push notifications (devices stay registered)", "Mettre les notifications push en pause (les appareils restent enregistrés)"),
+    "Push geht nur über HTTPS und in einem Browser mit Push-Unterstützung. Auf dem iPhone: die App zuerst zum Home-Bildschirm hinzufügen (ab iOS 16.4).":
+        ("Push only works over HTTPS and in a browser that supports it. On an iPhone, add the app to the home screen first (iOS 16.4 or later).",
+         "Les notifications push ne fonctionnent qu’en HTTPS et dans un navigateur compatible. Sur iPhone, ajoute d’abord l’application à l’écran d’accueil (iOS 16.4 ou plus récent)."),
+    "Meldungen sind im Browser blockiert. Erlaube sie in den Einstellungen für diese Seite.":
+        ("Notifications are blocked in the browser. Allow them in the settings for this site.", "Les notifications sont bloquées dans le navigateur. Autorise-les dans les réglages de ce site."),
+    "Das hat nicht geklappt. Bitte noch einmal versuchen.": ("That did not work. Please try again.", "Cela n’a pas fonctionné. Réessaie."),
     "Testnachricht senden": ("Send test message", "Envoyer un message de test"),
     "Testnachricht ist raus.": ("Test message sent.", "Message de test envoyé."),
     "Versand fehlgeschlagen:": ("Sending failed:", "Échec de l'envoi :"),
@@ -516,9 +534,9 @@ T = {
     "Gilt für die ganze App und für deine Status-Mails.": ("Applies to the whole app and to your status emails.",
                                                           "S’applique à toute l’application et à tes e-mails de statut."),
     "Was gespeichert wird": ("What is stored", "Ce qui est enregistré"),
-    "Dein Name, dein Passwort (nur verschlüsselt), deine Aufträge mit Dateien, deine Sprache und – falls eingetragen – deine E-Mail-Adresse, dein ntfy-Thema und deine Apprise-Adresse. Nur die Werkstatt sieht deine Aufträge. Diese Angaben dienen nur den Meldungen zu deinen Aufträgen und gehen nur an den Weg, den du selbst einträgst.":
-        ("Your name, your password (hashed only), your requests with files, your language and – if entered – your email address, your ntfy topic and your Apprise address. Only the workshop sees your requests. This information is used only for notifications about your requests and goes only to the channel you enter yourself.",
-         "Ton nom, ton mot de passe (uniquement chiffré), tes demandes avec fichiers, ta langue et – si tu les as saisis – ton adresse e-mail, ton sujet ntfy et ton adresse Apprise. Seul l’atelier voit tes demandes. Ces informations ne servent qu’aux notifications de tes demandes et ne vont qu’au canal que tu saisis toi-même."),
+    "Dein Name, dein Passwort (nur verschlüsselt), deine Aufträge mit Dateien, deine Sprache und – falls eingetragen – deine E-Mail-Adresse, dein ntfy-Thema, deine Apprise-Adresse und die Adresse deines Geräts für Push. Nur die Werkstatt sieht deine Aufträge. Diese Angaben dienen nur den Meldungen zu deinen Aufträgen und gehen nur an den Weg, den du selbst einträgst.":
+        ("Your name, your password (hashed only), your requests with files, your language and – if entered – your email address, your ntfy topic, your Apprise address and your device's push address. Only the workshop sees your requests. This information is used only for notifications about your requests and goes only to the channel you enter yourself.",
+         "Ton nom, ton mot de passe (uniquement chiffré), tes demandes avec fichiers, ta langue et – si tu les as saisis – ton adresse e-mail, ton sujet ntfy, ton adresse Apprise et l’adresse push de ton appareil. Seul l’atelier voit tes demandes. Ces informations ne servent qu’aux notifications de tes demandes et ne vont qu’au canal que tu saisis toi-même."),
 
     # --- Einstellungen ---
     "Werkstatt -- Einstellungen": ("Workshop -- settings", "Atelier -- réglages"),
@@ -1151,6 +1169,10 @@ T = {
 
 # Texte, die static/*.js braucht; base.html legt sie für die gewählte Sprache als JSON in die Seite
 JS_KEYS = (
+    "Push auf diesem Gerät einschalten", "Push auf diesem Gerät ausschalten",
+    "Push geht nur über HTTPS und in einem Browser mit Push-Unterstützung. Auf dem iPhone: die App zuerst zum Home-Bildschirm hinzufügen (ab iOS 16.4).",
+    "Meldungen sind im Browser blockiert. Erlaube sie in den Einstellungen für diese Seite.",
+    "Das hat nicht geklappt. Bitte noch einmal versuchen.",
     "✗ Die Dateien sind zusammen größer als 100 MB.", "{name} wird ausgemessen …", "Maße: {d} mm",
     "✓ Maße: {d} mm – passt aufs Druckbett", "✗ Maße: {d} mm – zu groß für den Druckbereich ({bed} mm)",
     "Als Werkstatt kannst du trotzdem anlegen.", "Bitte verkleinern oder teilen.",
@@ -1209,6 +1231,8 @@ Trägst du in deinem Profil ein ntfy-Thema ein, schickt die Werkstatt Meldungen 
 Die Werkstatt bekommt Meldungen zu neuen Aufträgen und Rückfragen (mit deinem Namen, dem Titel und einem Link) per ntfy auf ihr Handy. Dafür nutzt sie einen ntfy-Server, für den die Datenschutzregeln seines Betreibers gelten.""",
         "apprise": """Meldungen über Apprise
 Trägst du in deinem Profil eine Apprise-Adresse ein (z. B. für Telegram, Discord oder Slack), schickt die Werkstatt Meldungen zu deinen Aufträgen (Auftragsnummer, Titel, Nachrichten der Werkstatt, Link) an den Dienst, den diese Adresse nennt. Abweichend von „keine Weitergabe an Dritte“ erfährt dieser Dienst damit davon, und seine Datenschutzregeln gelten zusätzlich. Die Adresse wird nie wieder angezeigt und lässt sich jederzeit im Profil entfernen.""",
+        "push": """Meldungen per Push im Browser
+Schaltest du in deinem Profil Push für ein Gerät ein, schickt die Werkstatt Meldungen zu deinen Aufträgen (Auftragsnummer, Titel, Nachrichten der Werkstatt, Link) verschlüsselt über den Push-Dienst deines Browsers (Google, Mozilla, Apple oder Microsoft). Abweichend von „keine Weitergabe an Dritte“ läuft die verschlüsselte Nachricht damit über dessen Server, und seine Datenschutzregeln gelten zusätzlich. Gespeichert wird nur die Geräteadresse des Push-Dienstes samt Schlüsseln. Du kannst Push im Profil jederzeit ausschalten, dann wird sie gelöscht.""",
     },
     "en": {
         "ntfy": """Notifications through ntfy
@@ -1217,6 +1241,8 @@ If you enter an ntfy topic in your profile, the workshop sends notifications abo
 The workshop receives notifications about new requests and questions (with your name, the title and a link) on its phone through ntfy. It uses an ntfy server for this, and its operator's privacy rules apply.""",
         "apprise": """Notifications through Apprise
 If you enter an Apprise address in your profile (e.g. for Telegram, Discord or Slack), the workshop sends notifications about your requests (request number, title, messages from the workshop, link) to the service named in that address. Contrary to "no sharing with third parties", that service learns of them, and its privacy rules apply as well. The address is never shown again and can be removed in your profile at any time.""",
+        "push": """Notifications by browser push
+If you turn on push for a device in your profile, the workshop sends notifications about your requests (request number, title, messages from the workshop, link), encrypted, through the push service of your browser (Google, Mozilla, Apple or Microsoft). Contrary to "no sharing with third parties", the encrypted message passes through that provider's servers, and its privacy rules apply as well. Only the push service's device address and keys are stored. You can turn push off in your profile at any time, which deletes them.""",
     },
     "fr": {
         "ntfy": """Notifications via ntfy
@@ -1225,6 +1251,8 @@ Si tu saisis un sujet ntfy dans ton profil, l'atelier envoie des notifications s
 L'atelier reçoit sur son téléphone, via ntfy, des notifications sur les nouvelles demandes et questions (avec ton nom, le titre et un lien). Il utilise pour cela un serveur ntfy dont l'exploitant a ses propres règles de confidentialité.""",
         "apprise": """Notifications via Apprise
 Si tu saisis une adresse Apprise dans ton profil (p. ex. pour Telegram, Discord ou Slack), l'atelier envoie des notifications sur tes demandes (numéro, titre, messages de l'atelier, lien) au service indiqué par cette adresse. Contrairement à « aucune transmission à des tiers », ce service en a connaissance, et ses règles de confidentialité s'appliquent aussi. L'adresse n'est plus jamais affichée et peut être retirée de ton profil à tout moment.""",
+        "push": """Notifications push dans le navigateur
+Si tu actives le push pour un appareil dans ton profil, l'atelier envoie des notifications sur tes demandes (numéro, titre, messages de l'atelier, lien), chiffrées, via le service push de ton navigateur (Google, Mozilla, Apple ou Microsoft). Contrairement à « aucune transmission à des tiers », le message chiffré transite par les serveurs de ce fournisseur, et ses règles de confidentialité s'appliquent aussi. Seuls l'adresse d'appareil du service push et les clés sont stockées. Tu peux désactiver le push dans ton profil à tout moment, ce qui les supprime.""",
     },
 }
 

@@ -49,8 +49,15 @@
       <label class="grow">{{ _('Titel') }} <small>{{ _('(optional)') }}</small><input id="title" name="title" maxlength="200"
         placeholder="{{ _('sonst aus Link oder Dateiname') }}" value="{{ request.form.title }}"></label>
     </div>
-    <button type="submit" class="btn btn-primary btn-wide" style="margin-top:var(--s4)">{{ icon('check') }}{{ _('Auftrag einreichen') }}</button>
   </section>
+
+  <section class="card rise" style="--i:4">
+    <div class="step-h"><span class="step-n">{{ 4 if options else 3 }}</span><h3>{{ _('Hinweis für die Werkstatt') }} <small>{{ _('(optional)') }}</small></h3></div>
+    <label class="sr-only" for="requestor-note">{{ _('Hinweis für die Werkstatt') }}</label>
+    <textarea id="requestor-note" name="requestor_note" maxlength="2000">{{ request.form.requestor_note or '' }}</textarea>
+  </section>
+
+  <button type="submit" class="btn btn-primary btn-wide" style="margin-top:var(--s4)">{{ icon('check') }}{{ _('Auftrag einreichen') }}</button>
 </form>
 </div>
 {% include "_three.html" %}

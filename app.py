@@ -87,7 +87,7 @@ ADMIN_PASSWORD = os.environ["ADMIN_PASSWORD"]
 # fremden Server, keine Einstellungen, keine neuen Konten). Die Daten setzt der Betreiber regelmäßig zurück.
 DEMO = os.environ.get("DEMO") == "1"
 DEMO_POST = {"login", "logout", "set_lang", "create_order", "set_status", "add_comment", "save_note", "cancel_order",
-             "resubmit", "repeat", "edit_order", "archive", "save_look"}
+             "resubmit", "repeat", "edit_order", "archive", "save_look", "save_requestor_note"}
 if DEMO:
     app.config["MAX_CONTENT_LENGTH"] = 8_000_000
 DB = os.environ.get("DB_PATH", "/data/app.db")
@@ -134,6 +134,8 @@ def db():
             user_id INTEGER, text TEXT NOT NULL, at TEXT NOT NULL);   -- user_id NULL = Werkstatt
         CREATE TABLE IF NOT EXISTS windows (id INTEGER PRIMARY KEY, link_id INTEGER NOT NULL,
             day TEXT NOT NULL, start TEXT NOT NULL, end TEXT NOT NULL, chosen INTEGER NOT NULL DEFAULT 0);   -- Abholzeiten
+        CREATE TABLE IF NOT EXISTS note_log (id INTEGER PRIMARY KEY, link_id INTEGER NOT NULL, user_id INTEGER,
+            old TEXT, new TEXT, at TEXT NOT NULL);   -- Verlauf des gemeinsamen Hinweises, user_id NULL = Werkstatt
         CREATE TABLE IF NOT EXISTS ledger (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, amount REAL NOT NULL,
             link_id INTEGER, note TEXT, at TEXT NOT NULL);   -- Guthaben-Konto: Summe der Beträge = Kontostand
         CREATE TABLE IF NOT EXISTS push_subs (endpoint TEXT PRIMARY KEY, user_id INTEGER, p256dh TEXT NOT NULL,
@@ -196,7 +198,8 @@ def db():
                      ("note", "TEXT"), ("photo", "TEXT"), ("price", "REAL"), ("paid", "INTEGER NOT NULL DEFAULT 0"),
                      ("deal", "TEXT"), ("tracking", "TEXT"), ("print_file", "TEXT"), ("print_minutes", "INTEGER"),
                      ("video", "TEXT"), ("print_slots", "TEXT"),
-                     ("gcode", "TEXT"), ("gcode_name", "TEXT"), ("gcode_tools", "TEXT")):
+                     ("gcode", "TEXT"), ("gcode_name", "TEXT"), ("gcode_tools", "TEXT"),
+                     ("requestor_note", "TEXT")):
         # note: interne Notiz; photo: Bild vom fertigen Druck; video: Zeitraffer-MP4; print_slots: zuletzt gesendete CFS-Fächer
         # price: festgehaltener Preis in €, NULL = wird berechnet
         # paid: 1 = bezahlt (Haken der Werkstatt oder vom Guthaben abgebucht)
@@ -205,6 +208,7 @@ def db():
         # gcode/gcode_name/gcode_tools: früher der eine hinterlegte G-code, jetzt Tabelle gcodes (nur noch für die Übernahme)
         # print_minutes: überschriebene Druckzeit in Minuten für die Kostenschätzung
         # deal: Preis aushandeln – 'offer' = Angebot der Werkstatt, 'counter' = Gegenvorschlag des Freundes, 'agreed' = angenommen
+        # requestor_note: Anmerkungen des Auftraggebers
         if col not in cols:
             con.execute(f"ALTER TABLE links ADD COLUMN {col} {typ}")
     if not con.execute("SELECT 1 FROM sqlite_master WHERE name = 'parts'").fetchone():
@@ -1481,7 +1485,8 @@ def create_order():
         if err := limit_error(con):
             return new_page(err, 400)
     extra = {"filament": filament, "color": color, "color_hex": color_hex,
-             "qty": parse_qty(request.form)}
+             "qty": parse_qty(request.form),
+             "requestor_note": request.form.get("requestor_note", "").strip()[:2000] or None}
     if has_file:
         return save_file_order(files, [fmt_dims(d) if d else None for d in sizes], title, extra)
     extra["dims"] = fmt_dims(sizes[0]) if sizes and sizes[0] else None
@@ -1680,6 +1685,8 @@ def entry(link_id):
         wanted = e["print_file"] or ""
         watch_url = text_setting(con, "printer_url") if text_setting(con, "camera_url") and wanted else ""
         watch_key = secret_state(con, "MOONRAKER_API_KEY")[0] if watch_url else ""
+        note_log = con.execute("SELECT n.*, u.name FROM note_log n LEFT JOIN users u "
+                               "ON u.id = n.user_id WHERE n.link_id = ? ORDER BY n.id DESC", (link_id,)).fetchall()
         comments = con.execute("SELECT c.*, u.name FROM comments c LEFT JOIN users u "
                                "ON u.id = c.user_id WHERE c.link_id = ? ORDER BY c.id", (link_id,)).fetchall()
         cost = estimate(con, e)
@@ -1697,7 +1704,7 @@ def entry(link_id):
                     friends=con.execute("SELECT id, name FROM users WHERE active = 1 ORDER BY name").fetchall()
                     if g.admin and e["user_id"] is None else [],
                     slicers=slicer_links(con, e, parts) if g.admin else [],
-                    parts=parts, part=part, comments=comments)
+                    parts=parts, part=part, comments=comments, note_log=note_log)
     page["machine"] = moonraker.cached_status(printer_url, printer_key) if printer_url else {"configured": False}
     page["cfs"] = creality.cached_slots(urlparse(printer_url).hostname or "") if printer_url else None
     seen = moonraker.cached_status(watch_url, watch_key) if watch_url else {}
@@ -1803,7 +1810,7 @@ def cancel_order(link_id):
             drop_gcode(gc["file"])
         for img in (e["image"], e["photo"], e["video"]):
             drop_image(img)
-        for table in ("parts", "gcodes", "comments", "status_log", "windows"):
+        for table in ("parts", "gcodes", "comments", "status_log", "windows", "note_log"):
             con.execute(f"DELETE FROM {table} WHERE link_id = ?", (link_id,))
         con.execute("DELETE FROM links WHERE id = ?", (link_id,))
     return redirect(url_for("index"))
@@ -1825,8 +1832,10 @@ def resubmit(link_id):
         filament, color, color_hex = choice
         new_id = insert(con, title=old["title"], url=old["url"], site=old["site"], file=old["file"],
                         file_name=old["file_name"], size=old["size"], dims=old["dims"], volume=old["volume"],
-                        qty=parse_qty(request.form), filament=filament, color=color, color_hex=color_hex)
+                        qty=parse_qty(request.form), filament=filament, color=color, color_hex=color_hex,
+                        requestor_note=old["requestor_note"])
         con.execute("UPDATE parts SET link_id = ? WHERE link_id = ?", (new_id, link_id))
+        con.execute("UPDATE note_log SET link_id = ? WHERE link_id = ?", (new_id, link_id))   # Verlauf zieht mit um
         settle(con, new_id)
         image = None
         source = confined_path(IMAGES, old["image"])
@@ -1871,7 +1880,7 @@ def repeat(link_id):
         new_id = insert(con, title=old["title"], url=old["url"], site=old["site"], file=file,
                         file_name=old["file_name"], size=old["size"] if file else 0, dims=old["dims"],
                         volume=old["volume"], qty=parse_qty(request.form), filament=old["filament"],
-                        color=old["color"], color_hex=old["color_hex"])
+                        color=old["color"], color_hex=old["color_hex"], requestor_note=old["requestor_note"])
         for p in parts:
             add_part(con, new_id, p)
             con.execute("UPDATE parts SET priced = ? WHERE id = last_insert_rowid()", (p["priced"],))
@@ -2299,6 +2308,24 @@ def save_note(link_id):
         con.execute("UPDATE links SET note = ? WHERE id = ?", (request.form.get("note", "").strip()[:2000] or None, link_id))
     return redirect(url_for("entry", link_id=link_id))
 
+@app.post("/entry/<int:link_id>/requestor_note")
+def save_requestor_note(link_id):
+    """Gemeinsamer Hinweis: Freund und Werkstatt dürfen ändern, der frühere Wortlaut bleibt im Verlauf (note_log)."""
+    with db() as con:
+        e = get_entry(con, link_id)
+        text = request.form.get("requestor_note", "").strip()[:2000] or None
+        if text != (e["requestor_note"] or None):
+            con.execute("INSERT INTO note_log (link_id, user_id, old, new, at) VALUES (?, ?, ?, ?, ?)",
+                        (link_id, None if g.admin else g.user["id"], e["requestor_note"], text, now(con)))
+            con.execute("UPDATE links SET requestor_note = ? WHERE id = ?", (text, link_id))
+            if g.admin:
+                tell_friend(con, e, (lambda: _("Die Werkstatt hat den Hinweis geändert")) if text else (
+                    lambda: _("Die Werkstatt hat den Hinweis entfernt")), text)
+            else:
+                name = g.user["name"]
+                notify_workshop(con, e, (lambda: _("{name} hat den Hinweis geändert", name=name)) if text else (
+                    lambda: _("{name} hat den Hinweis entfernt", name=name)), text)
+    return redirect(url_for("entry", link_id=link_id) + "#hinweis")
 
 @app.post("/settings/previews")
 def save_previews():

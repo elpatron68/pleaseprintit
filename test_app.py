@@ -192,9 +192,78 @@ for bad in ("//evil.example", "https://evil.example", "/\\evil.example", "/\t/ev
 assert 'name="next" value="/entry/7"' in client().get("/?next=/entry/7").data.decode()
 
 # Anna lädt hoch; Ben sieht davon nichts
-r = anna.post("/orders", data={"model": (io.BytesIO(STL), "teil.stl")}, content_type="multipart/form-data")
+r = anna.post("/orders", data={"model": (io.BytesIO(STL), "teil.stl"),
+                               "requestor_note": "  " + "x" * 2001 + "  "},
+              content_type="multipart/form-data")
 assert r.status_code == 302
 anna_id = int(r.headers["Location"].rsplit("/", 1)[1])
+with A.db() as con:
+    assert con.execute("SELECT requestor_note FROM links WHERE id = ?", (anna_id,)).fetchone()[0] == "x" * 2000
+assert anna.post(f"/entry/{anna_id}/requestor_note",
+                 data={"requestor_note": "  Bitte erst nächste Woche drucken.  "}).status_code == 302
+with A.db() as con:
+    note = con.execute("SELECT requestor_note FROM links WHERE id = ?", (anna_id,)).fetchone()[0]
+assert note == "Bitte erst nächste Woche drucken."
+assert note in anna.get(f"/entry/{anna_id}").get_data(as_text=True)
+assert ben.post(f"/entry/{anna_id}/requestor_note", data={"requestor_note": "Fremder Hinweis"}).status_code == 404
+with A.db() as con:
+    assert con.execute("SELECT requestor_note FROM links WHERE id = ?", (anna_id,)).fetchone()[0] == note
+assert anna.post(f"/entry/{anna_id}/requestor_note", data={"requestor_note": "  "}).status_code == 302
+with A.db() as con:
+    assert con.execute("SELECT requestor_note FROM links WHERE id = ?", (anna_id,)).fetchone()[0] is None
+with A.db() as con:
+    notification_settings = {key: A.text_setting(con, key) for key in ("notify_email", "notify_lang", "ntfy_url")}
+    for key, value in (("notify_email", "workshop@example.org"), ("notify_lang", "en"),
+                       ("ntfy_url", "https://ntfy.example.org/notes")):
+        A.put_setting(con, key, value)
+with patch.object(A.mail, "configured", return_value=True), patch.object(A.mail, "send") as note_mail, \
+     patch.object(A.ntfy, "send") as note_push:
+    assert anna.post(f"/entry/{anna_id}/requestor_note", data={"requestor_note": "  Changed note  "}).status_code == 302
+    assert "anna changed the note" in note_mail.call_args.args[0]["Subject"]
+    assert "Changed note" in note_mail.call_args.args[0].get_body(("plain",)).get_content()
+    assert note_push.call_args.args[2]["title"] == "anna changed the note"
+    assert "Changed note" in note_push.call_args.args[2]["message"]
+    note_mail.reset_mock(); note_push.reset_mock()
+    assert anna.post(f"/entry/{anna_id}/requestor_note", data={"requestor_note": "Changed note"}).status_code == 302
+    assert not note_mail.called and not note_push.called
+    assert anna.post(f"/entry/{anna_id}/requestor_note", data={"requestor_note": " "}).status_code == 302
+    assert "anna removed the note" in note_mail.call_args.args[0]["Subject"]
+    assert note_push.call_args.args[2]["title"] == "anna removed the note"
+    note_mail.reset_mock(); note_push.reset_mock()
+    assert anna.post(f"/entry/{anna_id}/requestor_note", data={"requestor_note": ""}).status_code == 302
+    assert not note_mail.called and not note_push.called
+with A.db() as con:
+    for key, value in notification_settings.items():
+        A.put_setting(con, key, value)
+assert anon.post(f"/entry/{anna_id}/requestor_note", data={"requestor_note": "Fremd"}).status_code == 403
+assert anna.post(f"/entry/{anna_id}/requestor_note", data={"requestor_note": " y" + "x" * 2000 + " "}).status_code == 302
+with A.db() as con:
+    assert con.execute("SELECT requestor_note FROM links WHERE id = ?", (anna_id,)).fetchone()[0] == "y" + "x" * 1999
+note = '<script>alert("x")</script>'
+assert anna.post(f"/entry/{anna_id}/requestor_note", data={"requestor_note": note}).status_code == 302
+for c in (anna, admin):
+    page = c.get(f"/entry/{anna_id}").get_data(as_text=True)
+    assert '&lt;script&gt;alert(&#34;x&#34;)&lt;/script&gt;' in page and note not in page
+with patch.dict(A.app.config, CSRF_OFF=False):
+    assert anna.post(f"/entry/{anna_id}/requestor_note", data={"requestor_note": "Ohne Token"}).status_code == 400
+    with A.db() as con:
+        assert con.execute("SELECT requestor_note FROM links WHERE id = ?", (anna_id,)).fetchone()[0] == note
+    page = anna.get(f"/entry/{anna_id}").get_data(as_text=True)
+    form = re.search(r'<form[^>]+action="/entry/' + str(anna_id) + r'/requestor_note"[^>]*>(.*?)</form>', page, re.S)
+    csrf = re.search(r'name="_csrf" value="([^"]+)"', form[1])[1]
+    assert anna.post(f"/entry/{anna_id}/requestor_note",
+                     data={"requestor_note": "Mit Token", "_csrf": csrf}).status_code == 302
+# Werkstatt darf auch ändern; der frühere Wortlaut bleibt im Verlauf sichtbar, der Freund wird benachrichtigt
+with patch.object(A, "tell_friend") as told:
+    assert admin.post(f"/entry/{anna_id}/requestor_note", data={"requestor_note": "Von der Werkstatt"}).status_code == 302
+    assert told.called
+with A.db() as con:
+    last = con.execute("SELECT user_id, old, new FROM note_log WHERE link_id = ? ORDER BY id DESC LIMIT 1", (anna_id,)).fetchone()
+assert tuple(last) == (None, "Mit Token", "Von der Werkstatt")
+page = anna.get(f"/entry/{anna_id}").get_data(as_text=True)
+assert "Verlauf (" in page and "Vorher" in page and "Von der Werkstatt" in page
+invalid = anna.post("/orders", data={"requestor_note": note})
+assert invalid.status_code == 400 and '&lt;script&gt;alert(&#34;x&#34;)&lt;/script&gt;' in invalid.get_data(as_text=True)
 
 # Ungültige Eingaben dürfen weder Aufträge noch Einstellungen unlesbar machen.
 def regress_002():
@@ -732,7 +801,9 @@ import re  # noqa: E402
 def place(c, i):
     m = re.search(r"Platz (\d+) in der Warteschlange", c.get(f"/entry/{i}").data.decode())
     return int(m.group(1)) if m else None
-r = ben.post("/orders", data={"model": (io.BytesIO(CUBE), "nochmal.stl"), "choice": f"r:{pid}"}, content_type="multipart/form-data")
+r = ben.post("/orders", data={"model": (io.BytesIO(CUBE), "nochmal.stl"), "choice": f"r:{pid}",
+                              "requestor_note": "Bitte genau so noch einmal."},
+             content_type="multipart/form-data")
 q1 = int(r.headers["Location"].rsplit("/", 1)[1])
 open_ = con.execute("SELECT COUNT(*) FROM links WHERE status IN ('neu', 'geplant') AND COALESCE(archived, '') = ''").fetchone()[0]
 assert place(ben, q1) == open_, "neuester Auftrag steht hinten"
@@ -800,6 +871,7 @@ old, new = (A.db().execute("SELECT * FROM links WHERE id = ?", (i,)).fetchone() 
 assert new["status"] == "neu" and new["qty"] == 2 and new["title"] == old["title"] and new["file"] != old["file"]
 assert all(os.path.exists(os.path.join(A.MODELS, x["file"])) for x in (old, new))
 assert ben.get(f"/models/{q2}/file").data == CUBE and new["filament"] == old["filament"]
+assert new["requestor_note"] == old["requestor_note"] == "Bitte genau so noch einmal."
 ben.post("/me", data={"email": ""})
 admin.post("/settings/notify", data={"notify_email": ""})
 # --- Push-Nachricht an die Werkstatt über ntfy ------------------------------
@@ -879,7 +951,8 @@ A.preview = real_preview
 del os.environ["SMTP_HOST"]
 # --- Stückzahl und Neu-Einreichen mit anderem Filament ----------------------
 admin.post("/settings/bed", data={"bed_x": "", "bed_y": "", "bed_z": ""})
-r = ben.post("/orders", data={"model": (io.BytesIO(CUBE), "drei.stl"), "choice": f"r:{pid}", "qty": "3"},
+r = ben.post("/orders", data={"model": (io.BytesIO(CUBE), "drei.stl"), "choice": f"r:{pid}", "qty": "3",
+                              "requestor_note": "Hinweis beim Neu-Einreichen"},
              content_type="multipart/form-data")
 q_id = int(r.headers["Location"].rsplit("/", 1)[1])
 page = ben.get(f"/entry/{q_id}").data.decode()
@@ -891,7 +964,11 @@ for bad, want in (("0", 1), ("999", A.MAX_QTY), ("abc", 1)):
 f_before = set(os.listdir(A.MODELS))
 assert ben.post(f"/entry/{q_id}/resubmit", data={"choice": f"r:{pid}"}).status_code == 400, "nur bei Filament-Grund"
 admin.post(f"/entry/{q_id}/status?status=abgelehnt", data={"reason": "Filament nicht vorrätig"})
-assert "Mit anderem Filament neu einreichen" in ben.get(f"/entry/{q_id}").data.decode()
+page = ben.get(f"/entry/{q_id}").get_data(as_text=True)
+assert "Mit anderem Filament neu einreichen" in page
+assert f'action="/entry/{q_id}/requestor_note"' in page and "Hinweis beim Neu-Einreichen</textarea>" in page
+assert ben.post(f"/entry/{q_id}/requestor_note", data={"requestor_note": "Neuer Hinweis"}).status_code == 302
+assert "Neuer Hinweis</textarea>" in ben.get(f"/entry/{q_id}").get_data(as_text=True)
 assert anna.post(f"/entry/{q_id}/resubmit", data={"choice": f"r:{pid}"}).status_code in (403, 404), "fremd"
 assert ben.post(f"/entry/{q_id}/resubmit", data={"choice": "c:999"}).status_code == 400
 r = ben.post(f"/entry/{q_id}/resubmit", data={"choice": f"r:{pid}", "qty": "2"})
@@ -902,10 +979,15 @@ row = lambda i: dict(zip([c[1] for c in con.execute("PRAGMA table_info(links)")]
 o, n = row(q_id), row(n_id)
 assert o["successor"] == n_id and o["file"] is None and o["size"] == 0
 assert n["file"] and n["status"] == "neu" and n["qty"] == 2 and n["user_id"] == o["user_id"] and n["volume"] == o["volume"]
+assert n["requestor_note"] == "Neuer Hinweis"
+with A.db() as c2:
+    logged = [tuple(r) for r in c2.execute("SELECT link_id, user_id, old, new FROM note_log WHERE link_id IN (?, ?)", (q_id, n_id))]
+assert logged == [(n_id, o["user_id"], "Hinweis beim Neu-Einreichen", "Neuer Hinweis")], "Verlauf zieht mit um"
 assert set(os.listdir(A.MODELS)) == f_before, "Datei verschoben, nicht kopiert"
 assert ben.get(f"/models/{n_id}/file").status_code == 200
 assert ben.post(f"/entry/{q_id}/resubmit", data={"choice": f"r:{pid}"}).status_code == 400, "nur einmal"
 assert f"#{n_id:04d}" in ben.get(f"/entry/{q_id}").data.decode()
+assert "Neuer Hinweis</textarea>" in ben.get(f"/entry/{q_id}").get_data(as_text=True)
 # --- Impressum / Datenschutz: öffentlich lesbar, nur Werkstatt schreibt, Impressum verschleiert ---
 import base64, json  # noqa: E401,E402
 anon = client()
@@ -2515,9 +2597,19 @@ A.app.config["CSRF_OFF"] = True
 ben, anna, admin = client(), client(), client()
 login(ben, "ben", benpw); login(anna, "anna", "annapasswort"); login(admin, "admin", "adminpw")
 A.mail.configured = lambda: False
-r = ben.post("/orders", data={"url": "http://127.0.0.1/edit", "choice": f"r:{pid}"}); eid = int(r.headers["Location"].rsplit("/", 1)[1])
+r = ben.post("/orders", data={"url": "http://127.0.0.1/edit", "choice": f"r:{pid}",
+                              "requestor_note": " Hinweis zum Link-Auftrag "})
+eid = int(r.headers["Location"].rsplit("/", 1)[1])
+assert sql("SELECT requestor_note FROM links WHERE id = ?", eid) == [("Hinweis zum Link-Auftrag",)]
 assert "Auftrag ändern" in ben.get(f"/entry/{eid}").get_data(as_text=True)
 assert "Auftrag ändern" not in admin.get(f"/entry/{eid}").get_data(as_text=True)
+assert ben.post(f"/entry/{eid}/requestor_note",
+                data={"requestor_note": "Bitte vor dem Wochenende."}).status_code == 302
+assert sql("SELECT requestor_note FROM links WHERE id = ?", eid) == [("Bitte vor dem Wochenende.",)]
+assert anna.post(f"/entry/{eid}/requestor_note", data={"requestor_note": "Fremd"}).status_code == 404
+assert sql("SELECT requestor_note FROM links WHERE id = ?", eid) == [("Bitte vor dem Wochenende.",)]
+assert ben.post(f"/entry/{eid}/requestor_note", data={"requestor_note": " \n "}).status_code == 302
+assert sql("SELECT requestor_note FROM links WHERE id = ?", eid) == [(None,)]
 assert ben.post(f"/entry/{eid}/edit", data={"title": " ", "qty": "2"}).status_code == 400
 assert anna.post(f"/entry/{eid}/edit", data={"title": "Fremd", "qty": "2"}).status_code == 404
 assert admin.post(f"/entry/{eid}/edit", data={"title": "Werkstatt", "qty": "2"}).status_code == 400
@@ -2992,6 +3084,24 @@ def test_review_part_path():
     assert os.path.exists(outside)
 
 
+def test_requestor_note_migration():
+    with tempfile.TemporaryDirectory() as directory:
+        db_path = os.path.join(directory, "legacy.db")
+        old = sqlite3.connect(db_path)   # with-Block schließt nicht; sonst hält Windows die Datei fest
+        old.execute("CREATE TABLE links (id INTEGER PRIMARY KEY, title TEXT NOT NULL, url TEXT NOT NULL)")
+        old.execute("INSERT INTO links (title, url) VALUES (?, ?)", ("Alter Auftrag", ""))
+        old.commit(); old.close()
+        with patch.object(A, "DB", db_path):
+            con = A.db()
+            try:
+                columns = {row["name"] for row in con.execute("PRAGMA table_info(links)")}
+                row = con.execute("SELECT title, requestor_note FROM links WHERE id = 1").fetchone()
+                assert "requestor_note" in columns
+                assert row["title"] == "Alter Auftrag" and row["requestor_note"] is None
+            finally:
+                con.close()
+
+
 def test_review_gcode_dot_paths():
     oid = audit_order()
     for name in (".", ".."):
@@ -3023,6 +3133,7 @@ test_review_old_gcode_name()
 test_review_part_path()
 test_review_gcode_dot_paths()
 test_review_resubmit_path()
+test_requestor_note_migration()
 
 
 def test_web_push():

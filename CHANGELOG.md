@@ -17,6 +17,13 @@ Alle wichtigen Änderungen an PleasePrintit. Versionen folgen [Semantic Versioni
 ### Behoben
 - **App-Manifest:** Chrome meldet keine Warnung mehr zu den Icons. Jedes Icon steht einzeln als normales und als zuschneidbares Icon („maskable“) im Manifest, dazu kommt eine feste App-Kennung. Die installierte App startet nicht mehr mit oranger Titelleiste, sondern in der Grundfarbe des Designs.
 
+## [1.19.1] – 2026-12-22
+
+Idee und erste Umsetzung von ckaczor (PR #42), danke!
+
+### Hinzugefügt
+- **Hinweis für die Werkstatt:** Freunde können beim Einreichen und später in den Details des Auftrags, auch nach einer Ablehnung, einen optionalen Hinweis ergänzen. Die Werkstatt darf ihn ebenfalls ändern. Jede Änderung bleibt in einem Verlauf stehen, mit Verfasser, Zeitpunkt und dem früheren Wortlaut; die andere Seite wird benachrichtigt. Beim Neu-Einreichen ziehen Hinweis und Verlauf mit um, beim Wiederholen der Hinweis.
+
 ## [1.19.0] – 2026-12-18
 
 Idee von elpatron68 (Push-Nachrichten direkt in der App), danke!
@@ -351,7 +358,8 @@ Erste Version zum Selbsthosten.
 - Tests, Compose-Prüfung und Docker-Probestart per GitHub Actions, Dependabot für Abhängigkeiten.
 - MIT-Lizenz, `SECURITY.md`, Issue-Vorlagen und `AGENTS.md`.
 
-[Unreleased]: https://github.com/neodk2004/pleaseprintit/compare/v1.19.0...HEAD
+[Unreleased]: https://github.com/neodk2004/pleaseprintit/compare/v1.19.1...HEAD
+[1.19.1]: https://github.com/neodk2004/pleaseprintit/compare/v1.19.0...v1.19.1
 [1.19.0]: https://github.com/neodk2004/pleaseprintit/compare/v1.18.2...v1.19.0
 [1.18.2]: https://github.com/neodk2004/pleaseprintit/compare/v1.18.1...v1.18.2
 [1.18.1]: https://github.com/neodk2004/pleaseprintit/compare/v1.17.2...v1.18.1

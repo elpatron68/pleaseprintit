@@ -234,6 +234,15 @@ T = {
     "Neuer Kommentar von {name}": ("New comment from {name}", "Nouveau commentaire de {name}"),
     "Neue Nachricht von der Werkstatt": ("New message from the workshop", "Nouveau message de l'atelier"),
     "Interne Notiz": ("Internal note", "Note interne"),
+    "Hinweis für die Werkstatt": ("Note for the workshop", "Note pour l’atelier"),
+    "{name} hat den Hinweis geändert": ("{name} changed the note", "{name} a modifié la note"),
+    "{name} hat den Hinweis entfernt": ("{name} removed the note", "{name} a supprimé la note"),
+    "Die Werkstatt hat den Hinweis geändert": ("The workshop changed the note", "L’atelier a modifié la note"),
+    "Die Werkstatt hat den Hinweis entfernt": ("The workshop removed the note", "L’atelier a supprimé la note"),
+    "Verlauf ({n})": ("History ({n})", "Historique ({n})"),
+    "Vorher": ("Before", "Avant"), "Danach": ("After", "Après"),
+    "(leer)": ("(empty)", "(vide)"), "(entfernt)": ("(removed)", "(supprimé)"),
+    "Keine Eile – mach es einfach, wenn du dazu kommst": ("No rush, whenever you get to it", "Pas de précipitation, quand tu veux"),
     # --- Warteschlange, Nochmal drucken, Foto ---
     "Platz {n} in der Warteschlange": ("Position {n} in the queue", "Position {n} dans la file d'attente"),
     "Die gewählte Filamentfarbe ist nicht mehr verfügbar.":

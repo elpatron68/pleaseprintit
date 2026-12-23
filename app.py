@@ -157,6 +157,10 @@ def db():
         con.execute("CREATE TABLE push_subs (endpoint TEXT PRIMARY KEY, user_id INTEGER, p256dh TEXT NOT NULL, auth TEXT NOT NULL)")
         con.execute("INSERT OR IGNORE INTO push_subs SELECT endpoint, user_id, p256dh, auth FROM push_subs_fork ORDER BY id")
         con.execute("DROP TABLE push_subs_fork")
+    ucols = {r["name"] for r in con.execute("PRAGMA table_info(usage)")}
+    for col, typ in (("failed", "INTEGER NOT NULL DEFAULT 0"), ("at", "TEXT")):   # Tabelle aus der ersten API-Fassung (1.20)
+        if col not in ucols:
+            con.execute(f"ALTER TABLE usage ADD COLUMN {col} {typ}")
     ccols = {r["name"] for r in con.execute("PRAGMA table_info(colors)")}
     if "empty" not in ccols:
         con.execute("ALTER TABLE colors ADD COLUMN empty INTEGER NOT NULL DEFAULT 0")   # 1 = laut Spoolman aufgebraucht

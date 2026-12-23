@@ -3103,6 +3103,24 @@ def test_requestor_note_migration():
                 con.close()
 
 
+def test_usage_migration():
+    with tempfile.TemporaryDirectory() as directory:
+        db_path = os.path.join(directory, "legacy.db")
+        old = sqlite3.connect(db_path)   # Stand 1.20: usage ohne failed und at
+        old.execute("CREATE TABLE usage (id INTEGER PRIMARY KEY, link_id INTEGER NOT NULL, filament TEXT NOT NULL, "
+                    "color TEXT, grams REAL NOT NULL)")
+        old.execute("INSERT INTO usage (link_id, filament, color, grams) VALUES (1, 'PLA', 'Rot', 12.5)")
+        old.commit(); old.close()
+        with patch.object(A, "DB", db_path):
+            con = A.db()
+            try:
+                row = con.execute("SELECT grams, failed, at FROM usage").fetchone()
+                assert row["grams"] == 12.5 and row["failed"] == 0 and row["at"] is None
+                assert [u["grams"] for u in A.usage_of(con, 1)] == [12.5]
+            finally:
+                con.close()
+
+
 def test_review_gcode_dot_paths():
     oid = audit_order()
     for name in (".", ".."):
@@ -3135,6 +3153,7 @@ test_review_part_path()
 test_review_gcode_dot_paths()
 test_review_resubmit_path()
 test_requestor_note_migration()
+test_usage_migration()
 
 
 def test_web_push():

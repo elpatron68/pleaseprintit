@@ -18,7 +18,7 @@ All notable changes to PleasePrintit. Versions follow [Semantic Versioning](http
 ### Fixed
 - **App manifest:** Chrome no longer warns about the icons. Each icon is listed separately as a regular and as a maskable icon, and the manifest now has a fixed app id. The installed app no longer starts with an orange title bar but in the theme's base color.
 
-## [1.21.0] – 2026-12-23
+## [1.21.1] – 2026-12-23
 
 ### Added
 - **Interface (API) with tokens:** programs such as a script at the printer can set an order to “Planned” or “Printed” with `POST /api/v1/orders/{id}/status` (or by G-code file name) and report the **measured consumption** per filament and color in grams. The friend then sees **Cost (measured)** instead of the estimate, already in the status message. The workshop creates tokens with permissions under Settings → Preview & slicer; only a fingerprint is stored, the token is shown once and can be revoked. It works only in the `Authorization: Bearer …` header, never as a sign-in for the web interface, and the price and payment rules apply here too. A reference for developers is in [docs/API.en.md](docs/API.en.md).
@@ -28,6 +28,9 @@ All notable changes to PleasePrintit. Versions follow [Semantic Versioning](http
 - **Webhook:** under Settings → Preview & slicer the workshop enters an address, e.g. for a home automation. The app reports new orders, status changes, print state and comments there, signed with a secret. If delivery fails, it keeps trying for about 22 hours, also after a restart. With a test message and a list of the latest deliveries.
 - **Create orders (API):** with `orders:create`, `POST /api/v1/orders` creates an order by link, for a friend or the workshop. Without a link it becomes a placeholder to which the workshop attaches the file later. Filament, color and the friend's limit are checked as in the form.
 - The reference for developers ([docs/API.en.md](docs/API.en.md)) covers everything new.
+
+### Fixed
+- **Update from 1.20.0:** anyone who had installed the briefly published 1.20.0 got an error on the start page after updating to 1.21.0 ("no such column: failed"). The missing columns in the usage table are now added at startup; existing data is kept.
 
 ## [1.19.1] – 2026-12-22
 
@@ -370,8 +373,8 @@ First self-hosting release.
 - Tests, compose validation and a Docker test run via GitHub Actions, Dependabot for dependencies.
 - MIT license, `SECURITY.md`, issue templates and `AGENTS.md`.
 
-[Unreleased]: https://github.com/neodk2004/pleaseprintit/compare/v1.21.0...HEAD
-[1.21.0]: https://github.com/neodk2004/pleaseprintit/compare/v1.19.1...v1.21.0
+[Unreleased]: https://github.com/neodk2004/pleaseprintit/compare/v1.21.1...HEAD
+[1.21.1]: https://github.com/neodk2004/pleaseprintit/compare/v1.19.1...v1.21.1
 [1.19.1]: https://github.com/neodk2004/pleaseprintit/compare/v1.19.0...v1.19.1
 [1.19.0]: https://github.com/neodk2004/pleaseprintit/compare/v1.18.2...v1.19.0
 [1.18.2]: https://github.com/neodk2004/pleaseprintit/compare/v1.18.1...v1.18.2

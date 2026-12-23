@@ -38,6 +38,7 @@
 </p>
 <p align="center">
   <a href="docs/MANUAL.md">Manual</a> ·
+  <a href="docs/API.en.md">API</a> ·
   <a href="#getting-started">Getting started</a> ·
   <a href="#prebuilt-image-only-no-git">Prebuilt image</a> ·
   <a href="#alternative-with-dockhand">Dockhand</a> ·
@@ -196,6 +197,7 @@ flowchart LR
 - 🔐 **OpenID Connect sign-in (optional):** e.g. through Authentik, off by default.
 - 🧵 **Spoolman (optional):** import materials (including custom ones such as “PLA Basic”), colours, stock and prices from [Spoolman](https://github.com/Donkie/Spoolman) by button or on a schedule; friends no longer see used-up or removed colours, and renames are followed.
 - 📬 **E-mail or push on new requests:** you're notified as soon as someone submits something or asks a question, by e-mail and/or as a push notification on your phone via [ntfy](https://ntfy.sh) (self-hosted works too, see the [guide](#optional-push-notifications-via-ntfy)).
+- 🔌 **Interface (API) with tokens:** a script at the printer can set orders to “Planned” or “Printed” and report the measured consumption per filament and color. The friend then sees the real cost instead of the estimate. You create tokens with permissions under **Settings → Preview & slicer**, see the [API reference](docs/API.en.md).
 - 🔔 **Browser push:** friends and the workshop switch push on per device and get notifications straight on their phone or in the browser, without an extra app. Needs HTTPS; on an iPhone the app must be added to the home screen.
 - 🔔 **Friends choose their way:** In their profile each friend sets up e-mail, ntfy (the workshop’s server), Apprise or browser push and chooses whether they get every change, only the result or no status notifications. Anyone without a way sees a notice, and you see them in the friends list.
 - 📸 **Photo of the finished print:** your friend sees it on the request and gets it with the “Printed” e-mail. With **“Print again”** they can reorder the same thing in one click.
@@ -256,6 +258,8 @@ There are now three free, self-hosted tools for print requests. They come in dif
 | Pay in advance (tick or credit) | ✅ optional, per friend | ➖ | ➖ |
 | Spoolman / Bambuddy | ✅ import by button | ➖ | ✅ Spoolman stock, print reports from Bambuddy |
 | Several printers | 🟡 [Farm edition](https://github.com/neodk2004/pleaseprintit-farm) | ➖ | ✅ with auto-assignment |
+| **🔌 Integration** | | | |
+| API | ✅ tokens with scopes (read, report status and consumption, create orders) and webhooks, e.g. for scripts at the printer ([reference](docs/API.en.md)); no OpenAPI file yet | ✅ full JSON API with OpenAPI and Swagger, but only with the session token (no separate key, no scopes, 20 minutes idle) | ✅ tokens (read only, read and write, slicer worker), plus webhooks and an MCP server |
 | **🔒 Operation** | | | |
 | Sign-in | invite + password, SSO in the Farm edition | invite, passkeys, SSO | invite, SSO, 2FA |
 | Backup | ✅ daily, download and restore in the web interface | 🟡 manual, following the guide | ✅ automatic |

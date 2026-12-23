@@ -18,6 +18,9 @@
 </section>{% endif %}
 {% if e.tracking and e.status in ('unterwegs', 'zugestellt') %}<p class="queue-place rise">{{ icon('truck') }} {{ _('Sendungsverfolgung') }}: <span class="mono">{% if e.tracking.startswith(('http://', 'https://')) %}<a href="{{ e.tracking }}" rel="noopener noreferrer">{{ e.tracking }}</a>{% else %}{{ e.tracking }}{% endif %}</span></p>{% endif %}
 {% if place %}<p class="queue-place rise">{{ icon('clock') }} {{ _('Platz {n} in der Warteschlange', n=place) }}</p>{% endif %}
+{% if e.print_state == 'druckt' %}<p class="queue-place rise">{{ icon('clock') }} {{ _('Druck läuft seit {at}', at=e.print_state_at) }}</p>
+{% elif e.print_state == 'fehlgeschlagen' %}<p class="queue-place rise">{{ icon('x-c') }} {{ _('Letzter Druck fehlgeschlagen ({at})', at=e.print_state_at) }}{% if g.admin and e.print_note %}: {{ e.print_note }}{% endif %}</p>{% endif %}
+{% if wasted %}<p class="queue-place rise">{{ icon('spool') }} {{ _('Fehldrucke (nicht berechnet)') }}: {{ wasted|map(attribute='grams')|sum|round|int }} g ({% for u in wasted %}{{ u.filament }}{% if u.color %} {{ u.color }}{% endif %} {{ u.grams|round|int }} g{{ ', ' if not loop.last }}{% endfor %})</p>{% endif %}
 
 {% macro specs() %}
 <dl class="specs">
@@ -37,7 +40,8 @@
   {% if advanced and print_time %}<dt>{{ icon('clock') }}{{ _('Druckzeit (Schätzung)') }}</dt><dd class="mono">{{ print_time }} h</dd>{% endif %}
 </dl>
 {% if shown_cost is not none %}
-<div class="cost"><div><small>{{ _('Kosten (Schätzung)') }}</small><span class="big">{{ money(shown_cost) }}</span></div>
+<div class="cost"><div><small>{{ _('Kosten (gemessen)') if used else _('Kosten (Schätzung)') }}</small><span class="big">{{ money(shown_cost) }}</span></div>
+  {% if used %}<small style="text-align:right">{{ used|map(attribute='grams')|sum|round|int }} g: {% for u in used %}{{ u.filament }}{% if u.color %} {{ u.color }}{% endif %} {{ u.grams|round|int }} g{{ ', ' if not loop.last }}{% endfor %}</small>{% endif %}
   {% if estimate_mode == 'materials' %}<small style="text-align:right">{{ _('Nur Material') }}</small>{% endif %}</div>
 {% elif waiting_for_time %}
 <div class="cost"><div><small>{{ _('Kosten (Schätzung)') }}</small><p class="hint">{{ _('Für die Gesamtkosten fehlt noch die Druckzeit.') }}</p></div></div>

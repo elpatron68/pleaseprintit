@@ -30,7 +30,8 @@
   {% if advanced and print_time %}<dt>{{ icon('clock') }}{{ _('Druckzeit (Schätzung)') }}</dt><dd class="mono">{{ print_time }} h</dd>{% endif %}
 </dl>
 {% if shown_cost is not none %}
-<div class="cost"><div><small>{{ _('Kosten (Schätzung)') }}</small><span class="big">{{ money(shown_cost) }}</span></div>
+<div class="cost"><div><small>{{ _('Kosten (gemessen)') if used else _('Kosten (Schätzung)') }}</small><span class="big">{{ money(shown_cost) }}</span></div>
+  {% if used %}<small style="text-align:right">{{ used|map(attribute='grams')|sum|round|int }} g: {% for u in used %}{{ u.filament }}{% if u.color %} {{ u.color }}{% endif %} {{ u.grams|round|int }} g{{ ', ' if not loop.last }}{% endfor %}</small>{% endif %}
   {% if estimate_mode == 'materials' %}<small style="text-align:right">{{ _('Nur Material') }}</small>{% endif %}</div>
 {% elif waiting_for_time %}
 <div class="cost"><div><small>{{ _('Kosten (Schätzung)') }}</small><p class="hint">{{ _('Für die Gesamtkosten fehlt noch die Druckzeit.') }}</p></div></div>

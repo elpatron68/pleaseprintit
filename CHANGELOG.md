@@ -6,6 +6,9 @@ Alle wichtigen Änderungen an PleasePrintit. Versionen folgen [Semantic Versioni
 
 ## [Unreleased]
 
+### Hinzugefügt
+- **Schnittstelle (API) mit Token:** Programme wie ein Skript am Drucker können einen Auftrag über `POST /api/v1/orders/{id}/status` (oder über den G-code-Dateinamen) auf „Geplant“ oder „Gedruckt“ setzen und den **gemessenen Verbrauch** pro Filament und Farbe in Gramm melden. Der Freund sieht dann **Kosten (gemessen)** statt der Schätzung, schon in der Statusmeldung. Tokens mit Berechtigungen legt die Werkstatt unter Einstellungen → Vorschau & Slicer an; gespeichert wird nur ein Fingerabdruck, der Token erscheint einmal und lässt sich widerrufen. Er gilt nur im Header `Authorization: Bearer …`, nie als Anmeldung für die Weboberfläche, und die Preis- und Zahlungsregeln gelten auch hier. Eine Beschreibung für Entwickler steht in [docs/API.md](docs/API.md).
+
 ## [1.19.1] – 2026-12-22
 
 Idee und erste Umsetzung von ckaczor (PR #42), danke!

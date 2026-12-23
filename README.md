@@ -38,6 +38,7 @@
 </p>
 <p align="center">
   <a href="docs/HANDBUCH.md">Handbuch</a> ·
+  <a href="docs/API.md">API</a> ·
   <a href="#starten">Starten</a> ·
   <a href="#nur-mit-dem-fertigen-image-ohne-git">Fertiges Image</a> ·
   <a href="#alternative-mit-dockhand">Dockhand</a> ·
@@ -194,6 +195,7 @@ flowchart LR
 - 📦 **Versand mit Sendungsnummer:** Nach „Gedruckt“ folgen **Unterwegs** und **Zugestellt**. Beim Setzen auf „Unterwegs“ trägst du eine Sendungsnummer oder einen Verfolgungs-Link ein, der Freund bekommt ihn in der Mail und sieht ihn im Auftrag und kann die Lieferung selbst verfolgen. Wer abholt, sieht die Schritte nicht.
 - 💬 **Rückfragen am Auftrag:** Freund und Werkstatt schreiben sich direkt am Auftrag, die andere Seite bekommt eine Mail. Dazu ein gemeinsamer Hinweis mit Verlauf (wer hat wann was geändert) und eine interne Notiz, die nur du siehst.
 - 🔄 **Filamente aus Bambuddy (optional):** Sorten, Farben, Kilopreise und Bestand per Knopf oder im Intervall aus deinem [Bambuddy](https://wiki.bambuddy.cool) abgleichen; leere Farben verschwinden, niedriger Bestand wird markiert (**Einstellungen → Verbindungen** und **Filamente**, API-Schlüssel mit „Read Status“ genügt). Bei anderer Währung rechnet die App mit Referenzkursen von Frankfurter um.
+- 🔌 **Schnittstelle (API) mit Token:** Ein Skript am Drucker kann Aufträge auf „Geplant“ oder „Gedruckt“ setzen und den gemessenen Verbrauch pro Filament und Farbe melden. Der Freund sieht dann die echten Kosten statt der Schätzung. Tokens mit Berechtigungen legst du unter **Einstellungen → Vorschau & Slicer** an, siehe [API-Beschreibung](docs/API.md).
 - 🔐 **Anmeldung per OpenID Connect (optional):** z. B. über Authentik, standardmäßig aus.
 - 🧵 **Spoolman (optional):** Sorten (auch eigene wie „PLA Basic“), Farben, Bestand und Preise per Knopf oder im Intervall aus [Spoolman](https://github.com/Donkie/Spoolman) übernehmen; aufgebrauchte oder entfernte Farben sehen Freunde nicht mehr, Umbenennungen werden nachgezogen.
 - 📬 **Mail oder Push bei neuem Wunsch:** Du bekommst Bescheid, sobald jemand etwas einreicht oder eine Rückfrage schreibt, per Mail und/oder als Push-Nachricht aufs Handy über [ntfy](https://ntfy.sh) (auch mit eigenem Server, siehe [Anleitung](#optional-push-nachrichten-über-ntfy)).

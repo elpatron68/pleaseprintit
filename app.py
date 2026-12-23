@@ -27,7 +27,7 @@ from authlib.integrations.flask_client import OAuth
 from cryptography.fernet import Fernet, InvalidToken
 from itsdangerous import BadSignature, URLSafeTimedSerializer
 from PIL import Image
-from flask import Flask, abort, g, has_request_context, redirect, render_template, request, send_file, send_from_directory, session, url_for
+from flask import Flask, abort, g, jsonify, has_request_context, redirect, render_template, request, send_file, send_from_directory, session, url_for
 from markupsafe import Markup, escape
 from werkzeug.exceptions import HTTPException
 from werkzeug.middleware.proxy_fix import ProxyFix
@@ -131,6 +131,10 @@ def db():
             user_id INTEGER, text TEXT NOT NULL, at TEXT NOT NULL);   -- user_id NULL = Werkstatt
         CREATE TABLE IF NOT EXISTS note_log (id INTEGER PRIMARY KEY, link_id INTEGER NOT NULL, user_id INTEGER,
             old TEXT, new TEXT, at TEXT NOT NULL);   -- Verlauf des gemeinsamen Hinweises, user_id NULL = Werkstatt
+        CREATE TABLE IF NOT EXISTS api_tokens (id INTEGER PRIMARY KEY, name TEXT NOT NULL, hash TEXT NOT NULL UNIQUE,
+            scopes TEXT NOT NULL, created TEXT NOT NULL, last_used TEXT, active INTEGER NOT NULL DEFAULT 1);   -- nur der Hash, nie der Token
+        CREATE TABLE IF NOT EXISTS usage (id INTEGER PRIMARY KEY, link_id INTEGER NOT NULL, filament TEXT NOT NULL,
+            color TEXT, grams REAL NOT NULL);   -- gemessener Verbrauch eines Auftrags (API), ersetzt die Schätzung
         CREATE TABLE IF NOT EXISTS ledger (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, amount REAL NOT NULL,
             link_id INTEGER, note TEXT, at TEXT NOT NULL);   -- Guthaben-Konto: Summe der Beträge = Kontostand
         CREATE TABLE IF NOT EXISTS push_subs (endpoint TEXT PRIMARY KEY, user_id INTEGER, p256dh TEXT NOT NULL,
@@ -424,7 +428,15 @@ def filament_price(f, currency):
 
 def estimate(con, e):
     """(Gramm, Preis oder None) für alle Stück aus Volumen, Filament-Dichte, Materialanteil und Preis;
-    None ohne Volumen. ponytail: grobe Schätzung ohne Slicer; Stützen und Druckzeit fehlen."""
+    None ohne Volumen. Gibt es gemessenen Verbrauch (API), gilt er statt der Schätzung.
+    ponytail: grobe Schätzung ohne Slicer; Stützen und Druckzeit fehlen."""
+    if "id" in e.keys() and (used := usage_of(con, e["id"])):
+        cur, prices = cur_code(con), []
+        for u in used:
+            f = con.execute("SELECT price_kg, bambuddy_price_currency FROM filaments WHERE name = ? COLLATE NOCASE", (u["filament"],)).fetchone()
+            prices.append(filament_price(f, cur) if f else None)
+        grams = sum(u["grams"] for u in used)
+        return grams, (sum(u["grams"] * p for u, p in zip(used, prices)) / 1000 if all(prices) else None)
     if not e["volume"]:
         return None
     f = con.execute("SELECT density, price_kg, bambuddy_price_currency FROM filaments WHERE name = ?", (e["filament"] or "",)).fetchone()
@@ -432,6 +444,11 @@ def estimate(con, e):
              * (e["qty"] or 1))
     price = filament_price(f, cur_code(con)) if f else None
     return grams, grams * price / 1000 if price else None
+
+
+def usage_of(con, link_id):
+    """Gemessener Verbrauch eines Auftrags (Zeilen mit filament, color, grams); leer = nur geschätzt."""
+    return con.execute("SELECT filament, color, grams FROM usage WHERE link_id = ? ORDER BY id", (link_id,)).fetchall()
 
 
 def printed(con, user_id):
@@ -773,7 +790,7 @@ EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 ADMIN_ONLY = {"save_previews", "save_currency", "save_cost_estimate", "save_print_time", "save_look", "set_status", "attach_model", "price_parts", "delete_part", "users", "create_invite", "toggle_user", "settings", "save_bed",
               "add_filament", "delete_filament", "add_color", "delete_color", "save_filament_price",
               "save_legal", "save_help", "create_reset", "archive", "stats_page", "save_tip", "save_slicers", "save_notify", "save_ntfy", "test_ntfy", "save_webpush", "test_webpush",
-              "save_printer", "test_printer", "start_print",
+              "save_printer", "test_printer", "start_print", "create_api_token", "revoke_api_token",
               "save_bambuddy", "save_bambuddy_sync", "import_bambuddy", "save_spoolman", "save_spoolman_sync", "import_spoolman", "download_backup", "restore_backup", "assign_order", "save_gcode", "delete_gcode", "download_gcode", "mark_gcode", "save_note", "save_photo", "set_price", "set_paid", "toggle_prepay", "add_credit", "save_pay"}
 # Ablehnungsgründe: kurz für die Werkstatt (wird gespeichert) → ausformuliert für den Freund (Seite + Mail)
 REASONS = {
@@ -926,6 +943,8 @@ def same(a, b):
 @app.before_request
 def load_user():
     g.nonce = secrets.token_urlsafe(16)
+    if request.path.startswith("/api/v1/"):
+        return api_gate()
     g.user = None
     oidc = session.get("oidc")
     if not LOCAL_LOGIN and not oidc and (session.get("uid") or session.get("admin")):
@@ -1573,6 +1592,8 @@ def too_large(_err):
 @app.errorhandler(HTTPException)
 def friendly_error(err):
     """Fehler immer als normale Seite mit verständlichem Text, nie als rohes „Bad Request“."""
+    if request.path.startswith("/api/v1/"):   # die Schnittstelle antwortet immer mit JSON
+        return jsonify(error=err.name), err.code
     if err.code == 413:
         return too_large(err)
     if not hasattr(g, "lang"):   # Routing-Fehler (z. B. 404) laufen vor load_user
@@ -1677,7 +1698,7 @@ def entry(link_id):
         cost = estimate(con, e)
         estimate_mode, rates = order_estimate_settings(con)
         shown_cost, print_minutes, waiting_for_time = order_cost_estimate(con, e, cost, estimate_mode, rates)
-        page = dict(e=e, place=queue_place(con, e),
+        page = dict(e=e, place=queue_place(con, e), used=usage_of(con, link_id),
                     can_repeat=owns(e) and e["status"] in PRINTED and repeat_color_available(con, e),
                     owner=owner["name"] if owner else _("ich"), bed=bed(con),
                     cost=cost, shown_cost=shown_cost, estimate_mode=estimate_mode,
@@ -1795,7 +1816,7 @@ def cancel_order(link_id):
             drop_gcode(gc["file"])
         for img in (e["image"], e["photo"], e["video"]):
             drop_image(img)
-        for table in ("parts", "gcodes", "comments", "status_log", "note_log"):
+        for table in ("parts", "gcodes", "comments", "status_log", "note_log", "usage"):
             con.execute(f"DELETE FROM {table} WHERE link_id = ?", (link_id,))
         con.execute("DELETE FROM links WHERE id = ?", (link_id,))
     return redirect(url_for("index"))
@@ -1901,6 +1922,28 @@ def store_photo(con, link_id, data, ext):
         drop_image(old)
 
 
+def apply_status(con, old, status, reason="", tracking=None):
+    """Status eines Auftrags setzen (Oberfläche und API): Preis-, Zahlungs- und Guthaben-Regeln, Verlauf, Meldung an den Freund.
+    Wirft ValueError mit Text; der Aufrufer bricht dann ab, damit with db() alles zurückrollt."""
+    link_id = old["id"]
+    if old["deal"] in DEAL_OPEN and status in ("geplant",) + PRINTED:
+        raise ValueError(_("Der Preis ist noch nicht abgemacht."))
+    con.execute("UPDATE links SET status = ?, reason = ? WHERE id = ?", (status, reason or None, link_id))
+    if status in ("unterwegs", "zugestellt") and tracking is not None:   # vor der Mail speichern
+        con.execute("UPDATE links SET tracking = ? WHERE id = ?", (tracking.strip()[:200] or None, link_id))
+    row = lambda: con.execute("SELECT * FROM links WHERE id = ?", (link_id,)).fetchone()
+    if status == "abgelehnt":
+        refund(con, link_id)
+    else:
+        settle(con, link_id)
+        if status in ("geplant",) + PRINTED and needs_pay(con, row()):
+            raise ValueError(_("Noch nicht bezahlt: Erst die Zahlung bestätigen, das Guthaben aufladen oder einen Preis festlegen."))
+    if old["status"] != status:
+        con.execute("UPDATE links SET archived = NULL WHERE id = ?", (link_id,))   # Frist beginnt neu
+        log_status(con, link_id, status)
+        notify(con, row())
+
+
 @app.post("/entry/<int:link_id>/status")
 def set_status(link_id):
     # Status kommt vom Status-Knopf oder (bei den Ablehnungs-Knöpfen) aus der Adresse
@@ -1913,23 +1956,115 @@ def set_status(link_id):
         if reason not in REASONS:   # Freitext
             reason = (request.form.get("free") or reason).strip()[:300]
     with db() as con:
-        old = get_entry(con, link_id)
-        if old["deal"] in DEAL_OPEN and status in ("geplant",) + PRINTED:
-            abort(400, _("Der Preis ist noch nicht abgemacht."))
-        con.execute("UPDATE links SET status = ?, reason = ? WHERE id = ?", (status, reason or None, link_id))
-        if status in ("unterwegs", "zugestellt") and "tracking" in request.form:   # vor der Mail speichern
-            con.execute("UPDATE links SET tracking = ? WHERE id = ?", (request.form["tracking"].strip()[:200] or None, link_id))
-        if status == "abgelehnt":
-            refund(con, link_id)
-        else:
-            settle(con, link_id)
-            if status in ("geplant",) + PRINTED and needs_pay(con, get_entry(con, link_id)):   # abort macht alles rückgängig
-                abort(400, _("Noch nicht bezahlt: Erst die Zahlung bestätigen, das Guthaben aufladen oder einen Preis festlegen."))
-        if old["status"] != status:
-            con.execute("UPDATE links SET archived = NULL WHERE id = ?", (link_id,))   # Frist beginnt neu
-            log_status(con, link_id, status)
-            notify(con, get_entry(con, link_id))
+        try:
+            apply_status(con, get_entry(con, link_id), status, reason, request.form.get("tracking"))
+        except ValueError as err:   # abort rollt alles zurück
+            abort(400, str(err))
     return redirect(url_for("entry", link_id=link_id))
+
+
+# --- Schnittstelle (API) mit Token: /api/v1/… ------------------------------------------------------------------
+# Eigener Weg neben der Anmeldung: nur der Header „Authorization: Bearer ppp_…“ zählt, nie Cookie, Sitzung oder Adresse.
+# Darum entfällt hier der CSRF-Schutz, und ein Token darf nur, was seine Berechtigungen (scopes) erlauben.
+# Berechtigungen: orders:write = Auftragsstatus setzen und gemessenen Verbrauch melden.
+API_SCOPES = {"orders:write": "Status und Verbrauch melden"}
+API_STATUSES = ("geplant", "gedruckt")   # was ein Drucker melden darf: Druck gestartet, Druck fertig
+API_MAX_USED = 20
+
+
+def token_hash(token):
+    return hashlib.sha256(token.encode()).hexdigest()   # 256 Bit Zufall: ein schneller Hash genügt
+
+
+def api_error(code, text):
+    return jsonify(error=text), code
+
+
+def api_gate():
+    """Vor jeder Anfrage unter /api/v1/: Demo und Token prüfen. Gibt bei Fehler die Antwort zurück, sonst None."""
+    g.user, g.admin, g.lang, g.api = None, False, "en", None
+    if DEMO:
+        return api_error(403, "The API is disabled in the demo.")
+    auth = request.headers.get("Authorization", "")
+    token = auth[7:].strip() if auth[:7].lower() == "bearer " else ""
+    with db() as con:
+        row = con.execute("SELECT * FROM api_tokens WHERE hash = ? AND active = 1", (token_hash(token),)).fetchone() if token else None
+        if not row:
+            return api_error(401, "Missing or invalid token.")
+        g.api = row
+        con.execute("UPDATE api_tokens SET last_used = ? WHERE id = ?", (now(con), row["id"]))
+    if request.method == "POST":
+        WRITE.acquire()
+        g.locked = True
+
+
+def api_scope(scope):
+    """Nur Tokens mit dieser Berechtigung."""
+    def wrap(view):
+        @functools.wraps(view)
+        def inner(*a, **kw):
+            if scope not in (g.api["scopes"] or "").split():
+                return api_error(403, f"The token lacks the scope {scope}.")
+            return view(*a, **kw)
+        return inner
+    return wrap
+
+
+def api_used(data):
+    """Prüft die Liste „used“ aus der Anfrage; liefert (Zeilen, Fehlertext)."""
+    used = data.get("used")
+    if used is None:
+        return None, None
+    if not isinstance(used, list) or len(used) > API_MAX_USED:
+        return None, f"used must be a list of at most {API_MAX_USED} entries."
+    rows = []
+    for u in used:
+        fil, col, grams = (u.get("filament"), u.get("color"), u.get("grams")) if isinstance(u, dict) else (None,) * 3
+        if (not isinstance(fil, str) or not fil.strip() or (col is not None and not isinstance(col, str))
+                or isinstance(grams, bool) or not isinstance(grams, (int, float)) or not 0 < grams <= 100_000):
+            return None, "Each entry in used needs filament (text), grams (number above 0) and optionally color (text)."
+        rows.append((fil.strip()[:60], (col or "").strip()[:60] or None, float(grams)))
+    return rows, None
+
+
+@app.post("/api/v1/orders/status")
+@app.post("/api/v1/orders/<int:link_id>/status")
+@api_scope("orders:write")
+def api_order_status(link_id=None):
+    """Status setzen und optional den gemessenen Verbrauch ablegen. Der Auftrag kommt per ID in der Adresse oder per
+    „file“ (Dateiname des G-codes): dann zählt der einzige Auftrag im Status „geplant“ mit diesem Namen."""
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return api_error(400, "The body must be a JSON object.")
+    status = data.get("status")
+    if status not in API_STATUSES:
+        return api_error(400, "status must be one of: " + ", ".join(API_STATUSES) + ".")
+    rows, err = api_used(data)
+    if err:
+        return api_error(400, err)
+    try:
+        with db() as con:
+            if link_id is None:
+                name = data.get("file")
+                if not isinstance(name, str) or not name.strip():
+                    return api_error(400, "Give the order in the URL or file in the body.")
+                found = con.execute("SELECT * FROM links WHERE status = 'geplant' AND print_file = ?", (name.strip(),)).fetchall()
+                if len(found) != 1:
+                    return api_error(404 if not found else 409, "No planned order has this file." if not found
+                                     else "More than one planned order has this file; use the ID.")
+                old = found[0]
+            elif not (old := con.execute("SELECT * FROM links WHERE id = ?", (link_id,)).fetchone()):
+                return api_error(404, "No such order.")
+            if old["status"] in ("abgelehnt", "unterwegs", "zugestellt") or (old["status"] == "gedruckt" and status == "geplant"):
+                return api_error(409, "The order is already " + old["status"] + ".")
+            if rows is not None:   # vor dem Status, damit schon die Statusmail den gemessenen Wert zeigt; ersetzt Früheres
+                con.execute("DELETE FROM usage WHERE link_id = ?", (old["id"],))
+                con.executemany("INSERT INTO usage (link_id, filament, color, grams) VALUES (?, ?, ?, ?)",
+                                [(old["id"], *r) for r in rows])
+            apply_status(con, old, status)
+            return jsonify(id=old["id"], status=status, used=[dict(u) for u in usage_of(con, old["id"])])
+    except ValueError as err:   # Preis offen oder nicht bezahlt: with db() hat zurückgerollt
+        return api_error(409, str(err))
 
 
 def public(endpoint, **kw):
@@ -1942,7 +2077,7 @@ def status_mail(con, e, to, lang):
         cost = estimate(con, e)
         mode, rates = order_estimate_settings(con)
         shown_cost = order_cost_estimate(con, e, cost, mode, rates)[0]
-        ctx = {"e": e, "flow": flow(con, e), "cost": cost, "shown_cost": shown_cost,
+        ctx = {"e": e, "flow": flow(con, e), "cost": cost, "shown_cost": shown_cost, "measured": bool(usage_of(con, e["id"])),
                "url": public("entry", link_id=e["id"]), "profile_url": public("profile")}
         msg = build_mail(to, f"#{e['id']:04d} {title}: {status_label(e['status'])}",
                          render_template("mail_status.txt", **ctx),
@@ -2261,6 +2396,29 @@ def save_ntfy():
         elif token := request.form.get("ntfy_token", "").strip()[:300]:
             put_secret(con, "NTFY_TOKEN", token)
     return redirect(url_for("settings", tab="meldungen") + "#ntfy")
+
+
+@app.post("/settings/api")
+def create_api_token():
+    """Neuen API-Token anlegen. Der Klartext erscheint genau einmal in dieser Antwort, gespeichert wird nur der Hash."""
+    name = request.form.get("name", "").strip()[:60]
+    scopes = [x for x in request.form.getlist("scope") if x in API_SCOPES]
+    if not name or not scopes:
+        abort(400, _("Gib dem Token einen Namen und mindestens eine Berechtigung."))
+    token = "ppp_" + secrets.token_urlsafe(32)
+    with db() as con:
+        con.execute("INSERT INTO api_tokens (name, hash, scopes, created) VALUES (?, ?, ?, ?)",
+                    (name, token_hash(token), " ".join(scopes), now(con)))
+    r = app.make_response(settings_page("verbindungen", new_token=token))
+    r.headers["Cache-Control"] = "no-store"
+    return r
+
+
+@app.post("/settings/api/<int:token_id>/revoke")
+def revoke_api_token(token_id):
+    with db() as con:
+        con.execute("UPDATE api_tokens SET active = 0 WHERE id = ?", (token_id,))
+    return redirect(url_for("settings", tab="verbindungen") + "#api")
 
 
 @app.post("/settings/ntfy/test")
@@ -3196,6 +3354,8 @@ def settings_page(tab, **extra):
                                sm_price_down=text_setting(con, "spoolman_price_down"),
                                sm_synced=bool(text_setting(con, "spoolman_synced")),
                                sm_sync_state=text_setting(con, "spoolman_sync_state"),
+                               api_tokens=con.execute("SELECT * FROM api_tokens WHERE active = 1 ORDER BY id").fetchall() if tab == "verbindungen" else [],
+                               api_scopes=API_SCOPES,
                                privacy_extra=privacy_extra(con, g.lang),
                                template=i18n.PRIVACY_TEMPLATES.get(g.lang, DATENSCHUTZ_TEMPLATE), **extra)
 

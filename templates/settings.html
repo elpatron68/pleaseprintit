@@ -290,6 +290,23 @@
 </section>
 
 {% elif tab == 'verbindungen' %}
+<section class="card rise" id="api" style="--i:3">
+  <h3>{{ icon('external') }} {{ _('Schnittstelle (API)') }}</h3>
+  <p class="hint" style="margin-bottom:var(--s3)">{{ _('Mit einem Token kann ein anderes Programm (z. B. ein Skript am Drucker) Status und gemessenen Verbrauch melden. Der Token gilt nur für die angehakten Berechtigungen und nur über den Header „Authorization: Bearer …“. Er wird nur beim Anlegen angezeigt, gespeichert wird allein ein Fingerabdruck davon.') }}</p>
+  {% if new_token %}<div class="ok-msg" role="status">{{ icon('check') }}{{ _('Neuer Token, jetzt kopieren, er wird nicht noch einmal angezeigt:') }}<br><code style="overflow-wrap:anywhere;user-select:all">{{ new_token }}</code></div>{% endif %}
+  {% for t in api_tokens %}
+  <form class="row" method="post" action="{{ url_for('revoke_api_token', token_id=t.id) }}">
+    <span class="grow"><b>{{ t.name }}</b> <small class="muted">{{ t.scopes }} -- {{ _('angelegt {at}', at=t.created) }}{% if t.last_used %}, {{ _('zuletzt benutzt {at}', at=t.last_used) }}{% endif %}</small></span>
+    <button class="btn btn-sm">{{ _('Widerrufen') }}</button>
+  </form>
+  {% else %}<p class="hint">{{ _('Noch kein Token.') }}</p>{% endfor %}
+  <form class="row" method="post" action="{{ url_for('create_api_token') }}" style="margin-top:var(--s3)">
+    <label class="grow">{{ _('Name') }} <input name="name" maxlength="60" required placeholder="OpenSpoolMan"></label>
+    {% for key, text in api_scopes.items() %}<label><input type="checkbox" name="scope" value="{{ key }}" checked> {{ key }}</label>{% endfor %}
+    <button class="btn btn-primary">{{ _('Token anlegen') }}</button>
+  </form>
+</section>
+
 <section class="card rise" id="spoolman" style="--i:3">
   <h3>{{ icon('spool') }} {{ _('Spoolman (optional)') }}</h3>
   <p class="hint" style="margin-bottom:var(--s3)">{{ _('Sorten, Farben, Bestand und Preise aus deinem Spoolman übernehmen. Der Knopf dafür steht unter „Filamente“.') }}</p>

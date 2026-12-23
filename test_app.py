@@ -3064,3 +3064,101 @@ def test_web_push():
 
 
 test_web_push()
+
+
+def test_api_token():
+    """Schnittstelle /api/v1: Token, Berechtigung, Status und gemessener Verbrauch."""
+    with patch.dict(A.app.config, CSRF_OFF=False):   # die API braucht keinen CSRF-Token, die Oberfläche schon
+        page = admin.get("/settings?tab=verbindungen").get_data(as_text=True)
+        csrf = re.search(r'name="_csrf" value="([^"]+)"', page)[1]
+        r = admin.post("/settings/api", data={"name": "Skript", "scope": "orders:write", "_csrf": csrf})
+        assert r.status_code == 200 and r.headers["Cache-Control"] == "no-store"
+        token = re.search(r"ppp_[A-Za-z0-9_-]{43}", r.get_data(as_text=True))[0]
+        assert token not in admin.get("/settings?tab=verbindungen").get_data(as_text=True), "Token nur einmal sichtbar"
+        with A.db() as con:
+            row = con.execute("SELECT * FROM api_tokens WHERE name = 'Skript'").fetchone()
+        assert token not in tuple(row) and row["hash"] == A.token_hash(token) and row["scopes"] == "orders:write"
+        assert admin.post("/settings/api", data={"name": "", "scope": "orders:write", "_csrf": csrf}).status_code == 400
+        assert ben.post("/settings/api", data={"name": "x", "scope": "orders:write"}).status_code in (400, 403)
+
+        with A.db() as con:
+            con.execute("INSERT OR IGNORE INTO filaments (name, density, price_kg) VALUES ('APIPLA', 1.24, 20)")
+        oid = audit_order()
+        with A.db() as con:
+            con.execute("UPDATE links SET volume = 10000, qty = 1, filament = 'APIPLA', print_file = 'api-teil.gcode', "
+                        "status = 'geplant' WHERE id = ?", (oid,))
+        anon = client()
+        auth = {"Authorization": "Bearer " + token}
+        body = {"status": "gedruckt", "used": [{"filament": "APIPLA", "color": "Schwarz", "grams": 30},
+                                               {"filament": "apipla", "color": "Weiß", "grams": 12.5}]}
+        url = f"/api/v1/orders/{oid}/status"
+        # ohne Token, falscher Token, Sitzung allein: nichts geht
+        for c, headers in ((anon, {}), (anon, {"Authorization": "Bearer ppp_falsch"}), (admin, {}),
+                           (anon, {"Authorization": "Basic " + token})):
+            r = c.post(url, json=body, headers=headers)
+            assert r.status_code == 401 and r.get_json()["error"], (c, headers)
+        assert A.db().execute("SELECT status FROM links WHERE id = ?", (oid,)).fetchone()[0] == "geplant"
+        # richtiger Aufruf
+        r = anon.post(url, json=body, headers=auth)
+        assert r.status_code == 200 and r.get_json()["status"] == "gedruckt", r.get_data(as_text=True)
+        assert [u["grams"] for u in r.get_json()["used"]] == [30, 12.5]
+        with A.db() as con:
+            assert con.execute("SELECT status FROM links WHERE id = ?", (oid,)).fetchone()[0] == "gedruckt"
+            assert con.execute("SELECT last_used FROM api_tokens WHERE id = ?", (row["id"],)).fetchone()[0]
+            grams, eur = A.estimate(con, con.execute("SELECT * FROM links WHERE id = ?", (oid,)).fetchone())
+            logged = con.execute("SELECT COUNT(*) FROM status_log WHERE link_id = ?", (oid,)).fetchone()[0]
+        assert grams == 42.5 and abs(eur - 0.85) < 1e-9, "echte Gramm mal Preis pro kg statt Schätzung"
+        # derselbe Aufruf zweimal ändert nichts; neuer Verbrauch ersetzt den alten
+        assert anon.post(url, json=body, headers=auth).status_code == 200
+        with A.db() as con:
+            assert con.execute("SELECT COUNT(*) FROM usage WHERE link_id = ?", (oid,)).fetchone()[0] == 2
+            assert con.execute("SELECT COUNT(*) FROM status_log WHERE link_id = ?", (oid,)).fetchone()[0] == logged
+        assert anon.post(url, json={"status": "gedruckt", "used": [{"filament": "APIPLA", "grams": 40}]}, headers=auth).status_code == 200
+        with A.db() as con:
+            assert [r[0] for r in con.execute("SELECT grams FROM usage WHERE link_id = ?", (oid,))] == [40]
+        page = admin.get(f"/entry/{oid}").get_data(as_text=True)
+        assert "Kosten (gemessen)" in page and "APIPLA" in page
+        with A.app.test_request_context("/"), A.db() as con:
+            mail_msg = A.status_mail(con, con.execute("SELECT * FROM links WHERE id = ?", (oid,)).fetchone(), "x@example.org", "de")
+            assert "gemessen" in mail_msg.get_body(("plain",)).get_content()
+        # Auftrag per Dateiname: genau ein geplanter Treffer
+        o2, o3 = audit_order(), audit_order()
+        with A.db() as con:
+            con.execute("UPDATE links SET status = 'geplant', print_file = 'zwei.gcode' WHERE id IN (?, ?)", (o2, o3))
+        r = anon.post("/api/v1/orders/status", json={"file": "zwei.gcode", "status": "gedruckt"}, headers=auth)
+        assert r.status_code == 409
+        assert anon.post("/api/v1/orders/status", json={"file": "gibt-es-nicht.gcode", "status": "gedruckt"}, headers=auth).status_code == 404
+        with A.db() as con:
+            con.execute("UPDATE links SET print_file = 'drei.gcode' WHERE id = ?", (o3,))
+        r = anon.post("/api/v1/orders/status", json={"file": "drei.gcode", "status": "gedruckt"}, headers=auth)
+        assert r.status_code == 200 and r.get_json()["id"] == o3 and r.get_json()["used"] == []
+        assert anon.post("/api/v1/orders/status", json={"status": "gedruckt"}, headers=auth).status_code == 400
+        # Eingaben prüfen
+        for bad in ({"status": "abgelehnt"}, {"status": "zugestellt"}, {"status": "gedruckt", "used": "viel"},
+                    {"status": "gedruckt", "used": [{"filament": "PLA", "grams": -1}]},
+                    {"status": "gedruckt", "used": [{"filament": "PLA", "grams": True}]},
+                    {"status": "gedruckt", "used": [{"filament": "PLA", "grams": "5"}]},
+                    {"status": "gedruckt", "used": [{"grams": 5}]},
+                    {"status": "gedruckt", "used": [{"filament": "PLA", "grams": 1}] * 21}, [1, 2]):
+            assert anon.post(url, json=bad, headers=auth).status_code == 400, bad
+        assert anon.post(url, data="kein json", headers=auth).status_code == 400
+        assert anon.post("/api/v1/orders/999999/status", json=body, headers=auth).status_code == 404
+        assert anon.get(url, headers=auth).status_code == 405 and anon.get(url, headers=auth).get_json()["error"]
+        # abgelehnte Aufträge bleiben unberührt
+        with A.db() as con:
+            con.execute("UPDATE links SET status = 'abgelehnt' WHERE id = ?", (o2,))
+        assert anon.post(f"/api/v1/orders/{o2}/status", json=body, headers=auth).status_code == 409
+        # Token ohne Berechtigung, dann widerrufen
+        with A.db() as con:
+            con.execute("INSERT INTO api_tokens (name, hash, scopes, created) VALUES ('leer', ?, '', 'heute')", (A.token_hash("ppp_leer"),))
+        assert anon.post(url, json=body, headers={"Authorization": "Bearer ppp_leer"}).status_code == 403
+        assert admin.post(f"/settings/api/{row['id']}/revoke", data={"_csrf": csrf}).status_code == 302
+        assert anon.post(url, json=body, headers=auth).status_code == 401
+        assert ben.post(f"/settings/api/{row['id']}/revoke", data={}).status_code in (400, 403)
+    # Demo: Schnittstelle gesperrt
+    with patch.object(A, "DEMO", True):
+        assert anon.post(url, json=body, headers=auth).status_code == 403
+
+
+test_api_token()
+print("API ok")

@@ -55,8 +55,8 @@
           <span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:{{ e.color_hex or L.logo }};vertical-align:middle;"></span> {{ e.filament }} -- {{ color_name(e.color) }}</td></tr>{% endif %}
         <tr><td style="padding:8px 0 0;color:{{ L.ink2 }};">{{ _('Stückzahl') }}</td><td align="right" style="padding:8px 0 0;font-family:{{ MONO }};">{{ _('{n} Stück', n=e.qty or 1) }}</td></tr>
         {% if e.dims %}<tr><td style="padding:8px 0 0;color:{{ L.ink2 }};">{{ _('Maße') }}</td><td align="right" style="padding:8px 0 0;font-family:{{ MONO }};">{{ dec(e.dims) }} mm</td></tr>{% endif %}
-        {% if cost %}<tr><td style="padding:8px 0 0;color:{{ L.ink2 }};">{{ _('Gewicht (Schätzung)') }}</td><td align="right" style="padding:8px 0 0;font-family:{{ MONO }};">≈ {{ num(cost[0], 0) }} g</td></tr>
-          {% if shown_cost is not none %}<tr><td style="padding:8px 0 0;color:{{ L.ink2 }};">{{ _('Kosten (Schätzung)') }}</td><td align="right" style="padding:8px 0 0;font:600 16px {{ MONO }};">{{ money(shown_cost) }}</td></tr>{% endif %}{% endif %}
+        {% if cost %}<tr><td style="padding:8px 0 0;color:{{ L.ink2 }};">{{ _('Gewicht (gemessen)') if measured else _('Gewicht (Schätzung)') }}</td><td align="right" style="padding:8px 0 0;font-family:{{ MONO }};">{{ '' if measured else '≈ ' }}{{ num(cost[0], 0) }} g</td></tr>
+          {% if shown_cost is not none %}<tr><td style="padding:8px 0 0;color:{{ L.ink2 }};">{{ _('Kosten (gemessen)') if measured else _('Kosten (Schätzung)') }}</td><td align="right" style="padding:8px 0 0;font:600 16px {{ MONO }};">{{ money(shown_cost) }}</td></tr>{% endif %}{% endif %}
       </table></td></tr>
 
     <tr><td style="padding:26px 28px 30px;">

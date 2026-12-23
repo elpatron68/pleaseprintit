@@ -10,7 +10,8 @@
   <div><dt>{{ _('Aufträge') }}</dt><dd>{{ t.orders }}</dd></div>
   <div><dt>{{ _('Gedruckte Teile') }}</dt><dd>{{ t.pieces }}</dd></div>
   <div><dt>{{ _('Material') }}</dt><dd>{{ num(t.g / 1000, 2) }} kg</dd></div>
-  <div><dt>{{ _('Materialkosten') }}</dt><dd>{{ money(t.eur) if t.eur is not none else '–' }}</dd></div>
+  {% if t.wasted %}<div><dt>{{ _('Fehldrucke (nicht berechnet)') }}</dt><dd>{{ num(t.wasted / 1000, 2) }} kg</dd></div>
+  {% endif %}<div><dt>{{ _('Materialkosten') }}</dt><dd>{{ money(t.eur) if t.eur is not none else '–' }}</dd></div>
   <div><dt>{{ _('Ø Wartezeit') }}</dt><dd>{{ _('{n} Tage', n=num(st.wait, 1)) if st.wait is not none else '–' }}</dd></div>
 </dl>
 

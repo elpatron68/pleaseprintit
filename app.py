@@ -146,6 +146,10 @@ def db():
             auth TEXT NOT NULL);   -- Web Push: ein Gerät je Zeile, user_id NULL = Werkstatt
     """)
     con.execute("PRAGMA foreign_keys = ON")
+    ucols = {r["name"] for r in con.execute("PRAGMA table_info(usage)")}
+    for col, typ in (("failed", "INTEGER NOT NULL DEFAULT 0"), ("at", "TEXT")):   # Tabelle aus der ersten API-Fassung (1.20)
+        if col not in ucols:
+            con.execute(f"ALTER TABLE usage ADD COLUMN {col} {typ}")
     ccols = {r["name"] for r in con.execute("PRAGMA table_info(colors)")}
     if "empty" not in ccols:
         con.execute("ALTER TABLE colors ADD COLUMN empty INTEGER NOT NULL DEFAULT 0")   # 1 = laut Spoolman aufgebraucht

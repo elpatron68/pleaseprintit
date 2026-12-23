@@ -6,6 +6,8 @@ All notable changes to PleasePrintit. Versions follow [Semantic Versioning](http
 
 ## [Unreleased]
 
+## [1.20.0] – 2026-12-23
+
 ### Added
 - **Interface (API) with tokens:** programs such as a script at the printer can set an order to “Planned” or “Printed” with `POST /api/v1/orders/{id}/status` (or by G-code file name) and report the **measured consumption** per filament and color in grams. The friend then sees **Cost (measured)** instead of the estimate, already in the status message. The workshop creates tokens with permissions under Settings → Preview & slicer; only a fingerprint is stored, the token is shown once and can be revoked. It works only in the `Authorization: Bearer …` header, never as a sign-in for the web interface, and the price and payment rules apply here too. A reference for developers is in [docs/API.en.md](docs/API.en.md).
 
@@ -348,7 +350,8 @@ First self-hosting release.
 - Tests, compose validation and a Docker test run via GitHub Actions, Dependabot for dependencies.
 - MIT license, `SECURITY.md`, issue templates and `AGENTS.md`.
 
-[Unreleased]: https://github.com/neodk2004/pleaseprintit/compare/v1.19.1...HEAD
+[Unreleased]: https://github.com/neodk2004/pleaseprintit/compare/v1.20.0...HEAD
+[1.20.0]: https://github.com/neodk2004/pleaseprintit/compare/v1.19.1...v1.20.0
 [1.19.1]: https://github.com/neodk2004/pleaseprintit/compare/v1.19.0...v1.19.1
 [1.19.0]: https://github.com/neodk2004/pleaseprintit/compare/v1.18.2...v1.19.0
 [1.18.2]: https://github.com/neodk2004/pleaseprintit/compare/v1.18.1...v1.18.2

@@ -13,6 +13,7 @@ tmp = tempfile.mkdtemp()
 os.environ.update(SECRET_KEY="test", ADMIN_PASSWORD="adminpw", DB_PATH=os.path.join(tmp, "app.db"))
 import app as A  # noqa: E402
 
+A.app.config["WEBHOOK_WORKER"] = False   # kein Hintergrund-Thread im Test; webhook_run_once() ruft der Test selbst auf
 A.app.config["CSRF_OFF"] = True   # die vielen Posts unten schicken keinen Token; der CSRF-Test ganz unten schaltet ihn ein
 race_failures = []
 
@@ -3162,3 +3163,281 @@ def test_api_token():
 
 test_api_token()
 print("API ok")
+
+
+def api_token(scopes, name="t"):
+    """Token direkt in der Datenbank anlegen (ohne Oberfläche); gibt den Klartext zurück."""
+    token = "ppp_" + A.secrets.token_urlsafe(32)
+    with A.db() as con:
+        con.execute("INSERT INTO api_tokens (name, hash, scopes, created) VALUES (?, ?, ?, 'heute')",
+                    (name, A.token_hash(token), scopes))
+    return {"Authorization": "Bearer " + token}
+
+
+def test_api_read():
+    """Aufträge und Verbrauch lesen: nur mit orders:read, ohne E-Mail und interne Notiz."""
+    anon = client()
+    reader, writer = api_token("orders:read"), api_token("orders:write")
+    with A.db() as con:
+        uid = con.execute("SELECT id FROM users WHERE name = 'ben'").fetchone()[0]
+        con.execute("UPDATE users SET email = 'ben-geheim@example.org' WHERE id = ?", (uid,))
+    o1, o2 = audit_order(uid), audit_order()
+    with A.db() as con:
+        con.execute("UPDATE links SET status = 'geplant', filament = 'PLA', color = 'Rot', qty = 3, note = 'INTERN-GEHEIM', "
+                    "requestor_note = 'Bitte bunt', print_file = 'lesen.gcode' WHERE id = ?", (o1,))
+        con.execute("INSERT INTO usage (link_id, filament, color, grams) VALUES (?, 'PLA', 'Rot', 12.5)", (o1,))
+    assert anon.get("/api/v1/orders").status_code == 401
+    assert anon.get("/api/v1/orders", headers=writer).status_code == 403, "ohne orders:read kein Lesen"
+    assert admin.get("/api/v1/orders").status_code == 401, "Sitzung zählt nicht"
+    r = anon.get(f"/api/v1/orders/{o1}", headers=reader)
+    j = r.get_json()
+    assert r.status_code == 200 and j["id"] == o1 and j["status"] == "geplant" and j["user"] == "ben" and j["qty"] == 3
+    assert j["filament"] == "PLA" and j["color"] == "Rot" and j["note"] == "Bitte bunt" and j["print_file"] == "lesen.gcode"
+    assert j["used"] == [{"filament": "PLA", "color": "Rot", "grams": 12.5}]
+    raw = r.get_data(as_text=True)
+    assert "INTERN-GEHEIM" not in raw and "ben-geheim" not in raw
+    assert anon.get("/api/v1/orders/999999", headers=reader).status_code == 404
+    assert anon.get(f"/api/v1/orders/{o2}", headers=reader).get_json()["user"] is None
+    # Liste: Filter, Seiten
+    r = anon.get("/api/v1/orders?status=geplant&limit=200", headers=reader)
+    ids = [o["id"] for o in r.get_json()["orders"]]
+    assert o1 in ids and o2 not in ids and ids == sorted(ids)
+    page = anon.get(f"/api/v1/orders?after={o1 - 1}&limit=1", headers=reader).get_json()["orders"]
+    assert [o["id"] for o in page] == [o1]
+    for bad in ("status=egal", "limit=0", "limit=201", "limit=x", "after=-1"):
+        assert anon.get("/api/v1/orders?" + bad, headers=reader).status_code == 400, bad
+    assert anon.post("/api/v1/orders", json={}, headers=reader).status_code == 403, "Lesen allein darf nichts anlegen"
+    with A.db() as con:
+        con.execute("UPDATE users SET email = NULL WHERE id = ?", (uid,))
+
+
+test_api_read()
+print("API read ok")
+
+
+def test_api_print_state():
+    """Druckstand (druckt/fehlgeschlagen) und Fehldrucke: Verbrauch zählt für Statistik und API, nie für den Freund."""
+    anon = client()
+    auth = api_token("orders:read orders:write")
+    with A.db() as con:
+        uid = con.execute("SELECT id FROM users WHERE name = 'ben'").fetchone()[0]
+        con.execute("INSERT OR IGNORE INTO filaments (name, density, price_kg) VALUES ('APIPLA', 1.24, 20)")
+    oid = audit_order(uid)
+    url = f"/api/v1/orders/{oid}/status"
+    # aus „neu“ wird durch „druckt“ geplant; der Hauptstatus bleibt danach „geplant“
+    r = anon.post(url, json={"status": "druckt"}, headers=auth)
+    j = r.get_json()
+    assert r.status_code == 200 and j["status"] == "geplant" and j["print_state"] == "druckt" and j["print_state_at"], j
+    assert "Druck läuft seit" in ben.get(f"/entry/{oid}").get_data(as_text=True)
+    assert anon.post(url, json={"status": "druckt", "used": [{"filament": "APIPLA", "grams": 1}]}, headers=auth).status_code == 400
+    # Fehldruck: Verbrauch wird gemerkt, der Freund zahlt ihn nicht, die Werkstatt wird benachrichtigt
+    with patch.object(A, "notify_workshop") as told:
+        r = anon.post(url, json={"status": "fehlgeschlagen", "reason": "Spaghetti",
+                                 "used": [{"filament": "APIPLA", "color": "Rot", "grams": 20}]}, headers=auth)
+        assert r.status_code == 200 and told.called and told.call_args.args[3] == "Spaghetti"
+    j = r.get_json()
+    assert j["status"] == "geplant" and j["print_state"] == "fehlgeschlagen" and j["print_note"] == "Spaghetti"
+    assert j["used"] == [] and [w["grams"] for w in j["wasted"]] == [20]
+    assert anon.post(url, json={"status": "fehlgeschlagen", "reason": "Spaghetti", "used": [{"filament": "APIPLA", "grams": 5}]}, headers=auth).status_code == 200
+    page_f, page_a = ben.get(f"/entry/{oid}").get_data(as_text=True), admin.get(f"/entry/{oid}").get_data(as_text=True)
+    assert "Letzter Druck fehlgeschlagen" in page_f and "Spaghetti" not in page_f and "Fehldrucke" not in page_f
+    assert "Spaghetti" in page_a and "Fehldrucke (nicht berechnet)" in page_a and "25 g" in page_a
+    with A.db() as con:
+        e = con.execute("SELECT * FROM links WHERE id = ?", (oid,)).fetchone()
+        assert A.estimate(con, e) is None or A.estimate(con, e)[0] != 25, "Fehldruck fließt nicht in die Schätzung"
+    # fertig: Druckstand weg, Verbrauch zählt, Fehldrucke bleiben getrennt
+    r = anon.post(url, json={"status": "gedruckt", "used": [{"filament": "APIPLA", "color": "Rot", "grams": 30}]}, headers=auth)
+    j = r.get_json()
+    assert r.status_code == 200 and j["status"] == "gedruckt" and j["print_state"] is None and j["print_note"] is None
+    assert [u["grams"] for u in j["used"]] == [30] and [w["grams"] for w in j["wasted"]] == [20, 5]
+    with A.db() as con:
+        e = con.execute("SELECT * FROM links WHERE id = ?", (oid,)).fetchone()
+        assert A.estimate(con, e)[0] == 30 and abs(A.estimate(con, e)[1] - 0.6) < 1e-9, "berechnet wird nur der gute Druck"
+    for st in ("druckt", "fehlgeschlagen"):
+        assert anon.post(url, json={"status": st}, headers=auth).status_code == 409
+    assert "Fehldrucke" not in ben.get(f"/entry/{oid}").get_data(as_text=True)
+    # Verbrauchsliste für andere Programme
+    r = anon.get("/api/v1/usage?limit=500", headers=auth)
+    mine = [u for u in r.get_json()["usage"] if u["order_id"] == oid]
+    assert [(u["grams"], u["failed"]) for u in mine] == [(20, True), (5, True), (30, False)], mine
+    assert all(re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d", u["at"]) for u in mine)
+    first = r.get_json()["usage"][0]["id"]
+    assert [u["id"] for u in anon.get(f"/api/v1/usage?after={first}&limit=1", headers=auth).get_json()["usage"]] != [first]
+    for bad in ("limit=0", "limit=501", "after=x"):
+        assert anon.get("/api/v1/usage?" + bad, headers=auth).status_code == 400
+    assert anon.get("/api/v1/usage", headers=api_token("orders:write")).status_code == 403
+    assert "Fehldrucke (nicht berechnet)" in admin.get("/stats").get_data(as_text=True)
+    # Wechsel des Status in der Oberfläche löscht einen alten Druckstand
+    o2 = audit_order(uid)
+    anon.post(f"/api/v1/orders/{o2}/status", json={"status": "druckt"}, headers=auth)
+    admin.post(f"/entry/{o2}/status?status=abgelehnt", data={"reason": "Filament nicht vorrätig"})
+    with A.db() as con:
+        assert con.execute("SELECT print_state FROM links WHERE id = ?", (o2,)).fetchone()[0] is None
+
+
+test_api_print_state()
+print("API print state ok")
+
+
+def test_webhook():
+    """Webhooks: Einstellung, Vormerken, Signatur, Wiederholung, Aufgeben."""
+    anon = client()
+    sent = []
+    assert ben.post("/settings/webhook", data={"webhook_url": "http://hook.invalid/x"}).status_code in (400, 403)
+    assert admin.post("/settings/webhook", data={"webhook_url": "ftp://hook.invalid/x"}).status_code == 400
+    assert admin.post("/settings/webhook", data={"webhook_url": "http://user:pw@hook.invalid/x"}).status_code == 400
+    r = admin.post("/settings/webhook", data={"webhook_url": "http://hook.invalid/x",
+                                              "event": ["order.created", "order.status", "order.unsinn"]})
+    page = r.get_data(as_text=True)
+    assert r.headers["Cache-Control"] == "no-store"
+    secret = re.search(r"Neues Geheimnis, jetzt kopieren[^<]*<br><code[^>]*>([^<]+)</code>", page)[1]
+    with A.db() as con:
+        assert A.secret_state(con, "WEBHOOK_SECRET")[0] == secret and secret not in str(dict(con.execute("SELECT * FROM settings WHERE key = 'webhook_url'").fetchone()))
+        assert A.text_setting(con, "webhook_events") == "order.created order.status"
+    assert secret not in admin.get("/settings?tab=verbindungen").get_data(as_text=True), "Geheimnis nur einmal sichtbar"
+    # Ereignisse landen in der Warteschlange, nur die angehakten
+    r = ben.post("/orders", data={"model": (io.BytesIO(CUBE), "hook.stl"), "choice": f"r:{pid}"}, content_type="multipart/form-data")
+    oid = int(r.headers["Location"].rsplit("/", 1)[1])
+    ben.post(f"/entry/{oid}/comment", data={"text": "Nicht abonniert"})
+    admin.post(f"/entry/{oid}/status?status=geplant")
+    with A.db() as con:
+        rows = con.execute("SELECT * FROM webhook_queue ORDER BY id").fetchall()
+    assert [r["event"] for r in rows] == ["order.created", "order.status"], [r["event"] for r in rows]
+    body = A.json.loads(rows[1]["body"])
+    assert body["event"] == "order.status" and body["order"]["id"] == oid and body["order"]["status"] == "geplant"
+    assert body["order"]["user"] == "ben" and "ben-geheim" not in rows[1]["body"] and re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d", body["at"])
+    # Zustellung mit Signatur
+    seen = []
+    class Resp:
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def read(self, n): return b""
+    def fake_open(req, timeout):
+        seen.append(req); return Resp()
+    with patch.object(A.ntfy, "_open", fake_open):
+        assert A.webhook_run_once() == 2
+    req = seen[1]
+    stamp, sig = req.get_header("X-ppp-timestamp"), req.get_header("X-ppp-signature")
+    want = A.hmac.new(secret.encode(), f"{stamp}.".encode() + req.data, A.hashlib.sha256).hexdigest()
+    assert sig == "sha256=" + want and req.get_header("X-ppp-event") == "order.status" and req.full_url == "http://hook.invalid/x"
+    with A.db() as con:
+        assert [r["state"] for r in con.execute("SELECT state FROM webhook_queue")] == ["sent", "sent"]
+    with patch.object(A.ntfy, "_open", fake_open):
+        assert A.webhook_run_once() == 0
+    # Fehlschlag: später wieder, nach den letzten Versuchen aufgeben
+    ben.post(f"/entry/{oid}/comment", data={"text": "x"})
+    admin.post("/settings/webhook", data={"webhook_url": "http://hook.invalid/x", "event": ["order.comment", "order.print_state"]})
+    ben.post(f"/entry/{oid}/comment", data={"text": "Mit Kommentar"})
+    with A.db() as con:
+        row = con.execute("SELECT * FROM webhook_queue WHERE state = 'open'").fetchone()
+    assert A.json.loads(row["body"])["comment"] == {"by": "ben", "text": "Mit Kommentar"}
+    def boom(req, timeout):
+        raise A.URLError("Verbindung abgelehnt")
+    with patch.object(A.ntfy, "_open", boom):
+        assert A.webhook_run_once() == 1
+        with A.db() as con:
+            row = con.execute("SELECT * FROM webhook_queue WHERE state = 'open'").fetchone()
+            assert row["tries"] == 1 and row["error"] == "Verbindung abgelehnt" and row["next_at"] > A.time.time() + 20
+        assert A.webhook_run_once() == 0, "noch nicht fällig"
+        for _i in range(len(A.WEBHOOK_DELAYS)):
+            with A.db() as con:
+                con.execute("UPDATE webhook_queue SET next_at = 0 WHERE state = 'open'")
+            A.webhook_run_once()
+    with A.db() as con:
+        assert con.execute("SELECT state, tries FROM webhook_queue WHERE id = ?", (row["id"],)).fetchone()[:] == ("dead", len(A.WEBHOOK_DELAYS) + 1)
+    # Testnachricht, neues Geheimnis, Adresse leeren
+    with patch.object(A.ntfy, "_open", fake_open):
+        assert admin.post("/settings/webhook/test").status_code == 200
+    assert seen[-1].get_header("X-ppp-event") == "ping"
+    with patch.object(A.ntfy, "_open", boom):
+        r = admin.post("/settings/webhook/test")
+        assert r.status_code == 502 and "Verbindung abgelehnt" in r.get_data(as_text=True)
+    r = admin.post("/settings/webhook/secret")
+    assert re.search(r"<code[^>]*>([^<]+)</code>", r.get_data(as_text=True))[1] != secret and r.headers["Cache-Control"] == "no-store"
+    assert ben.post("/settings/webhook/secret").status_code in (400, 403) and ben.post("/settings/webhook/test").status_code in (400, 403)
+    ben.post(f"/entry/{oid}/comment", data={"text": "wieder offen"})
+    admin.post("/settings/webhook", data={"webhook_url": ""})
+    with A.db() as con:
+        assert con.execute("SELECT COUNT(*) FROM webhook_queue WHERE state = 'open'").fetchone()[0] == 0
+    assert admin.post("/settings/webhook/test").status_code == 400
+    # Schnittstelle: Druckstand wird gemeldet
+    admin.post("/settings/webhook", data={"webhook_url": "http://hook.invalid/x", "event": "order.print_state"})
+    auth = api_token("orders:write")
+    anon.post(f"/api/v1/orders/{oid}/status", json={"status": "druckt"}, headers=auth)
+    with A.db() as con:
+        row = con.execute("SELECT * FROM webhook_queue WHERE state = 'open'").fetchone()
+        assert A.json.loads(row["body"])["order"]["print_state"] == "druckt"
+        put = A.put_setting; put(con, "webhook_url", ""); con.execute("DELETE FROM webhook_queue")
+
+
+test_webhook()
+print("Webhook ok")
+
+
+def test_api_create_order():
+    """Aufträge per API anlegen: Link oder Platzhalter, für einen Freund oder die Werkstatt, mit denselben Regeln wie das Formular."""
+    anon = client()
+    maker, reader = api_token("orders:create orders:read"), api_token("orders:read")
+    with A.db() as con:
+        col = con.execute("SELECT c.name, c.hex, f.name AS f FROM colors c JOIN filaments f ON f.id = c.filament_id "
+                          "WHERE c.empty = 0 AND c.bambuddy_stock IS NULL LIMIT 1").fetchone()
+    fname = col["f"]
+    assert anon.post("/api/v1/orders", json={"title": "x"}).status_code == 401
+    assert anon.post("/api/v1/orders", json={"title": "x", "filament": fname}, headers=reader).status_code == 403
+    assert admin.post("/api/v1/orders", json={"title": "x"}).status_code == 401, "Sitzung zählt nicht"
+    with patch.object(A.mail, "configured", return_value=False), patch.object(A, "notify_workshop") as told:
+        # Link für einen Freund
+        r = anon.post("/api/v1/orders", json={"url": "http://127.0.0.1/modell", "title": "Per API", "filament": fname,
+                                              "color": col["name"], "qty": 2, "requestor_note": "Vom Bot", "user": "Ben"}, headers=maker)
+        j = r.get_json()
+        assert r.status_code == 201, r.get_data(as_text=True)
+        assert j["status"] == "neu" and j["user"] == "ben" and j["title"] == "Per API" and j["qty"] == 2
+        assert j["filament"] == fname and j["color"] == col["name"] and j["note"] == "Vom Bot" and j["url"] == "http://127.0.0.1/modell"
+        assert told.called, "die Werkstatt wird benachrichtigt"
+        with A.db() as con:
+            row = con.execute("SELECT * FROM links WHERE id = ?", (j["id"],)).fetchone()
+            assert row["color_hex"] == col["hex"] and row["user_id"] == con.execute("SELECT id FROM users WHERE name = 'ben'").fetchone()[0]
+        assert "Per API" in ben.get(f"/entry/{j['id']}").get_data(as_text=True)
+        assert anon.get(f"/api/v1/orders/{j['id']}", headers=reader).get_json()["id"] == j["id"]
+        # Platzhalter ohne Link, ohne Farbe = die Werkstatt wählt; ohne Freund gehört er der Werkstatt
+        told.reset_mock()
+        r = anon.post("/api/v1/orders", json={"title": "Platzhalter", "filament": fname}, headers=maker)
+        p = r.get_json()
+        assert r.status_code == 201 and p["url"] is None and p["user"] is None and p["color"] == A.RANDOM and not told.called
+        page = admin.get(f"/entry/{p['id']}").get_data(as_text=True)
+        assert "Platzhalter" in page and admin.get("/").status_code == 200
+        q = anon.post("/api/v1/orders", json={"title": "Für Ben", "filament": fname, "user": "ben"}, headers=maker).get_json()
+        assert ben.get("/").status_code == 200 and "Für Ben" in ben.get("/").get_data(as_text=True)
+        assert ben.get(f"/entry/{q['id']}").status_code == 200
+    # Eingaben prüfen
+    for bad, code in (({}, 400), ({"title": "x", "filament": fname, "user": "gibtsnicht"}, 404),
+                      ({"title": "x", "filament": fname, "user": 5}, 400), ({"filament": fname}, 400),
+                      ({"title": "x", "filament": "Unsinn"}, 400), ({"title": "x"}, 400),
+                      ({"title": "x", "filament": fname, "color": "Gibtsnicht"}, 400),
+                      ({"title": "x", "filament": fname, "qty": 0}, 400), ({"title": "x", "filament": fname, "qty": "2"}, 400),
+                      ({"title": "x", "filament": fname, "qty": True}, 400), ({"title": "x", "filament": fname, "qty": 9999}, 400),
+                      ({"url": "javascript:alert(1)", "filament": fname}, 400), ({"url": "ftp://x.de/a", "filament": fname}, 400)):
+        assert anon.post("/api/v1/orders", json=bad, headers=maker).status_code == code, bad
+    assert anon.post("/api/v1/orders", data="kein json", headers=maker).status_code == 400
+    # gesperrter Freund
+    with A.db() as con:
+        con.execute("UPDATE users SET active = 0 WHERE name = 'anna'")
+    assert anon.post("/api/v1/orders", json={"title": "x", "filament": fname, "user": "anna"}, headers=maker).status_code == 404
+    with A.db() as con:
+        con.execute("UPDATE users SET active = 1 WHERE name = 'anna'")
+    # Kontingent des Freundes gilt auch hier
+    with A.db() as con:
+        old = con.execute("SELECT value FROM settings WHERE key = 'max_open'").fetchone()
+        A.put_setting(con, "max_open", "1")
+        n = con.execute("SELECT COUNT(*) FROM links WHERE user_id = (SELECT id FROM users WHERE name = 'anna') AND status IN ('neu', 'geplant')").fetchone()[0]
+    r = anon.post("/api/v1/orders", json={"title": "Kontingent", "filament": fname, "user": "anna"}, headers=maker)
+    r2 = anon.post("/api/v1/orders", json={"title": "Kontingent2", "filament": fname, "user": "anna"}, headers=maker)
+    assert (r.status_code, r2.status_code) == ((201, 409) if n == 0 else (409, 409)), (n, r.status_code, r2.status_code)
+    with A.db() as con:
+        A.put_setting(con, "max_open", old[0] if old else "")
+    with patch.object(A, "DEMO", True):
+        assert anon.post("/api/v1/orders", json={"title": "x", "filament": fname}, headers=maker).status_code == 403
+
+
+test_api_create_order()
+print("API create ok")

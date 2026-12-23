@@ -11,6 +11,9 @@
 {{ flowbar(flow) }}
 {% if e.tracking and e.status in ('unterwegs', 'zugestellt') %}<p class="queue-place rise">{{ icon('truck') }} {{ _('Sendungsverfolgung') }}: <span class="mono">{% if e.tracking.startswith(('http://', 'https://')) %}<a href="{{ e.tracking }}" rel="noopener noreferrer">{{ e.tracking }}</a>{% else %}{{ e.tracking }}{% endif %}</span></p>{% endif %}
 {% if place %}<p class="queue-place rise">{{ icon('clock') }} {{ _('Platz {n} in der Warteschlange', n=place) }}</p>{% endif %}
+{% if e.print_state == 'druckt' %}<p class="queue-place rise">{{ icon('clock') }} {{ _('Druck läuft seit {at}', at=e.print_state_at) }}</p>
+{% elif e.print_state == 'fehlgeschlagen' %}<p class="queue-place rise">{{ icon('x-c') }} {{ _('Letzter Druck fehlgeschlagen ({at})', at=e.print_state_at) }}{% if g.admin and e.print_note %}: {{ e.print_note }}{% endif %}</p>{% endif %}
+{% if wasted %}<p class="queue-place rise">{{ icon('spool') }} {{ _('Fehldrucke (nicht berechnet)') }}: {{ wasted|map(attribute='grams')|sum|round|int }} g ({% for u in wasted %}{{ u.filament }}{% if u.color %} {{ u.color }}{% endif %} {{ u.grams|round|int }} g{{ ', ' if not loop.last }}{% endfor %})</p>{% endif %}
 
 {% macro specs() %}
 <dl class="specs">

@@ -21,6 +21,7 @@ from datetime import date, datetime
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from math import isfinite
 from statistics import median
+from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlparse
 
 from authlib.integrations.flask_client import OAuth
@@ -134,7 +135,11 @@ def db():
         CREATE TABLE IF NOT EXISTS api_tokens (id INTEGER PRIMARY KEY, name TEXT NOT NULL, hash TEXT NOT NULL UNIQUE,
             scopes TEXT NOT NULL, created TEXT NOT NULL, last_used TEXT, active INTEGER NOT NULL DEFAULT 1);   -- nur der Hash, nie der Token
         CREATE TABLE IF NOT EXISTS usage (id INTEGER PRIMARY KEY, link_id INTEGER NOT NULL, filament TEXT NOT NULL,
-            color TEXT, grams REAL NOT NULL);   -- gemessener Verbrauch eines Auftrags (API), ersetzt die Schätzung
+            color TEXT, grams REAL NOT NULL, failed INTEGER NOT NULL DEFAULT 0, at TEXT);
+            -- gemessener Verbrauch eines Auftrags (API), ersetzt die Schätzung; failed = 1: Fehldruck, zählt nur für Statistik und API
+        CREATE TABLE IF NOT EXISTS webhook_queue (id INTEGER PRIMARY KEY, event TEXT NOT NULL, body TEXT NOT NULL,
+            created TEXT NOT NULL, tries INTEGER NOT NULL DEFAULT 0, next_at REAL NOT NULL,
+            state TEXT NOT NULL DEFAULT 'open', error TEXT);   -- Webhook-Nachrichten; state: open, sent, dead (aufgegeben)
         CREATE TABLE IF NOT EXISTS ledger (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, amount REAL NOT NULL,
             link_id INTEGER, note TEXT, at TEXT NOT NULL);   -- Guthaben-Konto: Summe der Beträge = Kontostand
         CREATE TABLE IF NOT EXISTS push_subs (endpoint TEXT PRIMARY KEY, user_id INTEGER, p256dh TEXT NOT NULL,
@@ -192,7 +197,7 @@ def db():
                      ("deal", "TEXT"), ("tracking", "TEXT"), ("print_file", "TEXT"), ("print_minutes", "INTEGER"),
                      ("video", "TEXT"), ("print_slots", "TEXT"),
                      ("gcode", "TEXT"), ("gcode_name", "TEXT"), ("gcode_tools", "TEXT"),
-                     ("requestor_note", "TEXT")):
+                     ("requestor_note", "TEXT"), ("print_state", "TEXT"), ("print_state_at", "TEXT"), ("print_note", "TEXT")):
         # note: interne Notiz; photo: Bild vom fertigen Druck; video: Zeitraffer-MP4; print_slots: zuletzt gesendete CFS-Fächer
         # price: festgehaltener Preis in €, NULL = wird berechnet
         # paid: 1 = bezahlt (Haken der Werkstatt oder vom Guthaben abgebucht)
@@ -202,6 +207,7 @@ def db():
         # print_minutes: überschriebene Druckzeit in Minuten für die Kostenschätzung
         # deal: Preis aushandeln – 'offer' = Angebot der Werkstatt, 'counter' = Gegenvorschlag des Freundes, 'agreed' = angenommen
         # requestor_note: Anmerkungen des Auftraggebers
+        # print_state: 'druckt' oder 'fehlgeschlagen' (nur über die API gemeldet), print_state_at: seit wann, print_note: Grund
         if col not in cols:
             con.execute(f"ALTER TABLE links ADD COLUMN {col} {typ}")
     if not con.execute("SELECT 1 FROM sqlite_master WHERE name = 'parts'").fetchone():
@@ -282,6 +288,7 @@ def insert(con, **fields):
     cur = con.execute(f"INSERT INTO links ({', '.join(fields)}) VALUES ({', '.join('?' * len(fields))})",
                       tuple(fields.values()))
     log_status(con, cur.lastrowid, "neu")
+    emit(con, "order.created", cur.lastrowid)
     if not fields.get("file"):   # mit Dateien bucht der Aufrufer ab, sobald die Teile eingetragen sind
         settle(con, cur.lastrowid)
     if not g.admin:
@@ -410,6 +417,11 @@ def put_secret(con, name, value):
     put_setting(con, "secret:" + name, _fernet.encrypt(value.encode()).decode() if value else "")
 
 
+def preview_creds_now():
+    with db() as con:
+        return preview_creds(con)
+
+
 def preview_creds(con):
     return {**{k: secret_state(con, k)[0] for k in PREVIEW_KEYS}, "makerworld": bool(text_setting(con, "makerworld_api"))}
 
@@ -446,9 +458,11 @@ def estimate(con, e):
     return grams, grams * price / 1000 if price else None
 
 
-def usage_of(con, link_id):
-    """Gemessener Verbrauch eines Auftrags (Zeilen mit filament, color, grams); leer = nur geschätzt."""
-    return con.execute("SELECT filament, color, grams FROM usage WHERE link_id = ? ORDER BY id", (link_id,)).fetchall()
+def usage_of(con, link_id, failed=0):
+    """Gemessener Verbrauch eines Auftrags (Zeilen mit filament, color, grams); leer = nur geschätzt.
+    failed=1: der Verbrauch der Fehldrucke, der dem Freund nie berechnet wird."""
+    return con.execute("SELECT filament, color, grams FROM usage WHERE link_id = ? AND failed = ? ORDER BY id",
+                       (link_id, failed)).fetchall()
 
 
 def printed(con, user_id):
@@ -637,7 +651,8 @@ def stats(con, user_id=None):
     for lid, s, at in con.execute("SELECT link_id, status, at FROM status_log ORDER BY rowid"):
         logs.setdefault(lid, {})[s] = at   # letzter Eintrag je Status gewinnt
     per = defaultdict(lambda: {"in": 0, "out": 0, "g": 0.0, "eur": 0.0})   # (Jahr, Monat), nur mit Aufträgen
-    total = {"orders": len(rows), "pieces": 0, "g": 0.0, "eur": None, "status": Counter()}
+    total = {"orders": len(rows), "pieces": 0, "g": 0.0, "eur": None, "status": Counter(),
+             "wasted": 0 if user_id else con.execute("SELECT COALESCE(SUM(grams), 0) FROM usage WHERE failed = 1").fetchone()[0]}
     waits, fil, col, reasons = [], Counter(), Counter(), Counter()
     for e in rows:
         at = logs.get(e["id"], {})
@@ -791,6 +806,7 @@ ADMIN_ONLY = {"save_previews", "save_currency", "save_cost_estimate", "save_prin
               "add_filament", "delete_filament", "add_color", "delete_color", "save_filament_price",
               "save_legal", "save_help", "create_reset", "archive", "stats_page", "save_tip", "save_slicers", "save_notify", "save_ntfy", "test_ntfy", "save_webpush", "test_webpush",
               "save_printer", "test_printer", "start_print", "create_api_token", "revoke_api_token",
+              "save_webhook", "new_webhook_secret", "test_webhook",
               "save_bambuddy", "save_bambuddy_sync", "import_bambuddy", "save_spoolman", "save_spoolman_sync", "import_spoolman", "download_backup", "restore_backup", "assign_order", "save_gcode", "delete_gcode", "download_gcode", "mark_gcode", "save_note", "save_photo", "set_price", "set_paid", "toggle_prepay", "add_credit", "save_pay"}
 # Ablehnungsgründe: kurz für die Werkstatt (wird gespeichert) → ausformuliert für den Freund (Seite + Mail)
 REASONS = {
@@ -943,6 +959,11 @@ def same(a, b):
 @app.before_request
 def load_user():
     g.nonce = secrets.token_urlsafe(16)
+    if not _hook["booted"]:   # nach einem Neustart offene Webhook-Meldungen weiter zustellen
+        _hook["booted"] = True
+        with db() as con:
+            if con.execute("SELECT 1 FROM webhook_queue WHERE state = 'open'").fetchone():
+                start_webhook_worker()
     if request.path.startswith("/api/v1/"):
         return api_gate()
     g.user = None
@@ -989,7 +1010,7 @@ def load_user():
 # eingelöst oder abgebucht werden. SLOW wartet auf fremde Server und sperrt selbst nur beim Speichern.
 # ponytail: ein Schloss für alles, gilt nur in EINEM Prozess (nie --workers > 1); feiner sperren, falls es je staut.
 WRITE = threading.RLock()
-SLOW = {"create_order", "test_mail", "test_ntfy", "test_webpush", "test_push", "import_bambuddy", "import_spoolman", "test_printer", "start_print", "save_gcode"}
+SLOW = {"create_order", "api_create_order", "test_mail", "test_ntfy", "test_webpush", "test_push", "import_bambuddy", "import_spoolman", "test_printer", "start_print", "save_gcode"}
 
 
 @app.teardown_request
@@ -1699,6 +1720,7 @@ def entry(link_id):
         estimate_mode, rates = order_estimate_settings(con)
         shown_cost, print_minutes, waiting_for_time = order_cost_estimate(con, e, cost, estimate_mode, rates)
         page = dict(e=e, place=queue_place(con, e), used=usage_of(con, link_id),
+                    wasted=usage_of(con, link_id, 1) if g.admin else [],
                     can_repeat=owns(e) and e["status"] in PRINTED and repeat_color_available(con, e),
                     owner=owner["name"] if owner else _("ich"), bed=bed(con),
                     cost=cost, shown_cost=shown_cost, estimate_mode=estimate_mode,
@@ -1939,9 +1961,11 @@ def apply_status(con, old, status, reason="", tracking=None):
         if status in ("geplant",) + PRINTED and needs_pay(con, row()):
             raise ValueError(_("Noch nicht bezahlt: Erst die Zahlung bestätigen, das Guthaben aufladen oder einen Preis festlegen."))
     if old["status"] != status:
-        con.execute("UPDATE links SET archived = NULL WHERE id = ?", (link_id,))   # Frist beginnt neu
+        con.execute("UPDATE links SET archived = NULL, print_state = NULL, print_state_at = NULL, print_note = NULL "
+                    "WHERE id = ?", (link_id,))   # Frist beginnt neu; ein gemeldeter Druckstand gilt nur im alten Status
         log_status(con, link_id, status)
         notify(con, row())
+        emit(con, "order.status", link_id)
 
 
 @app.post("/entry/<int:link_id>/status")
@@ -1966,9 +1990,10 @@ def set_status(link_id):
 # --- Schnittstelle (API) mit Token: /api/v1/… ------------------------------------------------------------------
 # Eigener Weg neben der Anmeldung: nur der Header „Authorization: Bearer ppp_…“ zählt, nie Cookie, Sitzung oder Adresse.
 # Darum entfällt hier der CSRF-Schutz, und ein Token darf nur, was seine Berechtigungen (scopes) erlauben.
-# Berechtigungen: orders:write = Auftragsstatus setzen und gemessenen Verbrauch melden.
-API_SCOPES = {"orders:write": "Status und Verbrauch melden"}
-API_STATUSES = ("geplant", "gedruckt")   # was ein Drucker melden darf: Druck gestartet, Druck fertig
+# Berechtigungen: orders:read = Aufträge und Verbrauch lesen; orders:write = Auftragsstatus setzen und gemessenen Verbrauch melden.
+API_SCOPES = {"orders:read": "Aufträge und Verbrauch lesen", "orders:write": "Status und Verbrauch melden",
+              "orders:create": "Aufträge anlegen (für einen Freund oder die Werkstatt)"}
+API_STATUSES = ("geplant", "druckt", "fehlgeschlagen", "gedruckt")   # was ein Drucker melden darf; druckt und fehlgeschlagen sind nur ein Druckstand (Status bleibt geplant)
 API_MAX_USED = 20
 
 
@@ -1993,7 +2018,7 @@ def api_gate():
             return api_error(401, "Missing or invalid token.")
         g.api = row
         con.execute("UPDATE api_tokens SET last_used = ? WHERE id = ?", (now(con), row["id"]))
-    if request.method == "POST":
+    if request.method == "POST" and request.endpoint not in SLOW:
         WRITE.acquire()
         g.locked = True
 
@@ -2027,6 +2052,116 @@ def api_used(data):
     return rows, None
 
 
+def order_json(con, e):
+    """Ein Auftrag für die Schnittstelle. Bewusst ohne E-Mail, interne Notiz und Zahlungsdetails."""
+    owner = con.execute("SELECT name FROM users WHERE id = ?", (e["user_id"],)).fetchone() if e["user_id"] else None
+    return {"id": e["id"], "title": e["title"], "url": e["url"] or None, "status": e["status"],
+            "user": owner["name"] if owner else None, "filament": e["filament"], "color": e["color"],
+            "qty": e["qty"] or 1, "print_file": e["print_file"], "note": e["requestor_note"], "created": iso_at(e["created"]),
+            "print_state": e["print_state"], "print_state_at": iso_at(e["print_state_at"]), "print_note": e["print_note"],
+            "used": [dict(u) for u in usage_of(con, e["id"])], "wasted": [dict(u) for u in usage_of(con, e["id"], 1)]}
+
+
+def iso_at(s):
+    """Zeitpunkt aus der Datenbank ('TT.MM.JJJJ HH:MM', Ortszeit) → '2026-12-23T14:18'; unbekanntes Format bleibt."""
+    return d.isoformat(timespec="minutes") if (d := parse_at(s)) else s
+
+
+@app.get("/api/v1/usage")
+@api_scope("orders:read")
+def api_usage():
+    """Der gesamte gemessene Verbrauch, auch Fehldrucke (failed), für Programme, die das Filament führen.
+    ?after=<ID> und ?limit=1…500 (Standard 100). Wird ein Verbrauch später neu gemeldet, entstehen neue Zeilen:
+    maßgeblich ist je Auftrag der Stand von GET /orders/{id}."""
+    limit, after = request.args.get("limit", "100"), request.args.get("after", "0")
+    if not (limit.isdigit() and after.isdigit() and 1 <= int(limit) <= 500):
+        return api_error(400, "limit must be 1 to 500 and after a number.")
+    with db() as con:
+        rows = con.execute("SELECT id, link_id AS order_id, filament, color, grams, failed, at FROM usage WHERE id > ? "
+                           "ORDER BY id LIMIT ?", (int(after), int(limit))).fetchall()
+    return jsonify(usage=[{**dict(r), "failed": bool(r["failed"]), "at": iso_at(r["at"])} for r in rows])
+
+
+def api_choice(con, filament, color):
+    """Filament und Farbe per Name → (Filament, Farbe, Hex) wie die Auswahl im Formular; None, wenn es das nicht (mehr) gibt.
+    Ohne Farbe oder mit „Random“ entscheidet die Werkstatt."""
+    f = con.execute("SELECT id FROM filaments WHERE name = ? COLLATE NOCASE", (filament.strip(),)).fetchone()
+    if not f:
+        return None
+    if not color or color.strip().lower() == RANDOM.lower():
+        return parse_choice(con, f"r:{f['id']}")
+    c = con.execute("SELECT id FROM colors WHERE filament_id = ? AND name = ? COLLATE NOCASE", (f["id"], color.strip())).fetchone()
+    return parse_choice(con, f"c:{c['id']}") if c else None
+
+
+@app.post("/api/v1/orders")
+@api_scope("orders:create")
+def api_create_order():
+    """Auftrag anlegen, nur per Link. Ohne url ist es ein Platzhalter: Die Werkstatt hängt die Datei später selbst an.
+    „user“ = Benutzername des Freundes; ohne user gehört der Auftrag der Werkstatt. Es gelten dieselben Regeln wie im Formular
+    (Filament und Farbe müssen vorrätig sein, Kontingent des Freundes), eine Meldung an die Werkstatt inklusive."""
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return api_error(400, "The body must be a JSON object.")
+    text = {k: data.get(k) for k in ("url", "title", "filament", "color", "requestor_note", "user")}
+    if any(v is not None and not isinstance(v, str) for v in text.values()):
+        return api_error(400, "url, title, filament, color, requestor_note and user must be text.")
+    url, title = (text["url"] or "").strip()[:2000], (text["title"] or "").strip()[:200]
+    qty = data.get("qty", 1)
+    if isinstance(qty, bool) or not isinstance(qty, int) or not 1 <= qty <= MAX_QTY:
+        return api_error(400, f"qty must be a whole number from 1 to {MAX_QTY}.")
+    if url and not valid_http_url(url):
+        return api_error(400, "url must start with http:// or https://.")
+    if not url and not title:
+        return api_error(400, "Give a url, or a title for a placeholder order.")
+    p = preview(url, preview_creds_now()) if url else {"title": None, "site": None, "image": None, "error": None}
+    with WRITE, db() as con:
+        if text["user"]:
+            g.user = con.execute("SELECT * FROM users WHERE name = ? COLLATE NOCASE AND active = 1", (text["user"].strip(),)).fetchone()
+            if not g.user:
+                return api_error(404, "No such friend.")
+        g.admin = g.user is None   # ohne Freund: Auftrag der Werkstatt
+        choice = api_choice(con, text["filament"], text["color"]) if text["filament"] else None
+        if text["filament"] and not choice:
+            return api_error(400, "This filament and color are not available.")
+        if not choice and con.execute("SELECT 1 FROM filaments").fetchone():
+            return api_error(400, "filament is required.")
+        if err := limit_error(con):
+            return api_error(409, err)
+        filament, color, color_hex = choice or (None, None, None)
+        link_id = insert(con, title=title or p["title"] or (domain(url) if url else ""), url=url, site=p["site"],
+                         filament=filament, color=color, color_hex=color_hex, qty=qty,
+                         requestor_note=(text["requestor_note"] or "").strip()[:2000] or None)
+        if p["image"]:
+            save_image(con, link_id, *p["image"])
+        r = jsonify(order_json(con, con.execute("SELECT * FROM links WHERE id = ?", (link_id,)).fetchone()))
+    r.status_code = 201
+    return r
+
+
+@app.get("/api/v1/orders")
+@api_scope("orders:read")
+def api_orders():
+    """Aufträge, älteste zuerst. ?status=geplant, ?limit=1…200 (Standard 50), ?after=<ID> für die nächste Seite."""
+    status, limit, after = request.args.get("status"), request.args.get("limit", "50"), request.args.get("after", "0")
+    if status is not None and status not in STATUSES:
+        return api_error(400, "status must be one of: " + ", ".join(STATUSES) + ".")
+    if not (limit.isdigit() and after.isdigit() and 1 <= int(limit) <= 200):
+        return api_error(400, "limit must be 1 to 200 and after a number.")
+    with db() as con:
+        rows = con.execute("SELECT * FROM links WHERE id > ?" + (" AND status = ?" if status else "") + " ORDER BY id LIMIT ?",
+                           (int(after), *([status] if status else []), int(limit))).fetchall()
+        return jsonify(orders=[order_json(con, e) for e in rows])
+
+
+@app.get("/api/v1/orders/<int:link_id>")
+@api_scope("orders:read")
+def api_order(link_id):
+    with db() as con:
+        e = con.execute("SELECT * FROM links WHERE id = ?", (link_id,)).fetchone()
+        return jsonify(order_json(con, e)) if e else api_error(404, "No such order.")
+
+
 @app.post("/api/v1/orders/status")
 @app.post("/api/v1/orders/<int:link_id>/status")
 @api_scope("orders:write")
@@ -2040,8 +2175,11 @@ def api_order_status(link_id=None):
     if status not in API_STATUSES:
         return api_error(400, "status must be one of: " + ", ".join(API_STATUSES) + ".")
     rows, err = api_used(data)
-    if err:
-        return api_error(400, err)
+    reason = data.get("reason")
+    if err or (reason is not None and not isinstance(reason, str)):
+        return api_error(400, err or "reason must be text.")
+    if rows and status == "druckt":
+        return api_error(400, "used is not allowed with druckt; report it with gedruckt or fehlgeschlagen.")
     try:
         with db() as con:
             if link_id is None:
@@ -2055,16 +2193,146 @@ def api_order_status(link_id=None):
                 old = found[0]
             elif not (old := con.execute("SELECT * FROM links WHERE id = ?", (link_id,)).fetchone()):
                 return api_error(404, "No such order.")
-            if old["status"] in ("abgelehnt", "unterwegs", "zugestellt") or (old["status"] == "gedruckt" and status == "geplant"):
+            if old["status"] in ("abgelehnt", "unterwegs", "zugestellt") or (old["status"] == "gedruckt" and status != "gedruckt"):
                 return api_error(409, "The order is already " + old["status"] + ".")
-            if rows is not None:   # vor dem Status, damit schon die Statusmail den gemessenen Wert zeigt; ersetzt Früheres
-                con.execute("DELETE FROM usage WHERE link_id = ?", (old["id"],))
-                con.executemany("INSERT INTO usage (link_id, filament, color, grams) VALUES (?, ?, ?, ?)",
-                                [(old["id"], *r) for r in rows])
-            apply_status(con, old, status)
-            return jsonify(id=old["id"], status=status, used=[dict(u) for u in usage_of(con, old["id"])])
-    except ValueError as err:   # Preis offen oder nicht bezahlt: with db() hat zurückgerollt
-        return api_error(409, str(err))
+            failed, at = status == "fehlgeschlagen", now(con)
+            if rows is not None:   # vor dem Status, damit schon die Statusmail den gemessenen Wert zeigt
+                if not failed:   # ersetzt Früheres; Fehldrucke kommen dazu, jeder Versuch verbraucht für sich
+                    con.execute("DELETE FROM usage WHERE link_id = ? AND failed = 0", (old["id"],))
+                con.executemany("INSERT INTO usage (link_id, filament, color, grams, failed, at) VALUES (?, ?, ?, ?, ?, ?)",
+                                [(old["id"], *r, int(failed), at) for r in rows])
+            if status in ("druckt", "fehlgeschlagen"):   # nur ein Druckstand, der Status bleibt „geplant“
+                if old["status"] == "neu":
+                    apply_status(con, old, "geplant")
+                note = (reason or "").strip()[:300] or None if failed else None
+                con.execute("UPDATE links SET print_state = ?, print_state_at = ?, print_note = ? WHERE id = ?",
+                            (status, at, note, old["id"]))
+                emit(con, "order.print_state", old["id"])
+                if failed:
+                    notify_workshop(con, con.execute("SELECT * FROM links WHERE id = ?", (old["id"],)).fetchone(),
+                                    lambda: _("Druck fehlgeschlagen"), note)
+            else:
+                apply_status(con, old, status)
+            return jsonify(order_json(con, con.execute("SELECT * FROM links WHERE id = ?", (old["id"],)).fetchone()))
+    except ValueError:   # Preis offen oder nicht bezahlt: with db() hat zurückgerollt; fester Text, nie der Text einer Ausnahme
+        return api_error(409, "The price is not agreed yet or the order is not paid yet.")
+
+
+# --- Webhooks: die App meldet sich bei einer Adresse der Werkstatt (z. B. Home Assistant) ----------------------
+# Jede Meldung wandert erst in die Tabelle webhook_queue (in derselben Speicherung wie der Auftrag) und wird von einem
+# Hintergrund-Thread zugestellt, bei Fehlern mehrfach über rund 22 Stunden, auch nach einem Neustart.
+# Signatur: X-PPP-Signature = sha256=HMAC(Geheimnis, "<X-PPP-Timestamp>.<Inhalt>"). Wie ntfy ohne SSRF-Sperre und ohne
+# Weiterleitungen: Die Adresse setzt nur die Werkstatt, und Home Assistant steht meist im Heimnetz.
+# ponytail: ein Thread, eine Adresse; mehrere Empfänger, falls je gebraucht. Die Reihenfolge ist bei Wiederholungen nicht
+# garantiert (jede Meldung trägt „at“).
+WEBHOOK_EVENTS = ("order.created", "order.status", "order.print_state", "order.comment")
+WEBHOOK_DELAYS = (30, 300, 1800, 7200, 21600, 43200)   # Wartezeit nach dem 1. bis 6. Fehlschlag, danach gilt die Meldung als verloren
+_hook = {"thread": None, "booted": False}
+
+
+def emit(con, event, link_id, **extra):
+    """Meldung vormerken, wenn eine Webhook-Adresse da ist und die Werkstatt das Ereignis angehakt hat."""
+    if not text_setting(con, "webhook_url") or event not in text_setting(con, "webhook_events").split():
+        return
+    e = con.execute("SELECT * FROM links WHERE id = ?", (link_id,)).fetchone()
+    body = json.dumps({"event": event, "at": iso_at(now(con)), "order": order_json(con, e), **extra}, ensure_ascii=False)
+    con.execute("INSERT INTO webhook_queue (event, body, created, next_at) VALUES (?, ?, ?, ?)", (event, body, now(con), time.time()))
+    start_webhook_worker()
+
+
+def webhook_post(url, secret, event, body, delivery):
+    """Eine Zustellung; gibt None oder die Fehlermeldung zurück."""
+    stamp = str(int(time.time()))
+    sig = hmac.new(secret.encode(), f"{stamp}.{body}".encode(), hashlib.sha256).hexdigest()
+    req = urllib.request.Request(url, data=body.encode(), method="POST", headers={
+        "Content-Type": "application/json", "User-Agent": "PleasePrintit", "X-PPP-Event": event,
+        "X-PPP-Delivery": str(delivery), "X-PPP-Timestamp": stamp, "X-PPP-Signature": "sha256=" + sig})
+    try:
+        with ntfy._open(req, timeout=10) as r:
+            r.read(1024)
+        return None
+    except (OSError, ValueError) as err:   # URLError/HTTPError sind OSError
+        return str(err.reason if isinstance(err, URLError) and not isinstance(err, HTTPError) else err)[:200]
+
+
+def webhook_run_once():
+    """Alles zustellen, was fällig ist; gibt die Zahl der Versuche zurück."""
+    with db() as con:
+        url, secret = text_setting(con, "webhook_url"), secret_state(con, "WEBHOOK_SECRET")[0]
+        due = con.execute("SELECT * FROM webhook_queue WHERE state = 'open' AND next_at <= ? ORDER BY id LIMIT 20",
+                          (time.time(),)).fetchall() if url and secret else []
+        con.execute("DELETE FROM webhook_queue WHERE state != 'open' AND next_at < ?", (time.time() - 7 * 86400,))
+    for row in due:
+        err = webhook_post(url, secret, row["event"], row["body"], row["id"])
+        tries = row["tries"] + 1
+        with db() as con:
+            if not err:
+                con.execute("UPDATE webhook_queue SET state = 'sent', tries = ?, error = NULL, next_at = ? WHERE id = ?",
+                            (tries, time.time(), row["id"]))
+            elif tries > len(WEBHOOK_DELAYS):
+                con.execute("UPDATE webhook_queue SET state = 'dead', tries = ?, error = ?, next_at = ? WHERE id = ?",
+                            (tries, err, time.time(), row["id"]))
+            else:
+                con.execute("UPDATE webhook_queue SET tries = ?, error = ?, next_at = ? WHERE id = ?",
+                            (tries, err, time.time() + WEBHOOK_DELAYS[tries - 1], row["id"]))
+    return len(due)
+
+
+def webhook_loop():
+    while True:
+        try:
+            webhook_run_once()
+        except Exception:   # der Thread darf nie sterben
+            app.logger.exception("Webhook-Zustellung")
+        time.sleep(15)
+
+
+def start_webhook_worker():
+    if app.config.get("WEBHOOK_WORKER", True) and not (_hook["thread"] and _hook["thread"].is_alive()):
+        _hook["thread"] = threading.Thread(target=webhook_loop, daemon=True)
+        _hook["thread"].start()
+
+
+@app.post("/settings/webhook")
+def save_webhook():
+    url = request.form.get("webhook_url", "").strip()[:500]
+    if url and (not valid_http_url(url) or urlparse(url).username):
+        abort(400, _("Das sieht nicht wie eine Webhook-Adresse aus, z. B. http://192.168.1.10:8123/api/webhook/druck."))
+    events = [x for x in request.form.getlist("event") if x in WEBHOOK_EVENTS]
+    secret = ""
+    with db() as con:
+        put_setting(con, "webhook_url", url)
+        put_setting(con, "webhook_events", " ".join(events))
+        if not url:
+            con.execute("DELETE FROM webhook_queue WHERE state = 'open'")   # nichts mehr zustellen, was einmal vorgemerkt war
+        elif not secret_state(con, "WEBHOOK_SECRET")[0]:
+            put_secret(con, "WEBHOOK_SECRET", secret := secrets.token_urlsafe(32))
+    if not secret:
+        return redirect(url_for("settings", tab="verbindungen") + "#webhook")
+    r = app.make_response(settings_page("verbindungen", new_secret=secret))
+    r.headers["Cache-Control"] = "no-store"
+    return r
+
+
+@app.post("/settings/webhook/secret")
+def new_webhook_secret():
+    with db() as con:
+        put_secret(con, "WEBHOOK_SECRET", secret := secrets.token_urlsafe(32))
+    r = app.make_response(settings_page("verbindungen", new_secret=secret))
+    r.headers["Cache-Control"] = "no-store"
+    return r
+
+
+@app.post("/settings/webhook/test")
+def test_webhook():
+    """Eine Testmeldung („ping“) sofort schicken und das Ergebnis anzeigen."""
+    with db() as con:
+        url, secret = text_setting(con, "webhook_url"), secret_state(con, "WEBHOOK_SECRET")[0]
+        if not url or not secret:
+            abort(400)
+        body = json.dumps({"event": "ping", "at": iso_at(now(con))})
+    fail = webhook_post(url, secret, "ping", body, 0)   # außerhalb von db(): bis zu 10 s Wartezeit
+    return settings_page("verbindungen", webhook_ok=not fail, webhook_err=fail), 502 if fail else 200
 
 
 def public(endpoint, **kw):
@@ -2156,7 +2424,7 @@ def notify_workshop(con, e, headline=None, comment=None, url=None):
     """Mail, ntfy- und/oder Push-Nachricht an die Werkstatt, wenn ein Freund etwas einreicht oder schreibt
     (Adresse und ntfy-Thema in Einstellungen → Werkstatt, beide getrennt pausierbar).
     url ersetzt den Auftragslink, z. B. die Warteschlange, wenn der Auftrag gerade gelöscht wird."""
-    name = g.user["name"]
+    name = g.user["name"] if g.user else ""
     headline = headline or (lambda: _("Neuer Druckwunsch von {name}", name=name))
     lang = text_setting(con, "notify_lang")
     to = text_setting(con, "notify_email")
@@ -2322,6 +2590,7 @@ def add_comment(link_id):
                 notify_workshop(con, e, lambda: _("Neuer Kommentar von {name}", name=name), text)
             else:
                 tell_friend(con, e, lambda: _("Neue Nachricht von der Werkstatt"), text)
+            emit(con, "order.comment", link_id, comment={"by": None if g.admin else g.user["name"], "text": text})
     return redirect(url_for("entry", link_id=link_id) + "#kommentare")
 
 
@@ -3356,6 +3625,9 @@ def settings_page(tab, **extra):
                                sm_sync_state=text_setting(con, "spoolman_sync_state"),
                                api_tokens=con.execute("SELECT * FROM api_tokens WHERE active = 1 ORDER BY id").fetchall() if tab == "verbindungen" else [],
                                api_scopes=API_SCOPES,
+                               webhook_url=text_setting(con, "webhook_url"), webhook_events=text_setting(con, "webhook_events").split(),
+                               webhook_has_secret=bool(secret_state(con, "WEBHOOK_SECRET")[0]), webhook_all=WEBHOOK_EVENTS,
+                               webhook_log=con.execute("SELECT * FROM webhook_queue ORDER BY id DESC LIMIT 8").fetchall() if tab == "verbindungen" else [],
                                privacy_extra=privacy_extra(con, g.lang),
                                template=i18n.PRIVACY_TEMPLATES.get(g.lang, DATENSCHUTZ_TEMPLATE), **extra)
 

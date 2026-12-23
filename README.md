@@ -259,6 +259,8 @@ Es gibt inzwischen drei freie, selbst gehostete Tools für Druckwünsche. Sie si
 | Vorab zahlen (Haken oder Guthaben) | ✅ optional, pro Freund | ➖ | ➖ |
 | Spoolman / Bambuddy | ✅ Import per Knopf | ➖ | ✅ Spoolman-Bestand, Druckmeldungen aus Bambuddy |
 | Mehrere Drucker | 🟡 [Farm-Edition](https://github.com/neodk2004/pleaseprintit-farm) | ➖ | ✅ mit Auto-Zuteilung |
+| **🔌 Anbindung** | | | |
+| Schnittstelle (API) | ✅ Tokens mit Berechtigungen (lesen, Status und Verbrauch melden, Aufträge anlegen) und Webhooks, z. B. für Skripte am Drucker ([Beschreibung](docs/API.md)); noch ohne OpenAPI-Datei | ✅ vollständige JSON-Schnittstelle mit OpenAPI und Swagger, aber nur mit dem Sitzungs-Token (kein eigener Schlüssel, ohne Berechtigungen, 20 Minuten Leerlauf) | ✅ Tokens (nur lesen, lesen und schreiben, Slicer-Helfer), dazu Webhooks und MCP-Server |
 | **🔒 Betrieb** | | | |
 | Anmeldung | Einladung + Passwort, in der Farm auch SSO | Einladung, Passkeys, SSO | Einladung, SSO, 2FA |
 | Sicherung | ✅ täglich, Download und Wiederherstellen in der Oberfläche | 🟡 von Hand nach Anleitung | ✅ automatisch |

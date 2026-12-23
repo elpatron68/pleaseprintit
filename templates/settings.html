@@ -302,9 +302,29 @@
   {% else %}<p class="hint">{{ _('Noch kein Token.') }}</p>{% endfor %}
   <form class="row" method="post" action="{{ url_for('create_api_token') }}" style="margin-top:var(--s3)">
     <label class="grow">{{ _('Name') }} <input name="name" maxlength="60" required placeholder="OpenSpoolMan"></label>
-    {% for key, text in api_scopes.items() %}<label><input type="checkbox" name="scope" value="{{ key }}" checked> {{ key }}</label>{% endfor %}
+    {% for key, text in api_scopes.items() %}<label><input type="checkbox" name="scope" value="{{ key }}"{% if key != 'orders:create' %} checked{% endif %}> {{ key }}</label>{% endfor %}
     <button class="btn btn-primary">{{ _('Token anlegen') }}</button>
   </form>
+</section>
+
+<section class="card rise" id="webhook" style="--i:3">
+  <h3>{{ icon('external') }} {{ _('Webhook') }}</h3>
+  <p class="hint" style="margin-bottom:var(--s3)">{{ _('Die App meldet sich bei dieser Adresse, wenn etwas passiert (z. B. bei Home Assistant oder n8n). Jede Meldung ist mit dem Geheimnis signiert (Kopfzeile X-PPP-Signature). Schlägt die Zustellung fehl, versucht die App es etwa 22 Stunden lang weiter.') }}</p>
+  {% if new_secret %}<div class="ok-msg" role="status">{{ icon('check') }}{{ _('Neues Geheimnis, jetzt kopieren, es wird nicht noch einmal angezeigt:') }}<br><code style="overflow-wrap:anywhere;user-select:all">{{ new_secret }}</code></div>{% endif %}
+  {% if webhook_ok %}<p class="ok-msg" role="status">{{ icon('check') }}{{ _('Testnachricht ist raus.') }}</p>{% endif %}
+  {% if webhook_err %}<p class="err" role="alert">{{ icon('info') }}{{ _('Versand fehlgeschlagen:') }} {{ webhook_err }}</p>{% endif %}
+  <form method="post" action="{{ url_for('save_webhook') }}">
+    <div class="field"><label for="wh-url">{{ _('Adresse') }}</label>
+      <input id="wh-url" type="url" name="webhook_url" maxlength="500" value="{{ webhook_url }}" placeholder="http://192.168.1.10:8123/api/webhook/druck"></div>
+    <div class="row">{% for ev in webhook_all %}<label><input type="checkbox" name="event" value="{{ ev }}"{% if ev in webhook_events %} checked{% endif %}> {{ ev }}</label>{% endfor %}</div>
+    <div class="row" style="margin-top:var(--s3)">
+      <button class="btn btn-primary">{{ _('Speichern') }}</button>
+      {% if webhook_url and webhook_has_secret %}<button class="btn" formaction="{{ url_for('test_webhook') }}">{{ _('Testnachricht senden') }}</button>
+      <button class="btn" formaction="{{ url_for('new_webhook_secret') }}">{{ _('Neues Geheimnis') }}</button>{% endif %}
+    </div>
+  </form>
+  {% if webhook_log %}<details style="margin-top:var(--s3)"><summary>{{ _('Letzte Zustellungen') }}</summary>
+  <ul class="toplist">{% for w in webhook_log %}<li><span class="mono">{{ w.created }} {{ w.event }}</span><span>{{ _('zugestellt') if w.state == 'sent' else (_('aufgegeben') if w.state == 'dead' else _('offen')) }}{% if w.error %} -- {{ w.error }}{% endif %}</span></li>{% endfor %}</ul></details>{% endif %}
 </section>
 
 <section class="card rise" id="spoolman" style="--i:3">

@@ -6,10 +6,16 @@ All notable changes to PleasePrintit. Versions follow [Semantic Versioning](http
 
 ## [Unreleased]
 
-## [1.20.0] – 2026-12-23
+## [1.21.0] – 2026-12-23
 
 ### Added
 - **Interface (API) with tokens:** programs such as a script at the printer can set an order to “Planned” or “Printed” with `POST /api/v1/orders/{id}/status` (or by G-code file name) and report the **measured consumption** per filament and color in grams. The friend then sees **Cost (measured)** instead of the estimate, already in the status message. The workshop creates tokens with permissions under Settings → Preview & slicer; only a fingerprint is stored, the token is shown once and can be revoked. It works only in the `Authorization: Bearer …` header, never as a sign-in for the web interface, and the price and payment rules apply here too. A reference for developers is in [docs/API.en.md](docs/API.en.md).
+- **Read orders (API):** the new permission `orders:read` lets `GET /api/v1/orders` (with filter and paging) and `GET /api/v1/orders/{id}` return the queue, so a script at the printer knows what is next. Email addresses, the internal note and payments are never included.
+- **"Printing" and "failed" (API):** besides "planned" and "printed", a printer can report `druckt` and `fehlgeschlagen` (with a reason). This is only a print state on the order: the status stays "planned", friend and workshop see it in the order, and the workshop gets a notification for a failed print.
+- **Failed prints count as consumption without being charged:** consumption reported with `fehlgeschlagen` costs the friend nothing but shows up for the workshop in the order and in the statistics ("Failed prints"). `GET /api/v1/usage` returns all measured consumption for programs that keep track of filament.
+- **Webhook:** under Settings → Preview & slicer the workshop enters an address, e.g. for a home automation. The app reports new orders, status changes, print state and comments there, signed with a secret. If delivery fails, it keeps trying for about 22 hours, also after a restart. With a test message and a list of the latest deliveries.
+- **Create orders (API):** with `orders:create`, `POST /api/v1/orders` creates an order by link, for a friend or the workshop. Without a link it becomes a placeholder to which the workshop attaches the file later. Filament, color and the friend's limit are checked as in the form.
+- The reference for developers ([docs/API.en.md](docs/API.en.md)) covers everything new.
 
 ## [1.19.1] – 2026-12-22
 
@@ -350,8 +356,8 @@ First self-hosting release.
 - Tests, compose validation and a Docker test run via GitHub Actions, Dependabot for dependencies.
 - MIT license, `SECURITY.md`, issue templates and `AGENTS.md`.
 
-[Unreleased]: https://github.com/neodk2004/pleaseprintit/compare/v1.20.0...HEAD
-[1.20.0]: https://github.com/neodk2004/pleaseprintit/compare/v1.19.1...v1.20.0
+[Unreleased]: https://github.com/neodk2004/pleaseprintit/compare/v1.21.0...HEAD
+[1.21.0]: https://github.com/neodk2004/pleaseprintit/compare/v1.19.1...v1.21.0
 [1.19.1]: https://github.com/neodk2004/pleaseprintit/compare/v1.19.0...v1.19.1
 [1.19.0]: https://github.com/neodk2004/pleaseprintit/compare/v1.18.2...v1.19.0
 [1.18.2]: https://github.com/neodk2004/pleaseprintit/compare/v1.18.1...v1.18.2

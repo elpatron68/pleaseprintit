@@ -6,10 +6,16 @@ Alle wichtigen Änderungen an PleasePrintit. Versionen folgen [Semantic Versioni
 
 ## [Unreleased]
 
-## [1.20.0] – 2026-12-23
+## [1.21.0] – 2026-12-23
 
 ### Hinzugefügt
 - **Schnittstelle (API) mit Token:** Programme wie ein Skript am Drucker können einen Auftrag über `POST /api/v1/orders/{id}/status` (oder über den G-code-Dateinamen) auf „Geplant“ oder „Gedruckt“ setzen und den **gemessenen Verbrauch** pro Filament und Farbe in Gramm melden. Der Freund sieht dann **Kosten (gemessen)** statt der Schätzung, schon in der Statusmeldung. Tokens mit Berechtigungen legt die Werkstatt unter Einstellungen → Vorschau & Slicer an; gespeichert wird nur ein Fingerabdruck, der Token erscheint einmal und lässt sich widerrufen. Er gilt nur im Header `Authorization: Bearer …`, nie als Anmeldung für die Weboberfläche, und die Preis- und Zahlungsregeln gelten auch hier. Eine Beschreibung für Entwickler steht in [docs/API.md](docs/API.md).
+- **Aufträge lesen (API):** Mit der neuen Berechtigung `orders:read` liefern `GET /api/v1/orders` (mit Filter und Seiten) und `GET /api/v1/orders/{id}` die Warteschlange, damit ein Skript am Drucker weiß, was als Nächstes dran ist. Nie enthalten sind E-Mail-Adressen, die interne Notiz und Zahlungen.
+- **„Druck läuft“ und „fehlgeschlagen“ (API):** Ein Drucker kann neben „Geplant“ und „Gedruckt“ auch `druckt` und `fehlgeschlagen` (mit Grund) melden. Das ist nur ein Druckstand am Auftrag: Der Status bleibt „Geplant“, Freund und Werkstatt sehen ihn im Auftrag, bei einem Fehldruck bekommt die Werkstatt eine Meldung.
+- **Fehldrucke zählen als Verbrauch, ohne berechnet zu werden:** Verbrauch, der mit `fehlgeschlagen` gemeldet wird, kostet den Freund nichts, erscheint aber bei der Werkstatt im Auftrag und in der Statistik („Fehldrucke“). `GET /api/v1/usage` liefert den gesamten gemessenen Verbrauch für Programme, die das Filament führen.
+- **Webhook:** Die Werkstatt trägt unter Einstellungen → Vorschau & Slicer eine Adresse ein, z. B. für eine Heimautomatisierung. Die App meldet dorthin neue Aufträge, Statuswechsel, Druckstand und Kommentare, signiert mit einem Geheimnis. Schlägt die Zustellung fehl, wird etwa 22 Stunden lang weiter versucht, auch nach einem Neustart. Mit Testnachricht und Liste der letzten Zustellungen.
+- **Aufträge anlegen (API):** Mit `orders:create` legt `POST /api/v1/orders` einen Auftrag per Link an, für einen Freund oder die Werkstatt. Ohne Link entsteht ein Platzhalter, an den die Werkstatt die Datei später hängt. Filament, Farbe und das Kontingent des Freundes werden wie im Formular geprüft.
+- Die Beschreibung für Entwickler ([docs/API.md](docs/API.md)) ist um alles Neue erweitert.
 
 ## [1.19.1] – 2026-12-22
 
@@ -350,8 +356,8 @@ Erste Version zum Selbsthosten.
 - Tests, Compose-Prüfung und Docker-Probestart per GitHub Actions, Dependabot für Abhängigkeiten.
 - MIT-Lizenz, `SECURITY.md`, Issue-Vorlagen und `AGENTS.md`.
 
-[Unreleased]: https://github.com/neodk2004/pleaseprintit/compare/v1.20.0...HEAD
-[1.20.0]: https://github.com/neodk2004/pleaseprintit/compare/v1.19.1...v1.20.0
+[Unreleased]: https://github.com/neodk2004/pleaseprintit/compare/v1.21.0...HEAD
+[1.21.0]: https://github.com/neodk2004/pleaseprintit/compare/v1.19.1...v1.21.0
 [1.19.1]: https://github.com/neodk2004/pleaseprintit/compare/v1.19.0...v1.19.1
 [1.19.0]: https://github.com/neodk2004/pleaseprintit/compare/v1.18.2...v1.19.0
 [1.18.2]: https://github.com/neodk2004/pleaseprintit/compare/v1.18.1...v1.18.2

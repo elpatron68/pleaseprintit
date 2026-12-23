@@ -258,6 +258,8 @@ There are now three free, self-hosted tools for print requests. They come in dif
 | Pay in advance (tick or credit) | ✅ optional, per friend | ➖ | ➖ |
 | Spoolman / Bambuddy | ✅ import by button | ➖ | ✅ Spoolman stock, print reports from Bambuddy |
 | Several printers | 🟡 [Farm edition](https://github.com/neodk2004/pleaseprintit-farm) | ➖ | ✅ with auto-assignment |
+| **🔌 Integration** | | | |
+| API | ✅ tokens with scopes (read, report status and consumption, create orders) and webhooks, e.g. for scripts at the printer ([reference](docs/API.en.md)); no OpenAPI file yet | ✅ full JSON API with OpenAPI and Swagger, but only with the session token (no separate key, no scopes, 20 minutes idle) | ✅ tokens (read only, read and write, slicer worker), plus webhooks and an MCP server |
 | **🔒 Operation** | | | |
 | Sign-in | invite + password, SSO in the Farm edition | invite, passkeys, SSO | invite, SSO, 2FA |
 | Backup | ✅ daily, download and restore in the web interface | 🟡 manual, following the guide | ✅ automatic |

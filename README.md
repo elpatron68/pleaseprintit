@@ -161,6 +161,7 @@ flowchart LR
 | **Rückfragen** am Auftrag stellen und beantworten | Rückfragen beantworten, die andere Seite bekommt eine Mail |
 | Foto vom fertigen Druck sehen, **Nochmal drucken** mit einem Klick | Foto hochladen (geht mit der Mail „Gedruckt“ raus) |
 | „Für dich gedruckt“ im Profil, optional Guthaben und Preis sehen | Vorab zahlen pro Freund, Guthaben aufladen, Statistik, Archiv |
+| – | **Wartung** der Drucker mit Erinnerung und Verlauf |
 
 ### Alle Funktionen im Detail
 
@@ -181,6 +182,7 @@ flowchart LR
 - 🖨️ **In Slicer öffnen:** Ein Klick im Auftrag öffnet die 3D-Datei direkt in OrcaSlicer, Bambu Studio oder Creality Print an deinem PC, bei mehreren Dateien fragt der Knopf, welche. Welche Knöpfe erscheinen, wählst du in den Einstellungen.
 - 🖨️ **Creality K2 über Moonraker (optional):** Druckerstatus in der Warteschlange, geslictes G-code direkt aus dem Auftrag an den Drucker schicken und mit gewähltem CFS-Fach starten. Mit einer go2rtc-Kamera gibt es Livebild, Standbild und Zeitraffer im Auftrag (**Einstellungen → Drucker**).
 - ❓ **Hilfe für Einsteiger:** Die Seite „So funktioniert’s“ erklärt neuen Freunden den Ablauf (FAQ, Hausregeln, Drucker). Texte und eine Begrüßung auf der Anmeldeseite passt du unter **Einstellungen → Werkstatt** an.
+- 🔧 **Wartung der Drucker:** Aufgaben je Drucker mit Intervall in Tagen, sortiert nach **Überfällig**, **Steht an** und **Erledigt**, mit Verlauf und Erinnerung per Mail, ntfy oder Push (ab 8 Uhr, je Aufgabe abschaltbar). Für 38 Druckermodelle gibt es fertige Vorlagen mit Richtwerten. Nur die Werkstatt sieht die Seite.
 - ✅ **Druckplatten im Blick:** Hinterlegte G-code-Dateien stehen in einer klappbaren Liste und werden als gedruckt abgehakt, von Hand oder über Moonraker.
 - 📦 **Archiv mit Suche:** Gedruckte und abgelehnte Aufträge wandern nach einer einstellbaren Frist oder per Knopf (auch mehrere auf einmal) ins Archiv. Dort findest du sie über die Suche nach Titel, Datei oder Freund und über einen Zeitraum wieder.
 - 📈 **Statistik:** Für dich Aufträge, Gramm und Materialkosten pro Monat, beliebte Filamente und Farben, Wartezeit und Ablehnungsgründe. Jeder Freund sieht seine eigenen Zahlen im Profil.

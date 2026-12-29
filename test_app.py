@@ -3460,3 +3460,71 @@ def test_api_create_order():
 
 test_api_create_order()
 print("API create ok")
+
+
+def test_wartung():
+    admin, friend = client(), client()
+    login(admin, "admin", "adminpw")
+    assert friend.get("/wartung").status_code == 302 and friend.post("/wartung", data={}).status_code == 403
+    assert admin.get("/wartung").status_code == 200
+    good = {"printer": "K2", "task": "Düse prüfen", "days": "30", "last": "2020-01-01"}
+    for bad in ({"days": "0"}, {"days": "x"}, {"days": "99999"}, {"last": "2999-01-01"}, {"last": "gestern"}, {"task": " "}):
+        assert admin.post("/wartung", data={**good, **bad}).status_code == 400, bad
+    assert admin.post("/wartung", data=good).status_code == 302
+    page = admin.get("/wartung").get_data(as_text=True)
+    assert "Düse prüfen" in page and "Tage drüber" in page
+    with patch.object(A.ntfy, "send") as send, A.app.test_request_context(), A.db() as con:
+        A.put_setting(con, "ntfy_url", "https://ntfy.example/werkstatt")
+        A.put_setting(con, "ntfy_mute", "")
+        assert (A.maintenance_remind(con), A.maintenance_remind(con)) == (1, 0), "nur einmal erinnern"
+        assert send.call_count == 1 and "Düse prüfen" in send.call_args.args[2]["message"]
+        A.put_setting(con, "ntfy_url", "")
+        tid = con.execute("SELECT id FROM maintenance").fetchone()[0]
+    assert admin.post(f"/wartung/{tid}/erledigt", data={"note": "neue Düse"}).status_code == 302
+    page = admin.get("/wartung").get_data(as_text=True)
+    assert "in 30 Tagen" in page and "neue Düse" in page
+    assert "Erledigt (1)" in page and "Überfällig (0)" in page, "Erledigtes wandert nach unten"
+    with A.db() as con:   # 7 Tage Intervall, 3 Tage übrig → steht an
+        con.execute("UPDATE maintenance SET days = 7, last = date('now', 'localtime', '-4 days')")
+    assert "Steht an (1)" in admin.get("/wartung").get_data(as_text=True)
+    assert admin.post(f"/wartung/{tid}", data={"days": "7", "last": "2020-01-01"}).status_code == 302
+    with A.db() as con:
+        assert tuple(con.execute("SELECT days, reminded FROM maintenance").fetchone()) == (7, 0)
+    with A.app.test_request_context(), A.db() as con:   # stumm: fällig, aber keine Erinnerung
+        assert friend.post(f"/wartung/{tid}/stumm").status_code == 403
+        assert admin.post(f"/wartung/{tid}/stumm").status_code == 302
+    with A.app.test_request_context(), A.db() as con:
+        assert A.maintenance_remind(con) == 0
+    assert "Wieder erinnern" in admin.get("/wartung").get_data(as_text=True)
+    assert admin.post(f"/wartung/{tid}/stumm").status_code == 302
+    with A.app.test_request_context(), A.db() as con:
+        assert A.maintenance_remind(con) == 1
+    assert admin.post(f"/wartung/{tid}/loeschen").status_code == 302
+    all_models = [(b, m, d) for b, ms in A.PRESETS.items() for m, d in ms.items()]
+    assert len(all_models) == 38 and all(len(d) == 9 and any(d) for _b, _m, d in all_models), "Liste unvollständig"
+    assert admin.post("/wartung/vorlage", data={"model": "Creality|gibt es nicht"}).status_code == 400
+    for _i in range(2):   # Vorlage legt nichts doppelt an; 0 (kein Filter) wird ausgelassen
+        assert admin.post("/wartung/vorlage", data={"model": "Bambu Lab|A1"}).status_code == 302
+    with A.db() as con:
+        assert con.execute("SELECT COUNT(*) FROM maintenance WHERE printer = 'Bambu Lab A1'").fetchone()[0] == 8
+        assert con.execute("SELECT COUNT(*) FROM maintenance_log").fetchone()[0] == 1
+    # Filter und alle Aufgaben eines Druckers löschen
+    for name in ("a", "b", "c"):
+        r = admin.post("/wartung", data={"printer": "K2", "task": name, "days": "30", "last": ""})
+        assert r.headers["Location"].endswith("drucker=K2"), "nach dem Anlegen beim neuen Drucker"
+    page = admin.get("/wartung?drucker=K2").get_data(as_text=True)
+    assert "Erledigt (3)" in page and "Alle Aufgaben von K2 löschen" in page
+    assert page.count("data-hold") == 4 and "hold.js" in page, "Löschen nur durch Gedrückthalten"
+    assert "Erledigt (11)" in admin.get("/wartung?drucker=unbekannt").get_data(as_text=True)
+    with A.db() as con:
+        tid = con.execute("SELECT id FROM maintenance WHERE printer = 'K2'").fetchone()[0]
+    assert admin.post(f"/wartung/{tid}/stumm?drucker=K2").headers["Location"].endswith("drucker=K2"), "Filter bleibt"
+    assert friend.post("/wartung/drucker/loeschen", data={"printer": "K2"}).status_code == 403
+    assert admin.post("/wartung/drucker/loeschen", data={"printer": "K2"}).status_code == 302
+    with A.db() as con:
+        assert [tuple(r) for r in con.execute("SELECT printer, COUNT(*) FROM maintenance GROUP BY printer")] == [("Bambu Lab A1", 8)]
+
+
+A.app.config["MAINTENANCE_WORKER"] = False
+test_wartung()
+print("Wartung ok")

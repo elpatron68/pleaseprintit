@@ -1,4 +1,5 @@
 import base64
+import csv
 import functools
 import hashlib
 import hmac
@@ -17,7 +18,7 @@ import time
 import urllib.request
 import zlib
 from collections import Counter, defaultdict
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from math import isfinite
 from statistics import median
@@ -144,6 +145,11 @@ def db():
             link_id INTEGER, note TEXT, at TEXT NOT NULL);   -- Guthaben-Konto: Summe der Beträge = Kontostand
         CREATE TABLE IF NOT EXISTS push_subs (endpoint TEXT PRIMARY KEY, user_id INTEGER, p256dh TEXT NOT NULL,
             auth TEXT NOT NULL);   -- Web Push: ein Gerät je Zeile, user_id NULL = Werkstatt
+        CREATE TABLE IF NOT EXISTS maintenance (id INTEGER PRIMARY KEY, printer TEXT NOT NULL, task TEXT NOT NULL,
+            days INTEGER NOT NULL, last TEXT NOT NULL, reminded INTEGER NOT NULL DEFAULT 0,
+            muted INTEGER NOT NULL DEFAULT 0);   -- Wartung; last: JJJJ-MM-TT, muted: keine Erinnerung
+        CREATE TABLE IF NOT EXISTS maintenance_log (id INTEGER PRIMARY KEY, printer TEXT NOT NULL, task TEXT NOT NULL,
+            done TEXT NOT NULL, note TEXT);   -- Verlauf; Namen kopiert, damit er das Löschen einer Aufgabe übersteht
     """)
     con.execute("PRAGMA foreign_keys = ON")
     ucols = {r["name"] for r in con.execute("PRAGMA table_info(usage)")}
@@ -804,14 +810,14 @@ MAX_VOLUME = 1_000_000   # cm³ = 1 m³; mehr kann kein Hobbydrucker
 # --- Anmeldung und Rechte -------------------------------------------------
 
 PUBLIC = {"oidc_login", "oidc_callback", "index", "login", "static", "invite", "help_page", "legal", "robots", "forgot", "reset", "set_lang", "slicer_file", "service_worker"}
-PAGES = {"entry", "new", "profile", "users", "settings", "stats_page"}   # ohne Anmeldung → Login, danach zurück
+PAGES = {"entry", "new", "profile", "users", "settings", "stats_page", "maintenance_page"}   # ohne Anmeldung → Login, danach zurück
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 ADMIN_ONLY = {"save_previews", "save_currency", "save_cost_estimate", "save_print_time", "save_look", "set_status", "attach_model", "price_parts", "delete_part", "users", "create_invite", "toggle_user", "settings", "save_bed",
               "add_filament", "delete_filament", "add_color", "delete_color", "save_filament_price",
               "save_legal", "save_help", "create_reset", "archive", "stats_page", "save_tip", "save_slicers", "save_notify", "save_ntfy", "test_ntfy", "save_webpush", "test_webpush",
               "save_printer", "test_printer", "start_print", "create_api_token", "revoke_api_token",
               "save_webhook", "new_webhook_secret", "test_webhook",
-              "save_bambuddy", "save_bambuddy_sync", "import_bambuddy", "save_spoolman", "save_spoolman_sync", "import_spoolman", "download_backup", "restore_backup", "assign_order", "save_gcode", "delete_gcode", "download_gcode", "mark_gcode", "save_note", "save_photo", "set_price", "set_paid", "toggle_prepay", "add_credit", "save_pay"}
+              "save_bambuddy", "save_bambuddy_sync", "import_bambuddy", "save_spoolman", "save_spoolman_sync", "import_spoolman", "download_backup", "restore_backup", "assign_order", "save_gcode", "delete_gcode", "download_gcode", "mark_gcode", "save_note", "save_photo", "maintenance_page", "add_maintenance", "preset_maintenance", "done_maintenance", "edit_maintenance", "delete_maintenance", "mute_maintenance", "delete_printer_tasks", "set_price", "set_paid", "toggle_prepay", "add_credit", "save_pay"}
 # Ablehnungsgründe: kurz für die Werkstatt (wird gespeichert) → ausformuliert für den Freund (Seite + Mail)
 REASONS = {
     "Zu komplex": "Das Modell ist für meinen Drucker leider zu komplex – zum Beispiel wegen vieler Stützstrukturen "
@@ -968,6 +974,8 @@ def load_user():
         with db() as con:
             if con.execute("SELECT 1 FROM webhook_queue WHERE state = 'open'").fetchone():
                 start_webhook_worker()
+            if con.execute("SELECT 1 FROM maintenance").fetchone():
+                start_maintenance_worker()
     if request.path.startswith("/api/v1/"):
         return api_gate()
     g.user = None
@@ -2295,6 +2303,202 @@ def start_webhook_worker():
     if app.config.get("WEBHOOK_WORKER", True) and not (_hook["thread"] and _hook["thread"].is_alive()):
         _hook["thread"] = threading.Thread(target=webhook_loop, daemon=True)
         _hook["thread"].start()
+
+
+# --- Wartung der Drucker (nur Werkstatt) ---------------------------------------
+
+MAX_DAYS = 3650
+_maintenance = {"thread": None}
+
+
+def maintenance_tasks(con):
+    """Alle Aufgaben mit Fälligkeit; left = Tage bis dahin, 0 oder weniger = fällig."""
+    today = date.today()
+    tasks = []
+    for r in con.execute("SELECT * FROM maintenance ORDER BY printer COLLATE NOCASE, id"):
+        last = date.fromisoformat(r["last"])
+        due = last + timedelta(days=r["days"])
+        tasks.append({**dict(r), "last": last, "due": due, "left": (due - today).days})
+    return tasks
+
+
+def maintenance_remind(con):
+    """Eine Meldung an die Werkstatt für alles, was neu fällig ist; jede Aufgabe nur einmal je Fälligkeit."""
+    due = [x for x in maintenance_tasks(con) if x["left"] <= 0 and not x["reminded"] and not x["muted"]]
+    if not due:
+        return 0
+    con.executemany("UPDATE maintenance SET reminded = 1 WHERE id = ?", [(x["id"],) for x in due])
+    lang = text_setting(con, "notify_lang")
+    with in_lang(lang):
+        title = _("Wartung fällig")
+        body = "\n".join(f"{x['printer']}: {x['task']}" for x in due)
+        link = public("maintenance_page")
+        to = text_setting(con, "notify_email")
+        if to and mail.configured() and not text_setting(con, "notify_mute"):
+            mail.send(build_mail(to, title, f"{body}\n\n{link}", lambda cid: str(
+                Markup('<p>{}</p><p style="white-space:pre-line">{}</p><p><a href="{}">{}</a></p>')
+                .format(title, body, link, _("Wartung")))))
+    msg = {"title": title, "message": body, "tags": ["wrench"], **({"click": link} if PUBLIC_URL else {})}
+    topic = text_setting(con, "ntfy_url")
+    if topic and not text_setting(con, "ntfy_mute"):
+        ntfy.send(topic, secret_state(con, "NTFY_TOKEN")[0], msg)
+    if not text_setting(con, "push_mute"):
+        push_to(con, None, lambda: {**msg, "click": link})
+    return len(due)
+
+
+def maintenance_loop():
+    while True:
+        try:
+            if time.localtime().tm_hour >= 8:   # niemand will nachts geweckt werden
+                with app.test_request_context(base_url=PUBLIC_URL or "http://localhost"), WRITE, db() as con:
+                    maintenance_remind(con)
+        except Exception:   # der Thread darf nie sterben
+            app.logger.exception("Wartungs-Erinnerung")
+        time.sleep(3600)
+
+
+def start_maintenance_worker():
+    if app.config.get("MAINTENANCE_WORKER", True) and not (_maintenance["thread"] and _maintenance["thread"].is_alive()):
+        _maintenance["thread"] = threading.Thread(target=maintenance_loop, daemon=True)
+        _maintenance["thread"].start()
+
+
+def form_days():
+    v = request.form.get("days", "").strip()
+    days = parse_id(v)
+    if not days or days > MAX_DAYS:
+        abort(400, _("Das Intervall muss zwischen 1 und {n} Tagen liegen.", n=MAX_DAYS))
+    return days
+
+
+def form_done_date():
+    """Datum aus dem Formular; leer = heute, Zukunft oder Unsinn = Fehlerseite."""
+    v = request.form.get("last", "").strip()
+    try:
+        day = date.fromisoformat(v) if v else date.today()
+    except ValueError:
+        day = None
+    if not day or day > date.today() or day.year < 2000:
+        abort(400, _("Das Datum ist ungültig oder liegt in der Zukunft."))
+    return day.isoformat()
+
+
+def back_to_maintenance(printer=None):
+    """Zurück zur Liste, mit dem Drucker-Filter, den man gerade eingestellt hatte."""
+    return redirect(url_for("maintenance_page", drucker=printer or request.args.get("drucker") or None))
+
+
+@app.get("/wartung")
+def maintenance_page():
+    with db() as con:
+        tasks = maintenance_tasks(con)
+        log = con.execute("SELECT * FROM maintenance_log ORDER BY done DESC, id DESC LIMIT 30").fetchall()
+    counts = Counter(x["printer"] for x in tasks)
+    active = request.args.get("drucker") if request.args.get("drucker") in counts else None
+    if active:
+        tasks = [x for x in tasks if x["printer"] == active]
+    # „Steht an“: höchstens 7 Tage vorher, bei kurzen Intervallen erst ab der Hälfte, sonst wäre Wöchentliches nie erledigt
+    groups = {"late": [], "soon": [], "done": []}
+    for x in sorted(tasks, key=lambda x: x["left"]):
+        key = "late" if x["left"] <= 0 else "soon" if x["left"] <= min(7, x["days"] // 2) else "done"
+        groups[key].append(x)
+    return render_template("maintenance.html", presets=PRESETS, groups=groups, printers=sorted(counts, key=str.lower), counts=counts, active=active, today=date.today().isoformat(), max_days=MAX_DAYS,
+                           log=[{**dict(r), "done": date.fromisoformat(r["done"])} for r in log])
+
+
+@app.post("/wartung")
+def add_maintenance():
+    printer, task = (" ".join(request.form.get(k, "").split()) for k in ("printer", "task"))
+    if not 0 < len(printer) <= 40 or not 0 < len(task) <= 100:
+        abort(400, _("Bitte Drucker und Aufgabe angeben."))
+    days, last = form_days(), form_done_date()
+    with db() as con:
+        con.execute("INSERT INTO maintenance (printer, task, days, last) VALUES (?, ?, ?, ?)", (printer, task, days, last))
+    start_maintenance_worker()
+    return back_to_maintenance(printer)
+
+
+def load_presets(path=os.path.join(os.path.dirname(os.path.abspath(__file__)), "wartung-vorgaben.csv")):
+    """Richtwerte je Modell: {Hersteller: {Modell: [Tage je Aufgabe]}}. Die Spalten stehen in der Reihenfolge von
+    preset_tasks(); leer oder 0 = beim Modell nicht vorhanden. Excel speichert mit Komma oder Semikolon."""
+    with open(path, encoding="utf-8-sig", newline="") as f:
+        text = f.read()
+    rows = csv.reader(io.StringIO(text), delimiter=";" if ";" in text.partition("\n")[0] else ",")
+    next(rows)
+    presets = {}
+    for row in rows:
+        if len(row) > 2:
+            presets.setdefault(row[0], {})[row[1]] = [min(parse_id(v.strip()) or 0, MAX_DAYS) for v in row[2:11]]
+    return presets
+
+
+def preset_tasks():
+    return (_("X-Achse reinigen und schmieren"), _("Y-Achse reinigen und schmieren"), _("Z-Spindeln reinigen und schmieren"),
+            _("Riemenspannung prüfen"), _("Düse prüfen"), _("Extruderzahnrad reinigen"), _("Lüfter reinigen"),
+            _("Filter wechseln"), _("Druckbett reinigen"))
+
+
+PRESETS = load_presets()
+
+
+@app.post("/wartung/vorlage")
+def preset_maintenance():
+    brand, _sep, model = request.form.get("model", "").partition("|")
+    days = PRESETS.get(brand, {}).get(model) or abort(400, _("Bitte ein Druckermodell wählen."))
+    printer = " ".join(request.form.get("printer", "").split())[:40] or f"{brand} {model}"[:40]
+    with db() as con:
+        for task, every in zip(preset_tasks(), days):
+            if every and not con.execute("SELECT 1 FROM maintenance WHERE printer = ? AND task = ?", (printer, task)).fetchone():
+                con.execute("INSERT INTO maintenance (printer, task, days, last) VALUES (?, ?, ?, ?)",
+                            (printer, task, every, date.today().isoformat()))
+    start_maintenance_worker()
+    return back_to_maintenance(printer)
+
+
+@app.post("/wartung/<int:task_id>/erledigt")
+def done_maintenance(task_id):
+    with db() as con:
+        x = con.execute("SELECT * FROM maintenance WHERE id = ?", (task_id,)).fetchone() or abort(404)
+        today = date.today().isoformat()
+        con.execute("UPDATE maintenance SET last = ?, reminded = 0 WHERE id = ?", (today, task_id))
+        con.execute("INSERT INTO maintenance_log (printer, task, done, note) VALUES (?, ?, ?, ?)",
+                    (x["printer"], x["task"], today, request.form.get("note", "").strip()[:200]))
+    return back_to_maintenance()
+
+
+@app.post("/wartung/<int:task_id>")
+def edit_maintenance(task_id):
+    days, last = form_days(), form_done_date()
+    with db() as con:
+        if not con.execute("UPDATE maintenance SET days = ?, last = ?, reminded = 0 WHERE id = ?",
+                           (days, last, task_id)).rowcount:
+            abort(404)
+    return back_to_maintenance()
+
+
+@app.post("/wartung/<int:task_id>/stumm")
+def mute_maintenance(task_id):
+    """Keine Erinnerung für diese Aufgabe; in der Liste bleibt sie, wie sie ist."""
+    with db() as con:
+        if not con.execute("UPDATE maintenance SET muted = 1 - muted WHERE id = ?", (task_id,)).rowcount:
+            abort(404)
+    return back_to_maintenance()
+
+
+@app.post("/wartung/<int:task_id>/loeschen")
+def delete_maintenance(task_id):
+    with db() as con:
+        con.execute("DELETE FROM maintenance WHERE id = ?", (task_id,))
+    return back_to_maintenance()
+
+
+@app.post("/wartung/drucker/loeschen")
+def delete_printer_tasks():
+    """Alle Aufgaben eines Druckers; der Verlauf bleibt."""
+    with db() as con:
+        con.execute("DELETE FROM maintenance WHERE printer = ?", (request.form.get("printer", ""),))
+    return redirect(url_for("maintenance_page"))
 
 
 @app.post("/settings/webhook")

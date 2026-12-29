@@ -6,6 +6,11 @@ Alle wichtigen Änderungen an PleasePrintit. Versionen folgen [Semantic Versioni
 
 ## [Unreleased]
 
+## [1.22.0] – 2026-12-29
+
+### Hinzugefügt
+- **Wartung der Drucker:** Neue Seite für die Werkstatt mit Aufgaben je Drucker und Intervall in Tagen, aufgeteilt in Überfällig, Steht an und Erledigt, mit Fortschrittsbalken, Notizen und Verlauf. Fällige Aufgaben meldet die App einmal per Mail, ntfy oder Push (ab 8 Uhr, je Aufgabe abschaltbar). Vorlagen mit Richtwerten für 38 Druckermodelle, Filter nach Drucker, Löschen durch Gedrückthalten.
+
 ## [1.21.1] – 2026-12-23
 
 ### Hinzugefügt
@@ -359,7 +364,8 @@ Erste Version zum Selbsthosten.
 - Tests, Compose-Prüfung und Docker-Probestart per GitHub Actions, Dependabot für Abhängigkeiten.
 - MIT-Lizenz, `SECURITY.md`, Issue-Vorlagen und `AGENTS.md`.
 
-[Unreleased]: https://github.com/neodk2004/pleaseprintit/compare/v1.21.1...HEAD
+[Unreleased]: https://github.com/neodk2004/pleaseprintit/compare/v1.22.0...HEAD
+[1.22.0]: https://github.com/neodk2004/pleaseprintit/compare/v1.21.1...v1.22.0
 [1.21.1]: https://github.com/neodk2004/pleaseprintit/compare/v1.19.1...v1.21.1
 [1.19.1]: https://github.com/neodk2004/pleaseprintit/compare/v1.19.0...v1.19.1
 [1.19.0]: https://github.com/neodk2004/pleaseprintit/compare/v1.18.2...v1.19.0

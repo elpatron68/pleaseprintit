@@ -112,6 +112,8 @@ small,.muted{color:var(--ink-2)}
 .btn:active{transform:translateY(1px) scale(.985)}
 .btn-primary{background:var(--signal);border-color:var(--signal);color:var(--on-signal);box-shadow:0 1px 0 rgba(0,0,0,.08),inset 0 1px 0 rgba(255,255,255,.15)}
 .btn-primary:hover{background:var(--signal-hover);border-color:var(--signal-hover)}
+.btn.btn-danger{background-color:var(--abgelehnt);border-color:var(--abgelehnt);color:var(--abgelehnt-bg);background-image:linear-gradient(rgba(0,0,0,.3),rgba(0,0,0,.3));background-repeat:no-repeat;background-size:0 100%;touch-action:manipulation;user-select:none;-webkit-touch-callout:none}
+.btn.btn-danger.holding{background-size:100% 100%;transition:background-size 1.5s linear}
 .btn-ghost{background:none;border-color:transparent;color:var(--ink-2)}
 .btn-ghost:hover{background:var(--surface-2);color:var(--ink)}
 .btn-wide{width:100%}
@@ -799,3 +801,44 @@ label.opt input{flex:none;margin:.2em 0 0}
 :root:root[data-design=glas]{--ink-2:color-mix(in srgb,var(--ink) 92%,transparent);--ink-3:color-mix(in srgb,var(--ink) 82%,transparent)}
 [data-design=glas] :is(.tabs.subtabs,footer){background:var(--glass);-webkit-backdrop-filter:var(--glass-fx);backdrop-filter:var(--glass-fx)}
 [data-design=glas] .tabs.subtabs{width:fit-content;max-width:100%;padding:0 var(--s4);border-radius:var(--r-sm)}
+
+/* Werkstatt hat viele Menüpunkte: in der oberen Leiste Text nur beim aktuellen, auf dem Handy schmalere Knöpfe */
+@media (min-width:901px){:root:not([data-design=blueprint],[data-design=aurora],[data-design=panel],[data-design=zeitung]) .nav.many :is(a:not([aria-current]),button) .label{display:none}}
+@media (max-width:430px){:root .nav.many :is(a,button){min-width:36px;padding:0}}
+
+/* ---------- Wartungsliste ---------- */
+.wl{list-style:none;margin:var(--s3) 0 0;padding:0}
+.wl li{position:relative;border-top:1px solid var(--line);padding:var(--s2) 0}
+.wl li.late{--c:var(--abgelehnt)} .wl li.soon{--c:var(--geplant)} .wl li.done{--c:var(--gedruckt)}
+.wl-head{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:var(--s3);align-items:center;padding-right:52px;min-height:44px}
+.wl-name{hyphens:auto;overflow-wrap:anywhere}
+.wl-name .icon{color:var(--ink-3);vertical-align:middle}
+.wl-bar{height:4px;border-radius:9px;background:var(--line);margin-top:6px;overflow:hidden}
+.wl-bar i{display:block;height:100%;background:var(--c)}
+.wl-state{color:var(--c);font-weight:600;font-size:.85rem;text-align:right}
+.wl-btn{display:grid;place-items:center;width:40px;height:40px;padding:0;border-radius:50%;border:1px solid var(--line-strong);background:none;color:var(--ink);cursor:pointer;list-style:none}
+.wl-btn::-webkit-details-marker{display:none}
+.wl-check:hover{background:var(--gedruckt-bg);color:var(--gedruckt);border-color:var(--gedruckt)}
+.wl summary.wl-btn{position:absolute;top:calc(var(--s2) + 2px);right:0}
+.wl details[open] summary.wl-btn{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.wl-panel{display:grid;gap:var(--s3);padding:var(--s2) 0 var(--s2) calc(40px + var(--s3))}
+.wl-panel .hint{margin:0}
+.wl-row{display:flex;flex-wrap:wrap;gap:var(--s2);align-items:end}
+.wl-row label{flex:1;min-width:9rem;margin:0}
+.wl-foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:var(--s2);border-top:1px solid var(--line);padding-top:var(--s3)}
+@media (max-width:560px){.wl-panel{padding-left:0}}
+/* Menü gleitet auf und zu; wo der Browser die Höhe nicht animieren kann, blendet es nur ein */
+@media (prefers-reduced-motion:no-preference){
+  .wl{interpolate-size:allow-keywords}
+  .wl details::details-content{block-size:0;overflow:clip;opacity:0;transition:block-size .28s var(--ease),opacity .28s var(--ease),content-visibility .28s allow-discrete}
+  .wl details[open]::details-content{block-size:auto;opacity:1}
+  .wl details[open] .wl-panel{animation:wl-in .28s var(--ease)}
+  .wl li,.wl summary.wl-btn{transition:background-color .2s var(--ease),color .2s var(--ease)}
+}
+@keyframes wl-in{from{opacity:0;transform:translateY(-8px)}}
+.wl summary.wl-btn .icon{stroke-width:3.2}
+.fold>summary{cursor:pointer}
+.fold>summary .icon{vertical-align:-.15em}
+.fold[open]>summary{margin-bottom:var(--s3)}
+.card.card-danger{border-left:4px solid var(--abgelehnt)}
+.card-danger summary{color:var(--abgelehnt)}

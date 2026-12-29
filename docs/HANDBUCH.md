@@ -108,6 +108,16 @@ Danach sieht der Freund seine Aufträge mit Status und, wenn du Preise eingetrag
 
 **Archiv und Statistik.** Fertige Aufträge wandern nach einer einstellbaren Frist ins Archiv (durchsuchbar). Die Statistik zeigt Aufträge, Gramm und Kosten pro Monat.
 
+**Wartung der Drucker.** Unter **Wartung** führst du je Drucker eine Liste, was wie oft zu tun ist. Die Seite sieht nur die Werkstatt.
+
+<p align="center"><img src="wartung.png" alt="Seite Wartung mit überfälligen, anstehenden und erledigten Aufgaben" width="80%"></p>
+
+- **Anlegen:** unter **Neue Aufgabe** Drucker, Aufgabe und Intervall in Tagen eintragen, oder über **Vorlage für ein Druckermodell** einen ganzen Satz übernehmen. Die Vorlagen sind Richtwerte, passe die Intervalle an deine Nutzung und die Angaben des Herstellers an.
+- **Abhaken:** der Haken setzt die Aufgabe auf heute erledigt, das Intervall beginnt neu. Im Menü **⋯** kannst du eine Notiz mitgeben, Intervall und Datum ändern, die Erinnerung abschalten oder die Aufgabe löschen.
+- **Erinnerung:** Ist eine Aufgabe fällig, bekommt die Werkstatt ab 8 Uhr **einmal** eine Meldung auf den Wegen, die sie eingerichtet hat (Mail, ntfy, Push).
+- **Mehrere Drucker:** Reiter oben filtern nach Drucker. **Alle Aufgaben von … löschen** entfernt die Liste eines Druckers, der Verlauf bleibt.
+- Zum Löschen den roten Knopf **gedrückt halten**.
+
 **Sicherung.** Täglich entsteht eine Sicherung in `./backups`, die letzten 14 bleiben.
 - Jetzt sichern: `docker compose run --rm backup python backup.py --once`
 - Prüfen: `docker compose run --rm backup python backup.py --check /backups/<datei>.tar.gz`

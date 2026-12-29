@@ -19,7 +19,7 @@
 {% if g.admin or g.user %}
 <header class="topbar"><div class="topbar-inner">
   <a href="{{ url_for('index') }}" aria-label="{{ _('PleasePrintit – Startseite') }}" class="brand">{{ logo() }}<span>{{ brandname() }}</span></a>
-  <nav class="nav" aria-label="{{ _('Hauptmenü') }}">
+  <nav class="nav{{ ' many' if g.admin }}" aria-label="{{ _('Hauptmenü') }}">
     <span class="role">{{ _('Werkstatt') if g.admin else g.user.name }}</span>
     {% set ep = request.endpoint %}
     {% set arch = g.admin and request.args.get('archiv') == '1' %}
@@ -27,6 +27,7 @@
     {% if g.admin %}
     <a href="{{ url_for('index', archiv=1) }}" aria-label="{{ _('Archiv') }}"{% if arch %} aria-current="page"{% endif %}>{{ icon('archive') }}<span class="label">{{ _('Archiv') }}</span></a>
     <a href="{{ url_for('stats_page') }}" aria-label="{{ _('Statistik') }}"{% if ep == 'stats_page' %} aria-current="page"{% endif %}>{{ icon('chart') }}<span class="label">{{ _('Statistik') }}</span></a>
+    <a href="{{ url_for('maintenance_page') }}" aria-label="{{ _('Wartung') }}"{% if ep == 'maintenance_page' %} aria-current="page"{% endif %}>{{ icon('wrench') }}<span class="label">{{ _('Wartung') }}</span></a>
     <a href="{{ url_for('users') }}" aria-label="{{ _('Freunde') }}"{% if ep == 'users' %} aria-current="page"{% endif %}>{{ icon('users') }}<span class="label">{{ _('Freunde') }}</span></a>
     <a href="{{ url_for('settings') }}" aria-label="{{ _('Einstellungen') }}"{% if ep == 'settings' %} aria-current="page"{% endif %}>{{ icon('sliders') }}<span class="label">{{ _('Einstellungen') }}</span></a>
     {% else %}

@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon with context %}
+{% block title %}{{ _('Wartung') }} -- {% endblock %}
+{% macro row(x, key) %}<li class="{{ key }}">
+  <div class="wl-head">
+    <form method="post" action="{{ url_for('done_maintenance', task_id=x.id, drucker=active) }}"><button class="wl-btn wl-check" aria-label="{{ _('Erledigt') }}: {{ x.task }}" title="{{ _('Erledigt') }}">{{ icon('check') }}</button></form>
+    <div class="wl-name">
+      {% if not active and printers|length > 1 %}<span class="chip">{{ x.printer }}</span> {% endif %}{{ x.task }}{% if x.muted %} {{ icon('bell-off', _('ohne Erinnerung')) }}{% endif %}
+      <div class="wl-bar" aria-hidden="true"><i style="width:{{ [[((x.days - x.left) / x.days * 100)|round|int, 3]|max, 100]|min }}%"></i></div>
+    </div>
+    <span class="wl-state">
+      {%- if x.left < -1 %}{{ _('{n} Tage drüber', n=-x.left) }}{% elif x.left == -1 %}{{ _('1 Tag drüber') }}{% elif x.left == 0 %}{{ _('heute') }}{% elif x.left == 1 %}{{ _('morgen') }}{% else %}{{ _('in {n} Tagen', n=x.left) }}{% endif -%}
+    </span>
+  </div>
+  <details name="wartung"><summary class="wl-btn" aria-label="{{ _('Mehr zu {task}', task=x.task) }}" title="{{ _('Ändern') }}">{{ icon('more') }}</summary>
+    <div class="wl-panel">
+      <p class="hint">{{ x.printer }} -- {{ _('alle {n} Tage', n=x.days) }} -- {{ _('zuletzt {date}', date=x.last.strftime('%d.%m.%Y')) }}</p>
+      <form class="wl-row" method="post" action="{{ url_for('done_maintenance', task_id=x.id, drucker=active) }}">
+        <label>{{ _('Notiz (freiwillig)') }}<input name="note" maxlength="200"></label>
+        <button class="btn btn-sm">{{ icon('check') }}{{ _('Mit Notiz erledigt') }}</button>
+      </form>
+      <form class="wl-row" method="post" action="{{ url_for('edit_maintenance', task_id=x.id, drucker=active) }}">
+        <label>{{ _('Intervall in Tagen') }}<input type="number" name="days" min="1" max="{{ max_days }}" value="{{ x.days }}" required></label>
+        <label>{{ _('Zuletzt gemacht am') }}<input type="date" name="last" max="{{ today }}" value="{{ x.last.isoformat() }}" required></label>
+        <button class="btn btn-sm">{{ _('Speichern') }}</button>
+      </form>
+      <div class="wl-foot">
+        <form method="post" action="{{ url_for('mute_maintenance', task_id=x.id, drucker=active) }}"><button class="btn btn-sm" title="{{ _('Erinnerung für diese Aufgabe aus- oder einschalten') }}">{{ icon('bell' if x.muted else 'bell-off') }}{{ _('Wieder erinnern') if x.muted else _('Nicht erinnern') }}</button></form>
+        <form method="post" action="{{ url_for('delete_maintenance', task_id=x.id, drucker=active) }}"><button class="btn btn-sm btn-danger" data-hold>{{ icon('trash') }}{{ _('Halten zum Löschen') }}</button></form>
+      </div>
+    </div>
+  </details>
+</li>{% endmacro %}
+{% block body %}
+<div class="pagehead rise">
+  <div><p class="eyebrow">{{ _('Werkstatt -- Drucker') }}</p><h1>{{ _('Wartung') }}</h1></div>
+</div>
+
+{% if printers|length > 1 %}
+<nav class="tabs" aria-label="{{ _('Drucker') }}">
+  <a class="tab" href="{{ url_for('maintenance_page') }}"{% if not active %} aria-current="page"{% endif %}>{{ _('Alle') }}</a>
+  {% for name in printers %}<a class="tab" href="{{ url_for('maintenance_page', drucker=name) }}"{% if name == active %} aria-current="page"{% endif %}>{{ name }} ({{ counts[name] }})</a>{% endfor %}
+</nav>
+{% endif %}
+
+{% if printers %}
+{% for key, title in [('late', _('Überfällig')), ('soon', _('Steht an')), ('done', _('Erledigt'))] %}
+<section class="card rise" style="--i:{{ loop.index }}"><details class="fold"{% if key != 'done' and groups[key] %} open{% endif %}>
+  <summary><b>{{ title }} ({{ groups[key]|length }})</b></summary>
+  <ul class="wl">{% for x in groups[key] %}{{ row(x, key) }}{% endfor %}</ul>
+</details></section>
+{% endfor %}
+{% else %}
+<p class="muted">{{ _('Noch keine Aufgaben. Leg unten eine an oder nimm die Vorlage.') }}</p>
+{% endif %}
+
+<section class="card rise" style="--i:3">
+  <details class="fold"{% if not printers %} open{% endif %}><summary>{{ icon('plus') }} <b>{{ _('Neue Aufgabe') }}</b></summary>
+  <form method="post" action="{{ url_for('add_maintenance') }}">
+    <label>{{ _('Drucker') }}<input name="printer" maxlength="40" list="printers" value="{{ active or '' }}" required></label>
+    <datalist id="printers">{% for name in printers %}<option value="{{ name }}">{% endfor %}</datalist>
+    <label>{{ _('Aufgabe') }}<input name="task" maxlength="100" placeholder="{{ _('z. B. Druckbett reinigen') }}" required></label>
+    <label>{{ _('Intervall in Tagen') }}<input type="number" name="days" min="1" max="{{ max_days }}" value="30" required></label>
+    <label>{{ _('Zuletzt gemacht am') }}<input type="date" name="last" max="{{ today }}" value="{{ today }}"></label>
+    <button class="btn btn-primary">{{ icon('plus') }}{{ _('Anlegen') }}</button>
+  </form>
+  <details{% if not printers %} open{% endif %}><summary>{{ _('Vorlage für ein Druckermodell') }}</summary>
+    <p class="hint">{{ _('Legt die üblichen Aufgaben für das Modell an, Start heute. Die Tage sind Richtwerte: Prüf sie mit der Anleitung deines Druckers und ändere sie bei Bedarf.') }}</p>
+    <form method="post" action="{{ url_for('preset_maintenance') }}">
+      <label>{{ _('Druckermodell') }}<select name="model" required>
+        <option value="">–</option>
+        {% for brand, models in presets.items() %}<optgroup label="{{ brand }}">{% for model in models %}<option value="{{ brand }}|{{ model }}">{{ model }}</option>{% endfor %}</optgroup>{% endfor %}
+      </select></label>
+      <label>{{ _('Eigener Name (freiwillig)') }}<input name="printer" maxlength="40"></label>
+      <button class="btn btn-sm">{{ _('Vorlage anlegen') }}</button>
+    </form>
+  </details>
+  </details>
+</section>
+
+{% if printers %}{% if active or printers|length == 1 %}{% set one = active or printers[0] %}
+<section class="card rise card-danger"><details class="fold"><summary>{{ icon('trash') }} <b>{{ _('Alle Aufgaben von {printer} löschen', printer=one) }}</b></summary>
+  <p class="hint">{{ _('Betroffene Aufgaben: {n}. Der Verlauf bleibt erhalten.', n=counts[one]) }}</p>
+  <form method="post" action="{{ url_for('delete_printer_tasks') }}"><input type="hidden" name="printer" value="{{ one }}"><button class="btn btn-sm btn-danger" data-hold>{{ icon('trash') }}{{ _('Halten zum Löschen') }}</button></form>
+</details></section>
+{% endif %}{% endif %}
+
+{% if log %}
+<section class="card rise" style="--i:4">
+  <h3>{{ _('Verlauf') }}</h3>
+  <ul class="people">{% for r in log %}<li><small class="mono">{{ r.done.strftime('%d.%m.%Y') }}</small><span class="who">{{ r.printer }} -- {{ r.task }}{% if r.note %}<br><small>{{ r.note }}</small>{% endif %}</span></li>{% endfor %}</ul>
+</section>
+{% endif %}
+<script src="{{ url_for('static', filename='hold.js') }}" defer></script>
+{% endblock %}

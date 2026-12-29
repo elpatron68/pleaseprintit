@@ -18,6 +18,11 @@ All notable changes to PleasePrintit. Versions follow [Semantic Versioning](http
 ### Fixed
 - **App manifest:** Chrome no longer warns about the icons. Each icon is listed separately as a regular and as a maskable icon, and the manifest now has a fixed app id. The installed app no longer starts with an orange title bar but in the theme's base color.
 
+## [1.22.0] – 2026-12-29
+
+### Added
+- **Printer maintenance:** a new workshop page with tasks per printer and an interval in days, split into overdue, coming up and done, with progress bars, notes and a history. The app reports due tasks once by e-mail, ntfy or push (from 8 a.m., can be switched off per task). Templates with guide values for 38 printer models, filter by printer, delete by press and hold.
+
 ## [1.21.1] – 2026-12-23
 
 ### Added
@@ -373,7 +378,8 @@ First self-hosting release.
 - Tests, compose validation and a Docker test run via GitHub Actions, Dependabot for dependencies.
 - MIT license, `SECURITY.md`, issue templates and `AGENTS.md`.
 
-[Unreleased]: https://github.com/neodk2004/pleaseprintit/compare/v1.21.1...HEAD
+[Unreleased]: https://github.com/neodk2004/pleaseprintit/compare/v1.22.0...HEAD
+[1.22.0]: https://github.com/neodk2004/pleaseprintit/compare/v1.21.1...v1.22.0
 [1.21.1]: https://github.com/neodk2004/pleaseprintit/compare/v1.19.1...v1.21.1
 [1.19.1]: https://github.com/neodk2004/pleaseprintit/compare/v1.19.0...v1.19.1
 [1.19.0]: https://github.com/neodk2004/pleaseprintit/compare/v1.18.2...v1.19.0

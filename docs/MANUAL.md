@@ -109,6 +109,16 @@ After that the friend sees their requests with status and, if you have set price
 
 **Archive and statistics.** Finished requests move to the (searchable) archive after a period you can set. Statistics show requests, grams and cost per month.
 
+**Printer maintenance.** Under **Maintenance** you keep a list per printer of what needs doing and how often. Only the workshop sees this page.
+
+<p align="center"><img src="wartung.en.png" alt="Maintenance page with overdue, upcoming and done tasks" width="80%"></p>
+
+- **Add:** under **New task** enter printer, task and interval in days, or use **Template for a printer model** to take over a whole set. The templates are guide values, adjust the intervals to your use and the manufacturer's instructions.
+- **Tick off:** the check mark records the task as done today and the interval starts again. In the **⋯** menu you can add a note, change interval and date, switch off the reminder or delete the task.
+- **Reminder:** when a task is due, the workshop gets **one** message from 8 a.m. on the channels it has set up (e-mail, ntfy, push).
+- **Several printers:** the tabs at the top filter by printer. **Delete all tasks of …** removes one printer's list, the history stays.
+- To delete, **press and hold** the red button.
+
 **Backups.** A backup is created daily in `./backups`; the last 14 are kept.
 - Back up now: `docker compose run --rm backup python backup.py --once`
 - Check: `docker compose run --rm backup python backup.py --check /backups/<file>.tar.gz`

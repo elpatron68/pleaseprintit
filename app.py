@@ -25,6 +25,10 @@ from statistics import median
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlparse
 
+from config import load_env_file
+
+load_env_file()
+
 from authlib.integrations.flask_client import OAuth
 from cryptography.fernet import Fernet, InvalidToken
 from itsdangerous import BadSignature, URLSafeTimedSerializer

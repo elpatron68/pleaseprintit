@@ -6,7 +6,9 @@ Alle wichtigen Änderungen an PleasePrintit. Versionen folgen [Semantic Versioni
 
 ## [Unreleased]
 
-- **Konfiguration aus einer injizierten Datei:** Mit `PLEASEPRINTIT_ENV_FILE` lädt die App eine Env-Datei aus einem Mount. Das eignet sich für Swarm, Kubernetes und ähnliche Umgebungen; gesetzte Umgebungsvariablen haben Vorrang.
+### Hinzugefügt
+
+- **Konfiguration aus einer injizierten Datei:** Mit `PLEASEPRINTIT_ENV_FILE` lädt die App eine Env-Datei aus einem Mount. Das eignet sich für Swarm, Kubernetes und ähnliche Umgebungen; gesetzte Umgebungsvariablen haben Vorrang. Danke an @mikesir87 (#44, #45).
 
 ## [1.22.0] – 2026-12-29
 

@@ -24,6 +24,14 @@ SINGLE='single value'
 export EXPORTED=value
 EMPTY=
 HASH="value # with comment text"
+PW=abc#def
+BACKSLASH=ab\\cd
+SPACES=PleasePrintit <print@example.org>
+JSON={"admin":["a b"]}
+APOSTROPHE=pa'ss
+NOTE=value   # Hinweis
+ONLYNOTE= # Hinweis
+QUOTEDNOTE="a b" # Hinweis
 ''')
 try:
     with patch.dict(os.environ, PLEASEPRINTIT_ENV_FILE=path, EXPLICIT="from-process", clear=False):
@@ -34,10 +42,25 @@ try:
         assert os.environ["EXPORTED"] == "value"
         assert os.environ["EMPTY"] == ""
         assert os.environ["HASH"] == "value # with comment text"
+        for name, value in {"PW": "abc#def", "BACKSLASH": "ab\\cd", "SPACES": "PleasePrintit <print@example.org>",
+                            "JSON": '{"admin":["a b"]}', "APOSTROPHE": "pa'ss", "NOTE": "value",
+                            "ONLYNOTE": "", "QUOTEDNOTE": "a b"}.items():
+            assert os.environ[name] == value, (name, os.environ[name])
 finally:
-    for name in ("SECRET_FROM_FILE", "QUOTED", "SINGLE", "EXPORTED", "EMPTY", "HASH"):
+    for name in ("SECRET_FROM_FILE", "QUOTED", "SINGLE", "EXPORTED", "EMPTY", "HASH",
+                 "PW", "BACKSLASH", "SPACES", "JSON", "APOSTROPHE", "NOTE", "ONLYNOTE", "QUOTEDNOTE"):
         os.environ.pop(name, None)
     os.unlink(path)
+
+
+# Leere Variable aus Compose verdrängt die Datei nicht; BOM am Dateianfang stört nicht
+empty = env_file("\ufeffBLANK=from-file\n")
+try:
+    with patch.dict(os.environ, PLEASEPRINTIT_ENV_FILE=empty, BLANK=""):
+        load_env_file()
+        assert os.environ["BLANK"] == "from-file"
+finally:
+    os.unlink(empty)
 
 
 precedence = env_file("EXPLICIT=from-file\n")

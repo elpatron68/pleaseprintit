@@ -6,7 +6,9 @@ All notable changes to PleasePrintit. Versions follow [Semantic Versioning](http
 
 ## [Unreleased]
 
-- **Configuration from an injected file:** set `PLEASEPRINTIT_ENV_FILE` to load dotenv-style configuration from a mounted file, useful for Swarm, Kubernetes and similar deployments. Explicit environment variables take precedence.
+### Added
+
+- **Configuration from an injected file:** set `PLEASEPRINTIT_ENV_FILE` to load dotenv-style configuration from a mounted file, useful for Swarm, Kubernetes and similar deployments. Explicit environment variables take precedence. Thanks to @mikesir87 (#44, #45).
 
 ## [1.22.0] – 2026-12-29
 

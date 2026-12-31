@@ -301,7 +301,7 @@ Compose lädt das fertige Image von `ghcr.io/neodk2004/pleaseprintit`. Lieber se
 
 Danach läuft die App unter `http://<dein-rechner>:8080` (anderer Port: `PORT` in der `.env`). Melde dich mit dem Namen **admin** und deinem `ADMIN_PASSWORD` an.
 
-Für Swarm, Kubernetes oder ähnliche Umgebungen kann die Konfiguration auch als gemountete Datei injiziert werden. Setze `PLEASEPRINTIT_ENV_FILE` als Umgebungsvariable auf den Pfad der Datei. Sie enthält eine `KEY=VALUE`-Zeile je Einstellung; bereits gesetzte Umgebungsvariablen haben Vorrang. Kommentare, Anführungszeichen und ein optionales `export ` werden unterstützt.
+Für Swarm, Kubernetes oder ähnliche Umgebungen kann die Konfiguration auch als gemountete Datei injiziert werden. Setze `PLEASEPRINTIT_ENV_FILE` als Umgebungsvariable auf den Pfad der Datei. Sie enthält eine `KEY=VALUE`-Zeile je Einstellung; bereits gesetzte Umgebungsvariablen haben Vorrang. Werte gelten wörtlich, nur umschließende Anführungszeichen werden entfernt. Kommentare (ganze Zeile oder ` #` hinter dem Wert) und ein optionales `export ` werden unterstützt; leere Umgebungsvariablen zählen als nicht gesetzt.
 
 <p align="right"><a href="#readme">↑ Nach oben</a></p>
 

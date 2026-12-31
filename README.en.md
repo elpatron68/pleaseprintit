@@ -331,7 +331,7 @@ ADMIN_PASSWORD=your-password
 SMTP_PASSWORD="an app password"
 ```
 
-Comments, quoted values and optional `export ` prefixes are supported. Values already present in the process environment are not overwritten by the file.
+Values are taken literally; only surrounding quotes are removed. Comments (a whole line, or ` #` after a value) and optional `export ` prefixes are supported. Non-empty environment variables are not overwritten by the file.
 
 <p align="right"><a href="#readme">↑ Back to top</a></p>
 

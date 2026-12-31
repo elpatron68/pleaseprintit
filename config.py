@@ -2,7 +2,6 @@
 
 import os
 import re
-import shlex
 
 
 def _parse_line(line, number):
@@ -14,14 +13,16 @@ def _parse_line(line, number):
     if not match:
         raise ValueError(f"Env-Datei: ungültige Zeile {number}")
 
-    name, raw = match.groups()
-    try:
-        values = shlex.split(raw, comments=True, posix=True)
-    except ValueError as exc:
-        raise ValueError(f"Env-Datei: ungültige Zeile {number}") from exc
-    if len(values) > 1:
-        raise ValueError(f"Env-Datei: ungültige Zeile {number}")
-    return name, values[0] if values else ""
+    # Werte wörtlich nehmen (Passwörter, JSON, Leerzeichen): nur umschließende Anführungszeichen entfernen
+    name, raw = match.group(1), line[match.start(2):]
+    if raw[:1] in ("'", '"'):
+        quoted = re.fullmatch(r"""(["'])(.*?)\1(?:\s+#.*)?""", raw)
+        if not quoted:
+            raise ValueError(f"Env-Datei: ungültige Zeile {number}")
+        return name, quoted.group(2)
+    before = line[:match.start(2)]
+    spaced = before[len(before.rstrip()):] + raw   # „KEY= # Hinweis“ ist leer, „KEY=#abc“ nicht
+    return name, re.split(r"\s+#", spaced)[0].strip()
 
 
 def load_env_file():
@@ -31,7 +32,7 @@ def load_env_file():
         return
 
     try:
-        with open(path, encoding="utf-8") as env_file:
+        with open(path, encoding="utf-8-sig") as env_file:
             values = [_parse_line(line, number) for number, line in enumerate(env_file, 1)]
     except OSError as exc:
         raise RuntimeError(f"PLEASEPRINTIT_ENV_FILE kann nicht gelesen werden: {path}") from exc
@@ -39,5 +40,5 @@ def load_env_file():
     for value in values:
         if value is not None:
             name, content = value
-            if name not in os.environ:
+            if not os.environ.get(name):   # leer zählt als nicht gesetzt (Compose ${X:-})
                 os.environ[name] = content

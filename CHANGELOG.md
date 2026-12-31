@@ -6,6 +6,8 @@ Alle wichtigen Änderungen an PleasePrintit. Versionen folgen [Semantic Versioni
 
 ## [Unreleased]
 
+## [1.23.0] – 2026-12-31
+
 ### Hinzugefügt
 
 - **Konfiguration aus einer injizierten Datei:** Mit `PLEASEPRINTIT_ENV_FILE` lädt die App eine Env-Datei aus einem Mount. Das eignet sich für Swarm, Kubernetes und ähnliche Umgebungen; gesetzte Umgebungsvariablen haben Vorrang. Danke an @mikesir87 (#44, #45).
@@ -368,7 +370,8 @@ Erste Version zum Selbsthosten.
 - Tests, Compose-Prüfung und Docker-Probestart per GitHub Actions, Dependabot für Abhängigkeiten.
 - MIT-Lizenz, `SECURITY.md`, Issue-Vorlagen und `AGENTS.md`.
 
-[Unreleased]: https://github.com/neodk2004/pleaseprintit/compare/v1.22.0...HEAD
+[Unreleased]: https://github.com/neodk2004/pleaseprintit/compare/v1.23.0...HEAD
+[1.23.0]: https://github.com/neodk2004/pleaseprintit/compare/v1.22.0...v1.23.0
 [1.22.0]: https://github.com/neodk2004/pleaseprintit/compare/v1.21.1...v1.22.0
 [1.21.1]: https://github.com/neodk2004/pleaseprintit/compare/v1.19.1...v1.21.1
 [1.19.1]: https://github.com/neodk2004/pleaseprintit/compare/v1.19.0...v1.19.1

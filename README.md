@@ -301,6 +301,8 @@ Compose lädt das fertige Image von `ghcr.io/neodk2004/pleaseprintit`. Lieber se
 
 Danach läuft die App unter `http://<dein-rechner>:8080` (anderer Port: `PORT` in der `.env`). Melde dich mit dem Namen **admin** und deinem `ADMIN_PASSWORD` an.
 
+Für Swarm, Kubernetes oder ähnliche Umgebungen kann die Konfiguration auch als gemountete Datei injiziert werden. Setze `PLEASEPRINTIT_ENV_FILE` als Umgebungsvariable auf den Pfad der Datei. Sie enthält eine `KEY=VALUE`-Zeile je Einstellung; bereits gesetzte Umgebungsvariablen haben Vorrang. Werte gelten wörtlich, nur umschließende Anführungszeichen werden entfernt. Kommentare (ganze Zeile oder ` #` hinter dem Wert) und ein optionales `export ` werden unterstützt; leere Umgebungsvariablen zählen als nicht gesetzt.
+
 <p align="right"><a href="#readme">↑ Nach oben</a></p>
 
 ## Nur mit dem fertigen Image (ohne Git)
@@ -358,6 +360,7 @@ Ist [Dockhand](https://dockhand.pro) im Einsatz, braucht es kein Terminal:
    | `TZ` | nein | Standard `Europe/Berlin` |
    | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURITY`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | nein | für Status-Mails, Passwort als *Secret* |
    | `OIDC_…`, `LOCAL_LOGIN` | nein | Anmeldung per OpenID Connect (siehe unten), `OIDC_CLIENT_SECRET` als *Secret* |
+   | `PLEASEPRINTIT_ENV_FILE` | nein | Pfad zu einer injizierten Env-Datei mit zusätzlicher Konfiguration; gesetzte Umgebungsvariablen haben Vorrang |
 
 4. **Deploy.** Die App läuft dann unter `http://<dein-rechner>:8080` bzw. unter dem gewählten `PORT`.
 

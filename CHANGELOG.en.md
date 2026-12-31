@@ -18,6 +18,12 @@ All notable changes to PleasePrintit. Versions follow [Semantic Versioning](http
 ### Fixed
 - **App manifest:** Chrome no longer warns about the icons. Each icon is listed separately as a regular and as a maskable icon, and the manifest now has a fixed app id. The installed app no longer starts with an orange title bar but in the theme's base color.
 
+## [1.23.0] – 2026-12-31
+
+### Added
+
+- **Configuration from an injected file:** set `PLEASEPRINTIT_ENV_FILE` to load dotenv-style configuration from a mounted file, useful for Swarm, Kubernetes and similar deployments. Explicit environment variables take precedence. Thanks to @mikesir87 (#44, #45).
+
 ## [1.22.0] – 2026-12-29
 
 ### Added
@@ -378,7 +384,8 @@ First self-hosting release.
 - Tests, compose validation and a Docker test run via GitHub Actions, Dependabot for dependencies.
 - MIT license, `SECURITY.md`, issue templates and `AGENTS.md`.
 
-[Unreleased]: https://github.com/neodk2004/pleaseprintit/compare/v1.22.0...HEAD
+[Unreleased]: https://github.com/neodk2004/pleaseprintit/compare/v1.23.0...HEAD
+[1.23.0]: https://github.com/neodk2004/pleaseprintit/compare/v1.22.0...v1.23.0
 [1.22.0]: https://github.com/neodk2004/pleaseprintit/compare/v1.21.1...v1.22.0
 [1.21.1]: https://github.com/neodk2004/pleaseprintit/compare/v1.19.1...v1.21.1
 [1.19.1]: https://github.com/neodk2004/pleaseprintit/compare/v1.19.0...v1.19.1

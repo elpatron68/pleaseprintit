@@ -321,6 +321,17 @@ python -c "import secrets; print(secrets.token_urlsafe(32))"
 | `SMTP_USER`, `SMTP_PASSWORD` | no | login for the mail server (use an app password) |
 | `SMTP_FROM` | no | sender, e.g. `PleasePrintit <print@example.org>` |
 | `NTFY_TOKEN` | no | access token for ntfy push notifications, alternative to the settings ([guide](#optional-push-notifications-via-ntfy)) |
+| `PLEASEPRINTIT_ENV_FILE` | no | path to a dotenv-style file with additional configuration; explicit environment variables take precedence |
+
+For Swarm, Kubernetes or similar deployments, configuration can be injected as a mounted file instead of individual environment variables. Set `PLEASEPRINTIT_ENV_FILE` as an environment variable and mount a file containing one `KEY=VALUE` entry per line, for example:
+
+```dotenv
+SECRET_KEY=long-random-string
+ADMIN_PASSWORD=your-password
+SMTP_PASSWORD="an app password"
+```
+
+Values are taken literally; only surrounding quotes are removed. Comments (a whole line, or ` #` after a value) and optional `export ` prefixes are supported. Non-empty environment variables are not overwritten by the file.
 
 <p align="right"><a href="#readme">↑ Back to top</a></p>
 
